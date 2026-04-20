@@ -1,0 +1,328 @@
+.navbar {
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 1px 8px rgba(0,0,0,0.06);
+}
+
+.navbar-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+}
+
+.navbar-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.logo-icon {
+  font-size: 22px;
+}
+
+.logo-text {
+  font-family: 'Playfair Display', serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-dark);
+  letter-spacing: -0.3px;
+}
+
+.navbar-links {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+}
+
+.nav-link {
+  background: none;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--text-medium);
+  padding: 6px 14px;
+  border-radius: 6px;
+  transition: color var(--transition), background var(--transition);
+  position: relative;
+}
+
+.nav-link:hover {
+  color: var(--green-primary);
+  background: var(--green-bg);
+}
+
+.nav-link.active {
+  color: var(--green-primary);
+  font-weight: 600;
+}
+
+.nav-link.active::after {
+  content: '';
+  position: absolute;
+  bottom: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 70%;
+  height: 2.5px;
+  background: var(--green-primary);
+  border-radius: 2px;
+}
+
+.navbar-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.bell-btn {
+  background: none;
+  position: relative;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--text-medium);
+  transition: background var(--transition), color var(--transition);
+}
+
+.bell-btn:hover {
+  background: var(--green-bg);
+  color: var(--green-primary);
+}
+
+.bell-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 16px;
+  height: 16px;
+  background: var(--green-primary);
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid white;
+}
+
+.user-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 40px;
+  transition: background var(--transition);
+}
+
+.user-profile:hover {
+  background: var(--green-bg);
+}
+
+.user-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.user-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-dark);
+  line-height: 1.2;
+}
+
+.user-role {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.user-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--green-primary), var(--green-light));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(45, 122, 58, 0.35);
+}
+
+/* ────────────────────────────────────────────
+   AUTH DROPDOWN (mới)
+──────────────────────────────────────────── */
+.nb-auth-wrap {
+  position: relative;
+}
+
+/* Nút "Register / Login" khi chưa đăng nhập */
+.nb-login-btn {
+  padding: 9px 20px;
+  background: linear-gradient(135deg, #2e7d32, #43a047);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 700;
+  border: none;
+  border-radius: 30px;
+  cursor: pointer;
+  letter-spacing: 0.2px;
+  transition: opacity 0.2s, transform 0.15s;
+  box-shadow: 0 3px 12px rgba(46,125,50,0.3);
+}
+
+.nb-login-btn:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+/* Nút user khi đã đăng nhập */
+.nb-user-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  background: var(--green-bg, #f1f8f1);
+  border: 1.5px solid #c8e6c9;
+  border-radius: 30px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.nb-user-btn:hover { background: #e0f2e1; }
+
+.nb-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2e7d32, #66bb6a);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nb-username {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-dark, #1b3a1d);
+  max-width: 120px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nb-chevron {
+  color: #5a8a5c;
+  transition: transform 0.2s;
+  flex-shrink: 0;
+}
+
+.nb-chevron.open { transform: rotate(180deg); }
+
+/* Dropdown container */
+.nb-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 500;
+  animation: nbDropIn 0.22s cubic-bezier(.22,.68,0,1.2) both;
+}
+
+@keyframes nbDropIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0)    scale(1); }
+}
+
+/* Menu khi đã đăng nhập */
+.nb-dropdown-menu {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.16), 0 0 0 1px rgba(0,0,0,0.06);
+  min-width: 220px;
+  overflow: hidden;
+  padding: 8px 0;
+}
+
+.nb-dropdown-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.nb-dd-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2e7d32, #66bb6a);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nb-dd-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1b3a1d;
+  margin: 0;
+}
+
+.nb-dd-label {
+  font-size: 11.5px;
+  color: #7a9e7e;
+  margin: 2px 0 0;
+}
+
+.nb-dd-divider {
+  margin: 4px 0;
+  border: none;
+  border-top: 1px solid #eef4ee;
+}
+
+.nb-dd-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 16px;
+  background: none;
+  border: none;
+  font-size: 13.5px;
+  color: #2d4a2e;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.nb-dd-item:hover { background: #f1f8f1; }
+
+.nb-dd-signout {
+  color: #c62828 !important;
+}
+
+.nb-dd-signout:hover { background: #fff4f4 !important; }
+

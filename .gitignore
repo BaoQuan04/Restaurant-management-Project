@@ -1,0 +1,4 @@
+restaurant/
+test_anti/*
+!test_anti/src
+!test_anti/public

@@ -55,6 +55,14 @@
   align-items: start;
 }
 
+/* Full-width variant (used with modal) */
+.res-body-full {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px 28px 60px;
+  display: block;
+}
+
 /* ─── Hall Tabs ─── */
 .hall-tabs {
   display: flex;

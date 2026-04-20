@@ -1,0 +1,698 @@
+/* ════════════════════════════════════════
+   TableBookingModal.css  –  matches mockup
+   ════════════════════════════════════════ */
+
+/* ─── Overlay ─── */
+.tbm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 15, 10, 0.52);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+  animation: tbmFadeIn 0.2s ease;
+}
+
+@keyframes tbmFadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* ─── Modal Card ─── */
+.tbm-modal {
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.2);
+  width: 100%;
+  max-width: 1000px;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: tbmSlideIn 0.28s cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+@keyframes tbmSlideIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* ─── Header ─── */
+.header-container {
+  display: flex;
+  flex-direction: row;
+}
+
+.tbm-header {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2%;
+  padding: 16px 22px 14px;
+  border-bottom: 1px solid #eef0f3;
+  background: #fefefe;
+  flex-shrink: 0;
+}
+
+.tbm-header-center {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #f4f6f4;
+  border-radius: 8px;
+  padding: 6px 14px;
+}
+
+.btn-close-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 2%;
+}
+
+.tbm-header-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tbm-header-table-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: #111827;
+  font-family: 'Inter', sans-serif;
+}
+
+.tbm-header-date {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #e05a1c;
+  letter-spacing: 0.2px;
+}
+
+
+
+.tbm-nav-btn {
+  background: none;
+  border: none;
+  font-size: 18px;
+  line-height: 1;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.15s;
+}
+
+.tbm-nav-btn:hover {
+  color: #111827;
+}
+
+.tbm-nav-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.tbm-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #f3f4f6;
+  color: #6b7280;
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+
+.tbm-close-btn:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+/* ─── Body ─── */
+.tbm-body {
+  display: grid;
+  grid-template-columns: 1fr 290px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ════ LEFT: Vertical Timeline ════ */
+.tbm-left {
+  overflow: hidden;
+  border-right: 1px solid #eef0f3;
+}
+
+.tbm-timeline-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db transparent;
+}
+
+.tbm-timeline-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.tbm-timeline-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tbm-timeline-scroll::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 4px;
+}
+
+/* Inner container - height set dynamically in JSX */
+.tbm-timeline-inner {
+  position: relative;
+  margin-left: 60px;
+  /* space for hour labels */
+  margin-right: 12px;
+}
+
+/* Each hour row */
+.tbm-hour-row {
+  position: absolute;
+  left: -60px;
+  right: 0;
+  display: flex;
+  align-items: flex-start;
+}
+
+.tbm-hour-label {
+  width: 52px;
+  padding-right: 10px;
+  font-size: 11px;
+  color: #9ca3af;
+  font-weight: 500;
+  text-align: right;
+  line-height: 1;
+  margin-top: -1px;
+  flex-shrink: 0;
+  font-family: 'Inter', monospace;
+}
+
+.tbm-hour-line {
+  flex: 1;
+  height: 1px;
+  background: #f0f2f5;
+  margin-top: 0;
+}
+
+/* ── Booking Slots ── */
+.tbm-slot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* Existing booking — dark green */
+.tbm-slot-booked {
+  background: #2d5a35;
+  color: white;
+}
+
+.tbm-slot-booked .tbm-slot-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tbm-slot-booked .tbm-slot-time {
+  font-size: 11px;
+  opacity: 0.72;
+}
+
+/* My planned slot — light green / translucent */
+.tbm-slot-mine {
+  background: #c8dfc9;
+  color: #1e4426;
+  border: 2px dashed #5aaa68;
+}
+
+.tbm-slot-mine .tbm-slot-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tbm-slot-mine .tbm-slot-time {
+  font-size: 11px;
+  opacity: 0.72;
+}
+
+/* ── Now indicator ── */
+.tbm-now-line {
+  position: absolute;
+  left: -8px;
+  right: 0;
+  display: flex;
+  align-items: center;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.tbm-now-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ef4444;
+  flex-shrink: 0;
+}
+
+.tbm-now-bar {
+  flex: 1;
+  height: 2px;
+  background: #ef4444;
+}
+
+.tbm-now-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #ef4444;
+  background: white;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid #fca5a5;
+  white-space: nowrap;
+  margin-left: 4px;
+}
+
+/* ════ RIGHT: Booking Summary ════ */
+.tbm-right {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 20px 18px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db transparent;
+}
+
+.tbm-summary-title {
+  font-family: 'Inter', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  color: #111827;
+  margin: 0;
+}
+
+/* ── Selected Table Box ── */
+.tbm-summary-table-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #f5faf6;
+  border: 1px solid #d8ebd9;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.tbm-summary-icon {
+  color: white;
+  font-size: 18px;
+  background: #2d5a35;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tbm-summary-label-top {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #327e36;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.tbm-summary-table-id {
+  font-size: 18px;
+  font-weight: 800;
+  color: #111827;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  line-height: 1.2;
+}
+
+.tbm-summary-table-type {
+  font-size: 11px;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+/* ── Summary Fields ── */
+.tbm-summary-field {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: row;
+  gap: 10px;
+}
+
+.tbm-summary-field-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tbm-summary-field-icon {
+  flex: 1;
+  width: 28px;
+  height: 28px;
+  background: #f3f4f6;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tbm-summary-field-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.tbm-summary-field-icon svg {
+  color: #6b7280;
+}
+
+/* Date + Time row */
+.tbm-field-row {
+  flex: 3;
+  display: flex;
+  gap: 6px;
+}
+
+.tbm-input-date,
+.tbm-input-select {
+  border: 1.5px solid #e5e7eb;
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 12px;
+  font-family: 'Inter', sans-serif;
+  color: #374151;
+  background: white;
+  cursor: pointer;
+  transition: border-color 0.2s;
+  flex: 1;
+  min-width: 0;
+}
+
+.tbm-input-date:focus,
+.tbm-input-select:focus {
+  outline: none;
+  border-color: #3a8b46;
+  box-shadow: 0 0 0 3px rgba(58, 139, 70, 0.09);
+}
+
+
+.tbm-summary-field-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  color: #9ca3af;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+
+
+/* ── Guest Control ── */
+.tbm-guest-control {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  gap: 10px;
+}
+
+.tbm-guest-btn {
+
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid #e5e7eb;
+  background: white;
+  color: #374151;
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+
+.tbm-guest-btn:hover {
+  background: #3a8b46;
+  border-color: #3a8b46;
+  color: white;
+}
+
+.tbm-guest-value {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  flex: 1;
+}
+
+/* ── Text Inputs ── */
+.tbm-field-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.tbm-field-wrap svg {
+  position: absolute;
+  left: 10px;
+  color: #9ca3af;
+  pointer-events: none;
+}
+
+.tbm-input {
+  width: 100%;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 7px;
+  padding: 8px 10px 8px 30px;
+  font-size: 12.5px;
+  font-family: 'Inter', sans-serif;
+  color: #374151;
+  background: white;
+  transition: border-color 0.2s;
+}
+
+.tbm-input:focus {
+  outline: none;
+  border-color: #3a8b46;
+  box-shadow: 0 0 0 3px rgba(58, 139, 70, 0.09);
+}
+
+/* ── Fee row ── */
+.tbm-fee-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  color: #6b7280;
+  font-weight: 500;
+  padding-top: 6px;
+  border-top: 1px solid #f3f4f6;
+}
+
+.tbm-fee-free {
+  font-weight: 700;
+  color: #3a8b46;
+}
+
+/* ── Confirm Button ── */
+.tbm-confirm-btn {
+  width: 100%;
+  padding: 12px;
+  background: linear-gradient(135deg, #3a8b46, #2d7a3e);
+  color: white;
+  font-size: 13.5px;
+  font-weight: 700;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(58, 139, 70, 0.3);
+  transition: opacity 0.2s, transform 0.15s;
+  letter-spacing: 0.3px;
+}
+
+.tbm-confirm-btn:hover {
+  opacity: 0.91;
+  transform: translateY(-1px);
+}
+
+.tbm-note {
+  font-size: 10px;
+  color: #9ca3af;
+  text-align: center;
+  line-height: 1.55;
+  margin: 0;
+}
+
+/* ════ SUCCESS STATE ════ */
+.tbm-success {
+  padding: 48px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  animation: tbmSlideIn 0.3s ease;
+}
+
+.tbm-success-icon {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #3a8b46, #2d7a3e);
+  color: white;
+  font-size: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 24px rgba(58, 139, 70, 0.32);
+  animation: successPop 0.4s cubic-bezier(0.34, 1.6, 0.64, 1);
+}
+
+@keyframes successPop {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.tbm-success h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0;
+}
+
+.tbm-success p {
+  font-size: 14px;
+  color: #6b7280;
+  line-height: 1.65;
+  margin: 0;
+}
+
+.tbm-success-note {
+  background: #f5faf6;
+  border: 1px solid #d8ebd9;
+  border-radius: 10px;
+  padding: 12px 18px;
+  font-size: 12.5px !important;
+  color: #4b7a52 !important;
+}
+
+.tbm-success-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.tbm-btn-secondary {
+  padding: 10px 22px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 9px;
+  background: white;
+  color: #374151;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.tbm-btn-secondary:hover {
+  background: #f9fafb;
+}
+
+.tbm-btn-primary {
+  padding: 10px 22px;
+  background: linear-gradient(135deg, #3a8b46, #2d7a3e);
+  color: white;
+  border: none;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(58, 139, 70, 0.28);
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.tbm-btn-primary:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+/* ─── Responsive ─── */
+@media (max-width: 680px) {
+  .tbm-body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+
+  .tbm-left {
+    border-right: none;
+    border-bottom: 1px solid #eef0f3;
+    height: 320px;
+  }
+
+  .tbm-right {
+    padding: 18px;
+  }
+
+  .tbm-success {
+    padding: 32px 18px;
+  }
+}

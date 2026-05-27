@@ -1,6 +1,10 @@
-restaurant/.idea/
-restaurant/target/
-restaurant/*.iml
+restaurant/*
+!restaurant/src/
+!restaurant/src/**
+
+restaurant/src/**/*.properties
+restaurant/src/**/*.yml
+restaurant/src/**/*.yaml
 
 test_anti/*
 !test_anti/src/
@@ -12,6 +16,7 @@ test_anti/*
 !FLOW.md
 !PROJECT_CONTEXT.md
 *.py
+
 *.docx
 *.bat
 *.txt

@@ -1,0 +1,124 @@
+/* ── Outer wrapper ─────────────────────────────── */
+.rm-wrapper {
+    display: flex;
+    flex-direction: row;
+    gap: 24px;
+    padding: 24px;
+    background: #fff;
+    border: 2px solid #222;
+    border-radius: 10px;
+    width: fit-content;
+    box-sizing: border-box;
+}
+
+/* ── Left column ───────────────────────────────── */
+.rm-left {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.rm-left-cell {
+    border: 2px solid #222;
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+
+.rm-left-cell-selected {
+    border-color: #F59E0B;
+    border-width: 3px;
+}
+
+/* ── Right grid ────────────────────────────────── */
+.rm-right {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.rm-row {
+    display: grid;
+    grid-template-columns: repeat(7, 88px);
+    gap: 12px;
+    align-items: center;
+}
+
+.rm-empty {
+    width: 88px;
+    height: 88px;
+}
+
+/* Bordered cell for row-4 V-type seats */
+.rm-bordered-cell {
+    border: 2px solid #222;
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+
+.rm-bordered-cell-selected {
+    border-color: #F59E0B;
+    border-width: 3px;
+}
+
+/* ── Seat cell ─────────────────────────────────── */
+.rm-seat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.rm-seat-box {
+    width: 64px;
+    height: 64px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 11px;
+    user-select: none;
+    box-sizing: border-box;
+}
+
+.rm-seat-label {
+    font-size: 11px;
+    color: #555;
+    font-weight: 500;
+}
+
+/* V-type (VIP) — yellow */
+.rm-seat-V .rm-seat-box {
+    background-color: #FFC107;
+    color: #222;
+}
+
+/* N-type (Normal) — green */
+.rm-seat-N .rm-seat-box {
+    background-color: #2E7D32;
+    color: #fff;
+}
+
+/* Selected highlight on the box */
+.rm-seat-selected .rm-seat-box {
+    outline: 3px solid #F59E0B;
+    outline-offset: 3px;
+}
+
+.rm-seat-selected .rm-seat-label {
+    font-weight: 700;
+    color: #222;
+}

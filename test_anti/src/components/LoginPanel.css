@@ -204,6 +204,29 @@
 
 .lp-switch-link:hover { color: #1b5e20; }
 
+/* ── Google divider ── */
+.lp-divider {
+  display: flex;
+  align-items: center;
+  margin: 16px 0 12px;
+  color: #9e9e9e;
+  font-size: 12px;
+  gap: 10px;
+}
+.lp-divider::before,
+.lp-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e0e0e0;
+}
+
+.lp-google-btn {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
 /* ── Logged-in state ── */
 .lp-logged-in {
   align-items: center;

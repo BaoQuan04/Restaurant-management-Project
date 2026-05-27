@@ -200,3 +200,59 @@
 .cart-clear-btn:hover {
   color: #e53935;
 }
+
+/* ── Qty controls ── */
+.cart-qty-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cart-qty-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid #c8e6c9;
+  background: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--green-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  line-height: 1;
+}
+
+.cart-qty-btn:hover {
+  background: var(--green-bg);
+  border-color: var(--green-primary);
+}
+
+.cart-qty-num {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-dark);
+  min-width: 20px;
+  text-align: center;
+}
+
+/* ── Checkout button ── */
+.cart-checkout-btn {
+  width: 100%;
+  padding: 14px;
+  background: linear-gradient(135deg, #1565c0, #1976d2);
+  color: white;
+  font-size: 15px;
+  font-weight: 700;
+  border-radius: 10px;
+  transition: opacity 0.2s, transform 0.15s;
+  box-shadow: 0 4px 14px rgba(21, 101, 192, 0.35);
+}
+
+.cart-checkout-btn:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}

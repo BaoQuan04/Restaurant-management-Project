@@ -1,13 +1,33 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import api from '../services/apiService';
+import { allItems } from '../data/menuData';
 import './HomePage.css';
 
-const featuredDishes = [
-  { id: 1, name: 'Phở bò', desc: 'Slow-cooked beef broth, 24 hours', price: 95000, image: '/pho_thin_bo_ho.png', rating: 4.7, tag: 'POPULAR' },
-  { id: 2, name: 'Bún bò Huế', desc: 'Spicy lemongrass broth, tender beef', price: 85000, image: '/pho_bo_vien.png', rating: 4.8, tag: 'HOT' },
-  { id: 3, name: 'Gỏi cuốn', desc: 'Fresh spring rolls, herbs & shrimp', price: 45000, image: '/pho_tai.png', rating: 4.6, tag: null },
-  { id: 4, name: 'Cơm tấm', desc: 'Broken rice with grilled pork ribs', price: 80000, image: '/pho_sai_gon.png', rating: 4.5, tag: null },
-];
+const fallbackSignatureDishes = allItems
+  .filter(item => ['SIGNATURE', 'POPULAR'].includes(item.badge))
+  .slice(0, 4)
+  .map(item => ({
+    id: item.id,
+    name: item.name,
+    desc: item.description,
+    price: item.price,
+    image: item.image,
+    rating: item.rating,
+    tag: item.badge,
+  }));
+
+function mapMenuDish(item) {
+  return {
+    id: item.productId ?? item.id,
+    name: item.name,
+    desc: item.description,
+    price: item.price,
+    image: item.imageUrl ?? item.image,
+    rating: item.rating ?? 4.5,
+    tag: item.badge ?? (item.status === 'OUT_OF_STOCK' ? 'OUT OF STOCK' : null),
+  };
+}
 
 const reviews = [
   { id: 1, name: 'Nguyễn Minh Anh', rating: 5, text: '"Best pho in the city. The broth is incredibly rich and authentic. Tastes just like my grandmother\'s recipe back home in Hanoi!"', stars: 5 },
@@ -34,13 +54,46 @@ function StarRow({ count = 5 }) {
   );
 }
 
+function SigCardSkeleton() {
+  return (
+    <div className="sig-card sig-card-skeleton">
+      <div className="sig-skeleton-img" />
+      <div className="sig-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="sig-skeleton-line" style={{ width: '40%', height: 12 }} />
+        <div className="sig-skeleton-line" style={{ width: '75%', height: 16 }} />
+        <div className="sig-skeleton-line" style={{ width: '60%', height: 12 }} />
+        <div className="sig-skeleton-line" style={{ width: '45%', height: 14, marginTop: 4 }} />
+      </div>
+    </div>
+  );
+}
+
 export default function HomePage() {
   const navigate = useNavigate();
   const [heroVisible, setHeroVisible] = useState(false);
+  const [signatureDishes, setSignatureDishes] = useState([]);
+  const [loadingDishes, setLoadingDishes] = useState(true);
 
   useEffect(() => {
     const t = setTimeout(() => setHeroVisible(true), 100);
     return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    api.products.getAll()
+      .then(data => {
+        if (!mounted) return;
+        const dishes = Array.isArray(data) && data.length > 0
+          ? data.filter(i => i.status !== 'OUT_OF_STOCK').slice(0, 4).map(mapMenuDish)
+          : fallbackSignatureDishes;
+        setSignatureDishes(dishes);
+      })
+      .catch(() => { if (mounted) setSignatureDishes(fallbackSignatureDishes); })
+      .finally(() => { if (mounted) setLoadingDishes(false); });
+
+    return () => { mounted = false; };
   }, []);
 
   return (
@@ -48,7 +101,7 @@ export default function HomePage() {
 
       {/* ── HERO ── */}
       <section className="hero-section">
-        <div className="hero-bg" style={{ backgroundImage: 'url(/hero_restaurant.png)' }} />
+        <div className="hero-bg" style={{ backgroundImage: 'url(/canva-bustling-hanoi-street-scene-with-rickshaw-MAG69eFCJ68.jpg)' }} />
         <div className="hero-overlay" />
         <div className={`hero-content ${heroVisible ? 'visible' : ''}`}>
           <p className="hero-sub-label">✦ Authentic Vietnamese Cuisine</p>
@@ -111,7 +164,7 @@ export default function HomePage() {
             </button>
           </div>
           <div className="about-image-wrap">
-            <img src="/restaurant_interior.png" alt="Restaurant interior with lanterns" className="about-image" />
+            <img src="/pexels-quang-nguyen-vinh-222549-29000057.jpg" alt="Restaurant interior with lanterns" className="about-image" />
             <div className="about-image-badge">
               <span className="badge-number">24+</span>
               <span className="badge-text">Years of<br />Excellence</span>
@@ -124,7 +177,7 @@ export default function HomePage() {
       <section className="story-section">
         <div className="story-inner">
           <div className="story-image-wrap">
-            <img src="/chef_cooking.png" alt="Chef cooking traditional Vietnamese food" className="story-image" />
+            <img src="/images2362953_11a.jpg" alt="Chef cooking traditional Vietnamese food" className="story-image" />
             <div className="story-tag-badge">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
@@ -170,25 +223,28 @@ export default function HomePage() {
           </div>
 
           <div className="signature-grid">
-            {featuredDishes.map(dish => (
-              <div key={dish.id} className="sig-card" onClick={() => navigate('/menu')}>
-                <div className="sig-card-img-wrap">
-                  <img src={dish.image} alt={dish.name} className="sig-card-img" />
-                  {dish.tag && <span className="sig-tag">{dish.tag}</span>}
-                </div>
-                <div className="sig-card-body">
-                  <div className="sig-card-rating">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="#f4a023" stroke="#f4a023" strokeWidth="1.5">
-                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                    </svg>
-                    <span>{dish.rating}</span>
+            {loadingDishes
+              ? Array.from({ length: 4 }).map((_, i) => <SigCardSkeleton key={i} />)
+              : signatureDishes.map(dish => (
+                <div key={dish.id} className="sig-card" onClick={() => navigate(`/menu/${dish.id}`)}>
+                  <div className="sig-card-img-wrap">
+                    <img src={dish.image} alt={dish.name} className="sig-card-img" />
+                    {dish.tag && <span className="sig-tag">{dish.tag}</span>}
                   </div>
-                  <h3 className="sig-card-name">{dish.name}</h3>
-                  <p className="sig-card-desc">{dish.desc}</p>
-                  <p className="sig-card-price">{dish.price.toLocaleString('vi-VN')} VND</p>
+                  <div className="sig-card-body">
+                    <div className="sig-card-rating">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="#f4a023" stroke="#f4a023" strokeWidth="1.5">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                      </svg>
+                      <span>{dish.rating}</span>
+                    </div>
+                    <h3 className="sig-card-name">{dish.name}</h3>
+                    <p className="sig-card-desc">{dish.desc}</p>
+                    <p className="sig-card-price">{dish.price.toLocaleString('vi-VN')} VND</p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            }
           </div>
         </div>
       </section>
@@ -252,9 +308,9 @@ export default function HomePage() {
           <div className="footer-links-group">
             <h4>Navigate</h4>
             <ul>
-              <li><button onClick={() => navigate('/')}>Home</button></li>
-              <li><button onClick={() => navigate('/menu')}>Menu</button></li>
-              <li><button onClick={() => navigate('/reservation')}>Reservation</button></li>
+              <li><button onClick={() => navigate('/')}>Trang chủ</button></li>
+              <li><button onClick={() => navigate('/menu')}>Thực đơn</button></li>
+              <li><button onClick={() => navigate('/reservation')}>Đặt bàn</button></li>
               <li><button>About</button></li>
             </ul>
           </div>

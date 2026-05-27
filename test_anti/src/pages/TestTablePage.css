@@ -1,0 +1,245 @@
+.tt-page { min-height: 100vh; background: #f0f4f8; }
+
+/* ── Status strip (dưới Navbar) ── */
+.tt-res-banner {
+  background: #e8f5e9; border-bottom: 1px solid #c8e6c9;
+  padding: 7px 24px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  font-size: 13px;
+}
+.tt-res-banner.no-res { background: #fff8e1; border-bottom-color: #ffe082; }
+.tt-banner-label { font-weight: 700; color: #1b5e20; font-size: 13px; }
+.tt-banner-refresh {
+  background: none; border: none; cursor: pointer;
+  color: #555; font-size: 16px; padding: 2px 6px; border-radius: 4px;
+  margin-left: auto; transition: background 0.15s;
+}
+.tt-banner-refresh:hover { background: rgba(0,0,0,0.06); }
+
+
+/* ── Empty / error state ── */
+.tt-empty-state {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 60px 20px; color: #b71c1c; font-size: 14px; text-align: center;
+}
+
+/* ── Menu notice (khi đã có order, ở tab menu) ── */
+.tt-menu-notice {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 24px;
+  background: #e8f5e9; border-bottom: 1px solid #c8e6c9;
+  font-size: 13px; color: #1b5e20;
+}
+
+/* ── Info panel ── */
+.tt-info-panel {
+  max-width: 1200px; margin: 0 auto;
+  padding: 20px; display: flex; flex-direction: column; gap: 16px;
+}
+
+/* ── Two-column layout ── */
+.tt-two-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tt-col-left,
+.tt-col-right {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (min-width: 1024px) {
+  .tt-two-col {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 20px;
+    align-items: start;
+  }
+}
+
+/* ── Reservation detail grid ── */
+.tt-res-detail-grid {
+  display: flex; flex-direction: column; gap: 10px;
+  margin-bottom: 16px;
+}
+.tt-res-detail-row {
+  display: flex; align-items: flex-start; gap: 12px;
+}
+.tt-detail-label {
+  font-size: 11px; font-weight: 700; color: #999;
+  min-width: 80px; padding-top: 3px;
+  text-transform: uppercase; letter-spacing: 0.4px;
+}
+.tt-detail-value { font-size: 13px; color: #333; }
+
+/* ── Payment selector ── */
+.tt-pay-selector {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 11px 14px; background: #f8f9ff;
+  border-radius: 8px; border: 1px solid #e8eaf6;
+}
+.tt-pay-chip {
+  padding: 4px 12px; border-radius: 16px; border: 1.5px solid #ccc;
+  background: #fff; cursor: pointer; font-size: 12px; font-weight: 600; color: #555;
+  transition: all 0.15s;
+}
+.tt-pay-chip.active       { border-color: #1565c0; background: #e3f2fd; color: #1565c0; }
+.tt-pay-chip.active.momo  { border-color: #ad1457; background: #fce4ec; color: #ad1457; }
+
+/* ── Items list ── */
+.tt-items-list {
+  background: #f8f9ff; border-radius: 8px;
+  border: 1.5px solid #e3f2fd; overflow: hidden; margin-bottom: 14px;
+}
+.tt-item-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 14px; border-bottom: 1px solid #e8eaf6;
+}
+.tt-item-row:last-of-type { border-bottom: none; }
+.tt-item-name  { flex: 1; font-size: 13px; color: #333; }
+.tt-item-qty   { font-size: 12px; color: #888; min-width: 32px; text-align: center; }
+.tt-item-price { font-size: 13px; font-weight: 700; color: #1565c0; }
+.tt-item-total {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 14px;
+  font-size: 16px; font-weight: 800; color: #0d47a1;
+  background: #e3f2fd;
+  border-top: 2px solid #90caf9;
+  margin-top: 4px;
+}
+
+/* ── Badges ── */
+.tt-badge {
+  display: inline-flex; align-items: center;
+  padding: 2px 9px; border-radius: 20px;
+  font-size: 11px; font-weight: 700;
+}
+.tt-badge.pending    { background:#fff8e1; color:#f57f17; }
+.tt-badge.confirmed  { background:#e8eaf6; color:#3949ab; }
+.tt-badge.arrived    { background:#e0f2f1; color:#00695c; }
+.tt-badge.completed  { background:#e8f5e9; color:#1b5e20; }
+.tt-badge.cancelled  { background:#fafafa; color:#757575; border:1px solid #e0e0e0; }
+.tt-badge.noshow     { background:#fce4ec; color:#b71c1c; }
+.tt-badge.prepare    { background:#e8eaf6; color:#3949ab; }
+.tt-badge.awaiting   { background:#fce4ec; color:#c62828; }
+.tt-badge.paid       { background:#e8f5e9; color:#1b5e20; }
+.tt-badge.cash       { background:#f3e5f5; color:#6a1b9a; }
+.tt-badge.momo       { background:#fce4ec; color:#ad1457; }
+
+/* ── Card ── */
+.tt-card { background:#fff; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,0.07); overflow:hidden; }
+.tt-card-header {
+  display:flex; align-items:center; gap:10px;
+  padding:13px 18px; border-bottom:1px solid #f0f0f0;
+}
+.tt-card-header h2 { font-size:14px; font-weight:700; color:#1a1a1a; margin:0; flex:1; }
+.tt-card-body { padding:18px; }
+
+/* ── Buttons ── */
+.tt-btn {
+  padding:8px 14px; border-radius:8px;
+  font-size:13px; font-weight:600; cursor:pointer; border:none;
+  display:inline-flex; align-items:center; gap:6px;
+  text-decoration:none; transition:all 0.15s;
+}
+.tt-btn:disabled { opacity:0.5; cursor:not-allowed; }
+.tt-btn.primary   { background:#1565c0; color:#fff; }
+.tt-btn.primary:hover:not(:disabled) { background:#0d47a1; }
+.tt-btn.secondary { background:#f5f5f5; color:#444; border:1px solid #ddd; }
+.tt-btn.secondary:hover:not(:disabled) { background:#eee; }
+.tt-btn.danger    { background:#fff; color:#c62828; border:1.5px solid #e57373; }
+.tt-btn.danger:hover:not(:disabled) { background:#fce4ec; }
+.tt-btn.momo      { background:linear-gradient(135deg,#ad1457,#c2185b); color:#fff; }
+.tt-btn.momo:hover:not(:disabled) { opacity:0.88; }
+.tt-btn.sm { font-size:12px; padding:5px 10px; }
+
+/* ── Order box ── */
+.tt-order-box {
+  padding:14px; background:#f8f9ff; border-radius:10px;
+  border:1.5px solid #e3f2fd; margin-bottom:14px;
+}
+.tt-order-id    { font-size:11px; color:#aaa; font-family:monospace; margin-bottom:5px; }
+.tt-order-price { font-size:22px; font-weight:800; color:#0d47a1; margin-bottom:8px; }
+
+/* ── Reservation status bar (inside order section) ── */
+.tt-res-bar {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  padding:9px 12px; background:#e0f2f1; border-radius:8px; margin-bottom:14px;
+}
+
+/* ── Actions ── */
+.tt-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+
+/* ── MoMo ── */
+.tt-momo-box { margin-bottom:12px; }
+.tt-pay-link {
+  display:inline-flex; align-items:center; gap:6px;
+  padding:10px 18px;
+  background:linear-gradient(135deg,#ad1457,#c2185b);
+  color:#fff; border-radius:10px; text-decoration:none;
+  font-weight:700; font-size:14px; transition:opacity 0.2s;
+}
+.tt-pay-link:hover { opacity:0.88; }
+
+/* ── Transaction table ── */
+.tt-table { width:100%; border-collapse:collapse; font-size:12px; }
+.tt-table th {
+  text-align:left; padding:7px 11px;
+  background:#f5f5f5; color:#666; font-weight:700;
+  border-bottom:1px solid #e0e0e0;
+}
+.tt-table td { padding:7px 11px; border-bottom:1px solid #f0f0f0; color:#333; }
+.tt-table tr:last-child td { border-bottom:none; }
+
+/* ── Messages ── */
+.tt-error   { background:#fce4ec; color:#c62828; padding:9px 13px; border-radius:8px; font-size:13px; }
+.tt-warning { background:#fff8e1; color:#e65100; padding:9px 13px; border-radius:8px; font-size:13px; border-left:3px solid #ffd600; }
+.tt-success { background:#e8f5e9; color:#1b5e20; padding:9px 13px; border-radius:8px; font-size:13px; }
+
+/* ── Helpers ── */
+.tt-flex-gap { display:flex; align-items:center; gap:8px; }
+.tt-center   { text-align:center; padding:20px; }
+.tt-sm       { font-size:11px; color:#888; }
+.tt-muted    { color:#bbb; font-size:13px; }
+.tt-mono     { font-family:monospace; font-size:11px; color:#666; }
+
+/* ── Spinner ── */
+.tt-spin {
+  display:inline-block; width:13px; height:13px;
+  border:2px solid rgba(255,255,255,0.35); border-top-color:#fff;
+  border-radius:50%; animation:ttspin 0.65s linear infinite;
+}
+.tt-spin.dark { border:2px solid rgba(21,101,192,0.2); border-top-color:#1565c0; }
+@keyframes ttspin { to { transform:rotate(360deg); } }
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  .tt-info-panel { padding: 12px; gap: 12px; }
+
+  .tt-card-header { padding: 10px 14px; }
+  .tt-card-body   { padding: 14px; overflow-x: auto; }
+
+  .tt-actions { flex-direction: column; }
+  .tt-actions .tt-btn { width: 100%; justify-content: center; }
+
+  .tt-order-price { font-size: 18px; }
+
+  .tt-pay-selector { gap: 6px; }
+
+  .tt-res-detail-row { flex-direction: column; gap: 2px; }
+  .tt-detail-label   { min-width: unset; padding-top: 0; }
+
+  .tt-item-name  { font-size: 12px; }
+  .tt-item-price { font-size: 12px; }
+  .tt-item-total { font-size: 14px; }
+}
+
+@media (max-width: 480px) {
+  .tt-info-panel { padding: 8px; gap: 10px; }
+  .tt-card-body  { padding: 12px; }
+  .tt-order-price { font-size: 16px; }
+  .tt-pay-chip { font-size: 11px; padding: 4px 10px; }
+}

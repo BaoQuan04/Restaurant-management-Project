@@ -260,6 +260,7 @@
   background: #fff;
 }
 
+/* Grid 2 cột, khớp với .story-inner để có layout ảnh-trái / text-phải */
 .about-inner {
   max-width: 1100px;
   margin: 0 auto;
@@ -267,12 +268,6 @@
   grid-template-columns: 1fr 1fr;
   gap: 64px;
   align-items: center;
-}
-
-.about-text {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
 }
 
 .about-para {
@@ -289,7 +284,7 @@
 
 .about-image {
   width: 100%;
-  height: 400px;
+  height: 420px;  /* khớp với story-image */
   object-fit: cover;
   border-radius: 16px;
   box-shadow: 0 20px 60px rgba(0,0,0,0.14);
@@ -298,8 +293,9 @@
 
 .about-image-badge {
   position: absolute;
+  /* badge nằm góc dưới-phải của ảnh, chìa ra phía text bên phải */
   bottom: -20px;
-  left: -20px;
+  right: -20px;
   background: var(--green-primary);
   color: white;
   padding: 18px 22px;
@@ -513,6 +509,31 @@
   font-size: 14px;
   font-weight: 700;
   color: var(--green-primary);
+}
+
+/* ─── Sig Card Skeleton ─── */
+@keyframes sigShimmer {
+  0%   { background-position: -600px 0; }
+  100% { background-position:  600px 0; }
+}
+
+.sig-card-skeleton {
+  pointer-events: none;
+}
+
+.sig-skeleton-img {
+  width: 100%;
+  padding-top: 72%;
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 1200px 100%;
+  animation: sigShimmer 1.4s infinite linear;
+}
+
+.sig-skeleton-line {
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 1200px 100%;
+  animation: sigShimmer 1.4s infinite linear;
 }
 
 /* ─── REVIEWS HOME ─── */

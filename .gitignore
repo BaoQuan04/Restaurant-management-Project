@@ -2,3 +2,13 @@ restaurant/
 test_anti/*
 !test_anti/src
 !test_anti/public
+*.md
+!CHANGELOG.md
+!FLOW.md
+!PROJECT_CONTEXT.md
+*.py
+*.md
+*.docx
+*.bat
+*.txt
+*.puml

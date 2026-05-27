@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../services/apiService';
 import './LoginPanel.css';
 
@@ -10,6 +10,19 @@ import './LoginPanel.css';
  *   currentUser               – username hiện tại (null nếu chưa đăng nhập)
  *   onLogout()               – gọi khi người dùng nhấn logout
  */
+function sanitizeError(msg) {
+  if (!msg) return 'Có lỗi xảy ra, vui lòng thử lại.';
+  if (msg.length > 120) return 'Có lỗi xảy ra, vui lòng thử lại.'; // chặn raw SQL/stack trace
+  const m = msg.toLowerCase();
+  if (m.includes('user existed'))           return 'Tên đăng nhập đã tồn tại.';
+  if (m.includes('email already in use'))   return 'Email này đã được đăng ký.';
+  if (m.includes('phone number already'))   return 'Số điện thoại đã được đăng ký.';
+  if (m.includes('unauthenticated') || m.includes('invalid credentials')) return 'Sai tên đăng nhập hoặc mật khẩu.';
+  if (m.includes('duplicate key') || m.includes('unique constraint'))     return 'Thông tin đã được sử dụng bởi tài khoản khác.';
+  if (m.includes('could not execute'))      return 'Có lỗi xảy ra, vui lòng thử lại.';
+  return msg;
+}
+
 export default function LoginPanel({ onLoginSuccess, currentUser, onLogout }) {
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [username, setUsername] = useState('');
@@ -22,6 +35,45 @@ export default function LoginPanel({ onLoginSuccess, currentUser, onLogout }) {
   const [error, setError] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
+  // [Google Login] ref gắn vào div chứa nút Google do GIS renderButton() inject vào DOM
+  const googleBtnRef = useRef(null);
+
+  // [Google Login] Khởi tạo Google Identity Services và render nút khi tab login mở
+  // Chạy lại khi mode đổi sang 'login' để re-render nút sau khi DOM sẵn sàng
+  useEffect(() => {
+    if (currentUser || mode !== 'login') return;
+    if (!window.google || !googleBtnRef.current) return;
+
+    window.google.accounts.id.initialize({
+      client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID || '',
+      callback: async (googleResponse) => {
+        setLoading(true);
+        setError('');
+        try {
+          // Gửi idToken lên BE → BE verify với Google và trả về JWT nội bộ
+          await api.auth.loginWithGoogle(googleResponse.credential);
+          // Lấy username (sub claim) từ JWT vừa nhận để hiển thị trên Navbar
+          const token = localStorage.getItem('jwt_token');
+          let sub = 'Google User';
+          if (token) {
+            try { sub = JSON.parse(atob(token.split('.')[1])).sub || sub; } catch (_) {}
+          }
+          onLoginSuccess?.(sub);
+        } catch (err) {
+          setError(sanitizeError(err.message));
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
+
+    window.google.accounts.id.renderButton(googleBtnRef.current, {
+      theme: 'outline',
+      size: 'large',
+      text: 'signin_with',
+      width: googleBtnRef.current.offsetWidth || 280,
+    });
+  }, [currentUser, mode]);
 
   const resetForm = () => {
     setUsername('');
@@ -42,7 +94,7 @@ export default function LoginPanel({ onLoginSuccess, currentUser, onLogout }) {
       await api.auth.login(username, password);
       onLoginSuccess?.(username);
     } catch (err) {
-      setError(err.message || 'Đăng nhập thất bại.');
+      setError(sanitizeError(err.message));
     } finally {
       setLoading(false);
     }
@@ -63,7 +115,7 @@ export default function LoginPanel({ onLoginSuccess, currentUser, onLogout }) {
       await api.auth.login(username, password);
       onLoginSuccess?.(username);
     } catch (err) {
-      setError(err.message || 'Đăng ký thất bại.');
+      setError(sanitizeError(err.message));
     } finally {
       setLoading(false);
     }
@@ -240,6 +292,14 @@ export default function LoginPanel({ onLoginSuccess, currentUser, onLogout }) {
           }
         </button>
       </form>
+
+      {/* Google Sign-In */}
+      {mode === 'login' && (
+        <>
+          <div className="lp-divider"><span>Hoặc</span></div>
+          <div ref={googleBtnRef} className="lp-google-btn" />
+        </>
+      )}
 
       {/* Switch mode */}
       <p className="lp-switch">

@@ -163,6 +163,7 @@
 /* ════ LEFT: Vertical Timeline ════ */
 .tbm-left {
   overflow: hidden;
+  min-height: 0;
   border-right: 1px solid #eef0f3;
 }
 
@@ -561,9 +562,26 @@
   letter-spacing: 0.3px;
 }
 
-.tbm-confirm-btn:hover {
+.tbm-confirm-btn:hover:not(:disabled) {
   opacity: 0.91;
   transform: translateY(-1px);
+}
+
+.tbm-confirm-btn:disabled {
+  background: #a3c9a8;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.tbm-submit-error {
+  font-size: 12.5px;
+  color: #dc2626;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 0;
+  text-align: center;
 }
 
 .tbm-note {

@@ -1,0 +1,729 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import Navbar from '../components/Navbar';
+import CategoryTabs from '../components/CategoryTabs';
+import FoodCard from '../components/FoodCard';
+import Cart from '../components/Cart';
+import api from '../services/apiService';
+import './TestTablePage.css';
+
+const fmt     = n  => typeof n === 'number' ? n.toLocaleString('vi-VN') + ' đ' : '—';
+const shortId = id => id ? `…${id.slice(-10)}` : '—';
+const fmtDate = dt => dt ? new Date(dt).toLocaleString('vi-VN') : '—';
+
+const decodeJwtUser = (token) => {
+  try { const p = JSON.parse(atob(token.split('.')[1])); return p.sub || p.username || null; }
+  catch { return null; }
+};
+
+const STATUS_MAP = {
+  PENDING:          ['Chờ xử lý',      'pending'],
+  CONFIRMED:        ['Đã xác nhận',    'confirmed'],
+  ARRIVED:          ['Đang phục vụ',   'arrived'],
+  COMPLETED:        ['Hoàn thành',     'completed'],
+  CANCELLED:        ['Đã hủy',         'cancelled'],
+  NO_SHOW:          ['Không đến',      'noshow'],
+  PREPARE:          ['Đang nấu',       'prepare'],
+  AWAITING_PAYMENT: ['Chờ thanh toán', 'awaiting'],
+  PAID:             ['Đã thanh toán',  'paid'],
+  CASH:             ['Tiền mặt',       'cash'],
+  MOMO:             ['MoMo',           'momo'],
+  SUCCESS:          ['Thành công',     'paid'],
+  FAILED:           ['Thất bại',       'noshow'],
+};
+
+function Badge({ status }) {
+  const [label, cls] = STATUS_MAP[status] || [status, ''];
+  return <span className={`tt-badge ${cls}`}>{label}</span>;
+}
+
+function CartFloatingBtn({ count, onClick, onCheckout, orderLoading }) {
+  const [confirming, setConfirming] = React.useState(false);
+
+  const handleCheckoutClick = () => setConfirming(true);
+  const handleConfirm = () => { setConfirming(false); onCheckout(); };
+  const handleCancel  = () => setConfirming(false);
+
+  return (
+    <div className="floating-cart-group">
+      {confirming && (
+        <div className="floating-confirm-overlay" onClick={handleCancel}>
+          <div className="floating-confirm-box" onClick={e => e.stopPropagation()}>
+            <p>Xác nhận thanh toán ?</p>
+            <div className="floating-confirm-actions">
+              <button className="floating-confirm-yes" onClick={handleConfirm}>Xác nhận</button>
+              <button className="floating-confirm-no"  onClick={handleCancel}>Hủy</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {count > 0 && (
+        <button className="floating-cart-btn" onClick={onClick}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+          </svg>
+          <span className="floating-cart-count">{count}</span>
+        </button>
+      )}
+      <button className="floating-checkout-btn" onClick={handleCheckoutClick} disabled={orderLoading}>
+        {orderLoading
+          ? <span className="tt-spin" />
+          : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+        }
+      </button>
+    </div>
+  );
+}
+
+export default function TestTablePage() {
+  const navigate = useNavigate();
+  const { tableName } = useParams();
+
+  // ── View ──────────────────────────────────────────────
+  const [activeView, setActiveView] = useState('menu');
+
+  // ── Auth ─────────────────────────────────────────────
+  const [currentUser, setCurrentUser] = useState(null);
+
+  // ── Reservation + Table ───────────────────────────────
+  const [reservation,  setReservation]  = useState(null);
+  const [targetTable,  setTargetTable]  = useState(null);
+  const [resLoading,  setResLoading]   = useState(false);
+  const [resError,    setResError]     = useState('');
+
+  // ── Cart ──────────────────────────────────────────────
+  const [cartItems, setCartItems] = useState([]);
+  const [cartOpen,  setCartOpen]  = useState(false);
+
+  // ── Menu ─────────────────────────────────────────────
+  const [categories,     setCategories]     = useState([]);
+  const [activeCategory, setActiveCategory] = useState(null);
+  const [menuItems,      setMenuItems]      = useState([]);
+  const [loadingCats,    setLoadingCats]    = useState(false);
+  const [loadingProds,   setLoadingProds]   = useState(false);
+  const [searchQuery,    setSearchQuery]    = useState('');
+
+  // ── Order ─────────────────────────────────────────────
+  const [order,        setOrder]        = useState(null);
+  const [orderLoading, setOrderLoading] = useState(false);
+  const [orderError,   setOrderError]   = useState('');
+
+  // ── Transactions ──────────────────────────────────────
+  const [txList,    setTxList]    = useState([]);
+  const [txLoading, setTxLoading] = useState(false);
+
+  // ── MoMo ─────────────────────────────────────────────
+  const [momoUrl,     setMomoUrl]     = useState('');
+  const [momoLoading, setMomoLoading] = useState(false);
+
+  // ── Chọn phương thức thanh toán (khi order đang PREPARE) ───
+  const [payMethod, setPayMethod] = useState('CASH');
+
+  // ── Loaders ───────────────────────────────────────────
+  const loadReservationAndTable = useCallback(async () => {
+    setResLoading(true); setResError('');
+    try {
+      const tableList = await api.tables.getAll();
+      const found = (Array.isArray(tableList) ? tableList : []).find(t => t.tableName === tableName) ?? null;
+      setTargetTable(found);
+
+      const today = new Date().toISOString().slice(0, 10);
+      const resList = await api.reservations.getByTableAndDate(tableName, today);
+      const now = new Date();
+      const active = (Array.isArray(resList) ? resList : []).find(r => {
+        if (r.reservationStatus !== 'CONFIRMED' && r.reservationStatus !== 'ARRIVED') return false;
+        return new Date(r.startTime) <= now && now <= new Date(r.endTime);
+      });
+      setReservation(active ?? null);
+      if (!active) {
+        setResError(`Không có reservation CONFIRMED/ARRIVED đang diễn ra cho bàn ${tableName}.`);
+      } else if (active.reservationStatus === 'ARRIVED') {
+        // Reservation đã ARRIVED → tìm order đang mở gắn với bàn này
+        try {
+          const myOrders = await api.orders.getMy();
+          const existing = (Array.isArray(myOrders) ? myOrders : []).find(o =>
+            ['PENDING', 'PREPARE', 'AWAITING_PAYMENT'].includes(o.orderStatus) &&
+            o.orderTables?.some(ot => ot.table?.tableName === tableName)
+          );
+          if (existing) {
+            const full = await api.orders.getById(existing.orderId);
+            setOrder(full);
+          }
+        } catch { /* ignore — order chưa có hoặc fetch lỗi */ }
+      }
+    } catch (err) {
+      setResError(err.message || 'Không tải được reservation');
+    } finally { setResLoading(false); }
+  }, [tableName]);
+
+  const loadCategories = useCallback(async () => {
+    setLoadingCats(true);
+    try {
+      const data = await api.categories.getAll();
+      const list = Array.isArray(data) ? data : [];
+      const all = { categoryId: 'ALL', name: 'Tất cả' };
+      setCategories([all, ...list]);
+      setActiveCategory({ id: 'ALL', name: 'Tất cả' });
+    } catch {
+      setCategories([{ categoryId: 'ALL', name: 'Tất cả' }]);
+      setActiveCategory({ id: 'ALL', name: 'Tất cả' });
+    } finally { setLoadingCats(false); }
+  }, []);
+
+  const loadTx = useCallback(async (orderId) => {
+    if (!orderId) return;
+    setTxLoading(true);
+    try {
+      const data = await api.transactions.getByOrder(orderId);
+      setTxList(Array.isArray(data) ? data : []);
+    } catch { /* ignore */ }
+    finally { setTxLoading(false); }
+  }, []);
+
+  // ── Effects ───────────────────────────────────────────
+  useEffect(() => {
+    const token = localStorage.getItem('jwt_token');
+    if (token) {
+      const u = decodeJwtUser(token);
+      if (u) setCurrentUser(u);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    loadReservationAndTable();
+    loadCategories();
+  }, [currentUser, loadReservationAndTable, loadCategories]);
+
+  useEffect(() => {
+    if (!activeCategory) return;
+    setLoadingProds(true);
+    setMenuItems([]);
+    const fetch = activeCategory.id === 'ALL'
+      ? api.products.getAll()
+      : api.products.getByCategory(activeCategory.id);
+    fetch
+      .then(data => setMenuItems((Array.isArray(data) ? data : []).map(p => ({
+        id: p.productId, name: p.name, price: p.price,
+        image: p.imageUrl, badge: p.status === 'OUT_OF_STOCK' ? 'HẾT HÀNG' : null,
+        rating: 4.5, reviewCount: 0, description: p.description,
+        unit: p.unitName, status: p.status,
+      }))))
+      .catch(() => setMenuItems([]))
+      .finally(() => setLoadingProds(false));
+  }, [activeCategory?.id]);
+
+  useEffect(() => {
+    if (order?.orderId) loadTx(order.orderId);
+  }, [order?.orderId, order?.orderStatus, loadTx]);
+
+  // ── Auth handlers ─────────────────────────────────────
+  const handleLoginSuccess = (username) => setCurrentUser(username);
+
+  const handleLogout = () => {
+    api.auth.logout().catch(() => {});
+    setCurrentUser(null);
+    setReservation(null); setResError('');
+    setOrder(null); setTxList([]); setMomoUrl('');
+    setCartItems([]); setCartOpen(false);
+    setActiveView('menu');
+  };
+
+  // ── Cart handlers ─────────────────────────────────────
+  const addToCart = (item) => {
+    setCartItems(prev => {
+      const ex = prev.find(ci => ci.id === item.id);
+      if (ex) return prev.map(ci => ci.id === item.id ? { ...ci, qty: ci.qty + 1 } : ci);
+      return [...prev, { ...item, qty: 1 }];
+    });
+  };
+  const removeFromCart = (id) => setCartItems(prev => prev.filter(ci => ci.id !== id));
+  const changeQty = (id, newQty) => {
+    if (newQty <= 0) removeFromCart(id);
+    else setCartItems(prev => prev.map(ci => ci.id === id ? { ...ci, qty: newQty } : ci));
+  };
+  const clearCart = () => setCartItems([]);
+  const cartCount = cartItems.reduce((s, ci) => s + ci.qty, 0);
+
+  // Cho phép thêm món trực tiếp vào order khi đang PENDING hoặc PREPARE.
+  // PENDING  = đơn vừa tạo, bếp chưa nhận → vẫn có thể chỉnh.
+  // PREPARE  = bếp đang nấu → nhà hàng vẫn chấp nhận món thêm trước khi thanh toán.
+  // Các trạng thái còn lại (AWAITING_PAYMENT, PAID, CANCELLED) → không cho thêm.
+  const canAddToExistingOrder = !!order &&
+    (order.orderStatus === 'PENDING' || order.orderStatus === 'PREPARE');
+
+  const addToExistingOrder = async (item) => {
+    if (!order?.orderId) return;
+    setOrderLoading(true); setOrderError('');
+    try {
+      await api.orderItems.addToOrder(order.orderId, item.id, {
+        quantity: 1,
+        priceInPurchase: item.price,
+      });
+      const refreshed = await api.orders.getById(order.orderId);
+      setOrder(refreshed);
+    } catch (err) {
+      setOrderError(err.message || 'Thêm món vào đơn thất bại');
+    } finally { setOrderLoading(false); }
+  };
+
+  // ── Tạo đơn hoặc thêm món vào đơn hiện có ───────────
+  const handleThanhToan = async () => {
+    if (!cartItems.length) return;
+    if (!targetTable) { setOrderError(`Không tìm thấy bàn ${tableName}`); return; }
+    if (!reservation) { setOrderError('Không có reservation hợp lệ'); return; }
+
+    // Order da sang thanh toan/hoan tat thi khong duoc nhan them mon; BE cung chan rule nay.
+    if (order && !canAddToExistingOrder) {
+      setOrderError('Don hien tai khong con cho phep them mon.');
+      setActiveView('info');
+      return;
+    }
+
+    setCartOpen(false);
+    setOrderLoading(true); setOrderError('');
+    try {
+      if (!order) {
+        // Chưa có order → tạo mới
+        const result = await api.orders.create({
+          totalPrice: 0,
+          items: cartItems.map(ci => ({
+            priceInPurchase: 0, quantity: ci.qty, product: { productId: ci.id },
+          })),
+          orderTables: [{ table: { tableId: targetTable.tableId } }],
+        });
+        setCartItems([]);
+        // Fetch lại để có items đầy đủ từ BE
+        const full = await api.orders.getById(result.orderId);
+        setOrder(full);
+
+        try {
+          await api.reservations.changeStatus(reservation.reservationId, 'ARRIVED');
+          setReservation(prev => ({ ...prev, reservationStatus: 'ARRIVED' }));
+        } catch {
+          setOrderError('Đơn đã tạo nhưng không set ARRIVED được.');
+        }
+      } else {
+        // Đã có order (PENDING/PREPARE) → thêm từng món qua OrderItem API
+        for (const ci of cartItems) {
+          await api.orderItems.addToOrder(order.orderId, ci.id, {
+            quantity: ci.qty,
+            priceInPurchase: ci.price,
+          });
+        }
+        setCartItems([]);
+        const refreshed = await api.orders.getById(order.orderId);
+        setOrder(refreshed);
+      }
+      setActiveView('info');
+    } catch (err) {
+      setOrderError(err.message || 'Tạo đơn thất bại');
+    } finally { setOrderLoading(false); }
+  };
+
+  // ── Order status actions ──────────────────────────────
+  const handleChangeOrderStatus = async (newStatus) => {
+    setOrderLoading(true); setOrderError('');
+    try {
+      const result = await api.orders.changeStatus(order.orderId, newStatus);
+      setOrder(result);
+      if (newStatus === 'PAID') await loadReservationAndTable();
+    } catch (err) {
+      setOrderError(err.message || 'Đổi trạng thái thất bại');
+    } finally { setOrderLoading(false); }
+  };
+
+  const handleInitMomo = async () => {
+    setMomoLoading(true); setOrderError('');
+    try {
+      const result = await api.payment.momo.initiate(order.orderId);
+      if (result?.payUrl) setMomoUrl(result.payUrl);
+      setOrder(await api.orders.getById(order.orderId));
+    } catch (err) {
+      setOrderError(err.message || 'Khởi tạo MoMo thất bại');
+    } finally { setMomoLoading(false); }
+  };
+
+  const handleRefreshOrder = async () => {
+    if (!order?.orderId) return;
+    try {
+      const refreshed = await api.orders.getById(order.orderId);
+      setOrder(refreshed);
+      await loadTx(order.orderId);
+      if (refreshed.orderStatus === 'PAID') await loadReservationAndTable();
+    } catch { /* ignore */ }
+  };
+
+  const handleReset = () => {
+    setOrder(null); setTxList([]); setMomoUrl(''); setOrderError('');
+    setCartItems([]); setActiveView('menu');
+    loadReservationAndTable();
+  };
+
+  const confirmedItems = (order?.items || []).map(it => ({
+    id:    it.product?.productId,
+    name:  it.product?.name,
+    price: it.priceInPurchase,
+    qty:   it.quantity,
+  }));
+
+  const orderPayMethod = txList.length > 0 ? txList[txList.length - 1].paymentMethod : 'CASH';
+  const filteredItems  = searchQuery
+    ? menuItems.filter(i => i.name.toLowerCase().includes(searchQuery.toLowerCase()))
+    : menuItems;
+  const categoryNames  = categories.map(c => c.name);
+  const confirmedTotal = confirmedItems.reduce((s, i) => s + i.price * i.qty, 0);
+
+  // ── Render ────────────────────────────────────────────
+  return (
+    <div className="tt-page">
+
+      {/* Navbar */}
+      <Navbar
+        currentUser={currentUser}
+        onLoginSuccess={handleLoginSuccess}
+        onLogout={handleLogout}
+        tabs={currentUser ? [
+          {
+            label: 'Thực đơn',
+            active: activeView === 'menu',
+            badge: !order && cartCount > 0 ? cartCount : 0,
+            onClick: () => setActiveView('menu'),
+          },
+          {
+            label: 'Thông tin bàn',
+            active: activeView === 'info',
+            onClick: () => setActiveView('info'),
+          },
+        ] : undefined}
+        links={currentUser ? undefined : [{ label: `Bàn ${tableName}`, path: `/table/${tableName}` }]}
+      />
+
+      {/* ── KHU 1: Thực đơn ── */}
+      {currentUser && activeView === 'menu' && (
+        <>
+          {resLoading ? (
+            <div className="tt-center tt-muted" style={{ paddingTop: 48 }}>Đang tải...</div>
+          ) : !reservation ? (
+            <div className="tt-empty-state">
+              <p>⚠️ {resError || 'Không có reservation hợp lệ'}</p>
+              <button className="tt-btn secondary" onClick={loadReservationAndTable}>↺ Thử lại</button>
+            </div>
+          ) : (
+            <>
+              
+              <div className="category-bar-wrapper">
+                <CategoryTabs
+                  active={activeCategory?.name ?? ''}
+                  categories={categoryNames}
+                  onChange={name => {
+                    const cat = categories.find(c => c.name === name);
+                    if (cat) { setActiveCategory({ id: cat.categoryId, name: cat.name }); setSearchQuery(''); }
+                  }}
+                  searchQuery={searchQuery}
+                  onSearch={setSearchQuery}
+                />
+              </div>
+              <main className="main-content">
+                <div className="menu-container">
+                  {loadingCats || loadingProds ? (
+                    <div className="no-results"><span>⏳</span><p>Đang tải dữ liệu...</p></div>
+                  ) : filteredItems.length > 0 ? (
+                    <div className="menu-grid">
+                      {filteredItems.map(item => (
+                        <FoodCard
+                          key={item.id}
+                          item={item}
+                          onAddToCart={addToCart}
+                          onViewDetail={() => navigate(`/menu/${item.id}`)}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="no-results"><span>🔍</span><p>Không tìm thấy món phù hợp</p></div>
+                  )}
+                </div>
+              </main>
+
+              <CartFloatingBtn count={cartCount} onClick={() => setCartOpen(true)} onCheckout={handleThanhToan} orderLoading={orderLoading} />
+              {cartOpen && (
+                <Cart
+                  items={cartItems}
+                  onClose={() => setCartOpen(false)}
+                  onRemove={removeFromCart}
+                  onClear={clearCart}
+                  onQtyChange={changeQty}
+                  onOrder={handleThanhToan}
+                  orderLoading={orderLoading}
+                  hasOrder={canAddToExistingOrder}
+                  orderLocked={!!order && !canAddToExistingOrder}
+                />
+              )}
+            </>
+          )}
+        </>
+      )}
+
+      {/* ── KHU 2: Thông tin bàn ── */}
+      {currentUser && activeView === 'info' && (
+        <div className="main-content">
+          <div className="tt-info-panel">
+
+            {/* Không có reservation */}
+            {!reservation && !resLoading && (
+              <div className="tt-card">
+                <div className="tt-card-body">
+                  <p className="tt-error">⚠️ {resError || 'Không có reservation hợp lệ'}</p>
+                  <button className="tt-btn secondary" onClick={loadReservationAndTable} style={{ marginTop: 10 }}>↺ Thử lại</button>
+                </div>
+              </div>
+            )}
+
+            {/* Layout 2 cột khi có reservation */}
+            {reservation && (
+              <div className="tt-two-col">
+
+                {/* Cột trái: Danh sách món đã đặt */}
+                <div className="tt-col-left">
+                  <div className="tt-card">
+                    <div className="tt-card-header">
+                      <h2>Món đã đặt</h2>
+                      {order && (
+                        <button className="tt-btn secondary sm" onClick={handleRefreshOrder} style={{ marginLeft: 'auto' }}>↺ Refresh</button>
+                      )}
+                    </div>
+                    <div className="tt-card-body">
+
+                      {orderLoading && !order && (
+                        <div className="tt-center tt-muted">Đang tạo đơn hàng...</div>
+                      )}
+
+                      {orderError && !order && (
+                        <>
+                          <p className="tt-error">❌ {orderError}</p>
+                          <button className="tt-btn secondary" onClick={() => { setOrderError(''); setActiveView('menu'); }} style={{ marginTop: 10 }}>
+                            ← Về thực đơn
+                          </button>
+                        </>
+                      )}
+
+                      {!order && !orderLoading && !orderError && (
+                        <div className="tt-center tt-muted">
+                          <p style={{ marginBottom: 10 }}>Chưa có đơn hàng</p>
+                          <button className="tt-btn secondary sm" onClick={() => setActiveView('menu')}>
+                            🍽 Chọn món
+                          </button>
+                        </div>
+                      )}
+
+                      {order && confirmedItems.length > 0 && (
+                        <div className="tt-items-list">
+                          {confirmedItems.map(item => (
+                            <div key={item.id} className="tt-item-row">
+                              <span className="tt-item-name">{item.name}</span>
+                              <span className="tt-item-qty">x{item.qty}</span>
+                              <span className="tt-item-price">{fmt(item.price * item.qty)}</span>
+                            </div>
+                          ))}
+                          <div className="tt-item-total">
+                            <span>Tổng cộng</span>
+                            <span>{fmt(order.totalPrice ?? confirmedTotal)}</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Cột phải: Thông tin đặt bàn + Thanh toán */}
+                <div className="tt-col-right">
+
+                  {/* Section 1: Thông tin đặt bàn */}
+                  <div className="tt-card">
+                    <div className="tt-card-header">
+                      <h2>Thông tin đặt bàn</h2>
+                      <button className="tt-btn secondary sm" onClick={loadReservationAndTable} disabled={resLoading} style={{ marginLeft: 'auto' }}>
+                        {resLoading ? <span className="tt-spin dark" /> : '↺'}
+                      </button>
+                    </div>
+                    <div className="tt-card-body">
+                      <div className="tt-res-detail-grid">
+                        <div className="tt-res-detail-row">
+                          <span className="tt-detail-label">Bàn</span>
+                          <span className="tt-detail-value"><strong>{tableName}</strong></span>
+                        </div>
+                        <div className="tt-res-detail-row">
+                          <span className="tt-detail-label">Trạng thái</span>
+                          <span className="tt-detail-value"><Badge status={reservation.reservationStatus} /></span>
+                        </div>
+                        <div className="tt-res-detail-row">
+                          <span className="tt-detail-label">Bắt đầu</span>
+                          <span className="tt-detail-value">{fmtDate(reservation.startTime)}</span>
+                        </div>
+                        <div className="tt-res-detail-row">
+                          <span className="tt-detail-label">Kết thúc</span>
+                          <span className="tt-detail-value">{fmtDate(reservation.endTime)}</span>
+                        </div>
+                        <div className="tt-res-detail-row">
+                          <span className="tt-detail-label">Số khách</span>
+                          <span className="tt-detail-value">{reservation.numberOfGuests} người</span>
+                        </div>
+                        {reservation.note && (
+                          <div className="tt-res-detail-row">
+                            <span className="tt-detail-label">Ghi chú</span>
+                            <span className="tt-detail-value">{reservation.note}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Section 3: Thanh toán */}
+                  {order && (
+                    <div className="tt-card">
+                      <div className="tt-card-header">
+                        <h2>Thanh toán</h2>
+                        <button
+                          className="tt-btn secondary sm"
+                          onClick={handleRefreshOrder}
+                          disabled={orderLoading}
+                          style={{ marginLeft: 'auto' }}
+                        >
+                          {orderLoading ? <span className="tt-spin dark" /> : '↺'}
+                        </button>
+                      </div>
+                      <div className="tt-card-body">
+
+                        <div className="tt-order-box">
+                          <div className="tt-order-id">Mã đơn: {shortId(order.orderId)}</div>
+                          <div className="tt-order-price">{fmt(order.totalPrice)}</div>
+                          <div className="tt-flex-gap">
+                            <Badge status={order.orderStatus} />
+                            {orderPayMethod && <Badge status={orderPayMethod} />}
+                          </div>
+                        </div>
+
+                        {orderError && (
+                          <p className="tt-error" style={{ marginBottom: 10 }}>❌ {orderError}</p>
+                        )}
+
+                        {order.orderStatus === 'PENDING' && (
+                          <div className="tt-actions">
+                            <button className="tt-btn primary" onClick={() => handleChangeOrderStatus('PREPARE')} disabled={orderLoading}>
+                              {orderLoading ? <span className="tt-spin" /> : '▶'} Bắt đầu nấu
+                            </button>
+                            <button className="tt-btn danger" onClick={() => handleChangeOrderStatus('CANCELLED')} disabled={orderLoading}>
+                              ✕ Hủy đơn
+                            </button>
+                          </div>
+                        )}
+
+                        {order.orderStatus === 'PREPARE' && (
+                          <>
+                            <div className="tt-pay-selector" style={{ marginBottom: 12 }}>
+                              <span style={{ fontSize: 11, fontWeight: 700, color: '#666' }}>Phương thức:</span>
+                              <button className={`tt-pay-chip${payMethod === 'CASH' ? ' active' : ''}`} onClick={() => setPayMethod('CASH')}>
+                                💵 Tiền mặt
+                              </button>
+                              <button className={`tt-pay-chip${payMethod === 'MOMO' ? ' active momo' : ''}`} onClick={() => setPayMethod('MOMO')}>
+                                💜 MoMo
+                              </button>
+                            </div>
+                            <div className="tt-actions">
+                              {payMethod === 'CASH' ? (
+                                <button className="tt-btn primary" onClick={() => handleChangeOrderStatus('PAID')} disabled={orderLoading}>
+                                  {orderLoading ? <span className="tt-spin" /> : '✓'} Thanh toán tiền mặt
+                                </button>
+                              ) : (
+                                <button className="tt-btn momo" onClick={handleInitMomo} disabled={momoLoading || orderLoading}>
+                                  {momoLoading ? <span className="tt-spin" /> : '💜'} Tạo link MoMo
+                                </button>
+                              )}
+                            </div>
+                          </>
+                        )}
+
+                        {order.orderStatus === 'AWAITING_PAYMENT' && (
+                          <>
+                            {momoUrl && (
+                              <div className="tt-momo-box">
+                                <a href={momoUrl} target="_blank" rel="noopener noreferrer" className="tt-pay-link">
+                                  💜 Mở trang thanh toán MoMo
+                                </a>
+                              </div>
+                            )}
+                            <div className="tt-actions">
+                              <button className="tt-btn secondary" onClick={handleRefreshOrder} disabled={orderLoading}>
+                                {orderLoading ? <span className="tt-spin dark" /> : '↺'} Kiểm tra trạng thái
+                              </button>
+                            </div>
+                            <p className="tt-warning" style={{ marginTop: 10 }}>
+                              Đang chờ MoMo xác nhận. Sau khi thanh toán xong, nhấn "Kiểm tra trạng thái".
+                            </p>
+                          </>
+                        )}
+
+                        {order.orderStatus === 'PAID' && (
+                          <p className="tt-success">
+                            ✅ Đã thanh toán thành công. Reservation chuyển sang COMPLETED tự động.
+                          </p>
+                        )}
+
+                        {order.orderStatus === 'CANCELLED' && (
+                          <>
+                            <p className="tt-error">❌ Đơn hàng đã bị hủy.</p>
+                            <div className="tt-actions">
+                              <button className="tt-btn secondary" onClick={handleReset}>↺ Đặt lại</button>
+                            </div>
+                          </>
+                        )}
+
+                        {txList.length > 0 && (
+                          <div style={{ marginTop: 16 }}>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: '#999', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                              Giao dịch
+                            </div>
+                            {txLoading ? (
+                              <div className="tt-center tt-muted">Đang tải...</div>
+                            ) : (
+                              <table className="tt-table">
+                                <thead>
+                                  <tr>
+                                    <th>Phương thức</th>
+                                    <th>Trạng thái</th>
+                                    <th>Số tiền</th>
+                                    <th>Thời gian</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {txList.map(tx => (
+                                    <tr key={tx.transactionId}>
+                                      <td><Badge status={tx.paymentMethod} /></td>
+                                      <td><Badge status={tx.transactionStatus} /></td>
+                                      <td>{fmt(tx.amount)}</td>
+                                      <td>{tx.paymentTime ? fmtDate(tx.paymentTime) : '—'}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            )}
+                          </div>
+                        )}
+
+                      </div>
+                    </div>
+                  )}
+
+                </div>
+              </div>
+            )}
+
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

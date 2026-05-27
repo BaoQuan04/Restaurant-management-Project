@@ -1,0 +1,583 @@
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import api from '../../services/apiService';
+import AdminIcon from './AdminIcon';
+import './AdminManagement.css';
+
+const emptyDish = {
+  productId: '',
+  name: '',
+  price: '',
+  unitName: 'PORTION',
+  status: 'AVAILABLE',
+  imageUrl: '',
+  description: '',
+  categoryId: '',
+  ingredients: [],
+};
+
+const ITEMS_PER_PAGE = 8;
+
+const makeIngredientRow = () => ({
+  rowId: crypto.randomUUID(),
+  ingredientId: '',
+  name: '',
+  quantity: 0,
+});
+
+function isAdminUser(user) {
+  return Array.isArray(user?.roles) && user.roles.map(role => String(role).toUpperCase()).includes('ADMIN');
+}
+
+function normalizeImage(url) {
+  return url || '/pho_tai.png';
+}
+
+function CategoryTabs({
+  categories,
+  activeCategory,
+  addingCategory,
+  categoryName,
+  categoryInputRef,
+  onChange,
+  onStartAdd,
+  onCategoryNameChange,
+  onSubmitAdd,
+  onCancelAdd,
+}) {
+  return (
+    <div className="adm-category-area">
+      <div className="adm-category-tabs" role="tablist" aria-label="Danh mục món ăn">
+        <button
+          type="button"
+          className={activeCategory === 'ALL' ? 'active' : ''}
+          onClick={() => onChange('ALL')}
+        >
+          Tất cả
+        </button>
+        {categories.map(category => (
+          <button
+            type="button"
+            key={category.categoryId}
+            className={activeCategory === category.categoryId ? 'active' : ''}
+            onClick={() => onChange(category.categoryId)}
+          >
+            {category.name}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="adm-category-plus"
+          title="Thêm danh mục"
+          aria-label="Thêm danh mục"
+          onClick={onStartAdd}
+        >
+          <AdminIcon name="plus" />
+        </button>
+      </div>
+
+      {addingCategory && (
+        <form
+          className="adm-category-inline"
+          onSubmit={onSubmitAdd}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') onCancelAdd();
+          }}
+        >
+          <input
+            ref={categoryInputRef}
+            value={categoryName}
+            onChange={event => onCategoryNameChange(event.target.value)}
+            placeholder="Tên danh mục..."
+          />
+          <button className="adm-category-action save" aria-label="Lưu danh mục" title="Lưu danh mục">
+            <AdminIcon name="check" />
+          </button>
+          <button
+            type="button"
+            className="adm-category-action cancel"
+            onClick={onCancelAdd}
+            aria-label="Hủy thêm danh mục"
+            title="Hủy"
+          >
+            <AdminIcon name="close" />
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function SearchBar({ value, onChange }) {
+  return (
+    <div className="adm-search">
+      <span className="adm-search-icon"><AdminIcon name="search" /></span>
+      <input value={value} onChange={event => onChange(event.target.value)} placeholder="Tìm món ăn..." />
+    </div>
+  );
+}
+
+function FoodCard({ product, onEdit, onDelete }) {
+  return (
+    <article className="adm-dish-card">
+      <div className="adm-dish-image">
+        <img src={normalizeImage(product.imageUrl)} alt={product.name} loading="lazy" />
+        <div className="adm-dish-actions">
+          <button title="Sửa món" aria-label="Sửa món" onClick={onEdit}>
+            <AdminIcon name="edit" />
+          </button>
+          <button title="Xóa món" aria-label="Xóa món" onClick={onDelete}>
+            <AdminIcon name="trash" />
+          </button>
+        </div>
+      </div>
+      <div className="adm-dish-info">
+        <strong>{product.name}</strong>
+        {product.category?.name && <em>{product.category.name}</em>}
+        <span>{Number(product.price || 0).toLocaleString('vi-VN')} VND</span>
+      </div>
+    </article>
+  );
+}
+
+function AddFoodCard({ onClick }) {
+  return (
+    <button type="button" className="adm-add-dish-card" onClick={onClick}>
+      <span><AdminIcon name="plus" size={28} /></span>
+      <strong>Thêm món mới</strong>
+    </button>
+  );
+}
+
+function DishModal({ open, dish, categories, storageIngredients, onClose, onSave }) {
+  const [form, setForm] = useState(emptyDish);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const fileRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const productIngredients = dish?.productIngredients || [];
+    setForm({
+      productId: dish?.productId || '',
+      name: dish?.name || '',
+      price: dish?.price || '',
+      unitName: 'PORTION',
+      status: 'AVAILABLE',
+      imageUrl: dish?.imageUrl || '',
+      description: dish?.description || '',
+      categoryId: dish?.category?.categoryId || categories[0]?.categoryId || '',
+      ingredients: productIngredients.map(item => ({
+        rowId: crypto.randomUUID(),
+        ingredientId: item.ingredient?.ingredientId || item.ingredientId || '',
+        name: item.ingredient?.name || item.name || '',
+        quantity: item.requiredAmount || item.quantity || 0,
+      })),
+    });
+    setError('');
+  }, [categories, dish, open]);
+
+  const updateForm = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
+
+  const addIngredient = () => {
+    setForm(prev => ({ ...prev, ingredients: [...prev.ingredients, makeIngredientRow()] }));
+  };
+
+  const updateIngredient = (rowId, field, value) => {
+    setForm(prev => ({
+      ...prev,
+      ingredients: prev.ingredients.map(item => item.rowId === rowId ? { ...item, [field]: value } : item),
+    }));
+  };
+
+  const removeIngredient = (rowId) => {
+    setForm(prev => ({ ...prev, ingredients: prev.ingredients.filter(item => item.rowId !== rowId) }));
+  };
+
+  const selectIngredient = (rowId, ingredientId) => {
+    const found = storageIngredients.find(item => item.ingredientId === ingredientId);
+    updateIngredient(rowId, 'ingredientId', ingredientId);
+    if (found) updateIngredient(rowId, 'name', found.name);
+  };
+
+  const handleFileChange = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    updateForm('imageUrl', URL.createObjectURL(file));
+  };
+
+  const handleSave = async () => {
+    if (!form.name.trim() || !form.categoryId || Number(form.price) <= 0) {
+      setError('Vui lòng nhập tên món, danh mục và giá hợp lệ.');
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+    try {
+      await onSave({
+        ...form,
+        price: Number(form.price),
+        productIngredients: form.ingredients
+          .filter(item => item.name.trim() && Number(item.quantity) > 0)
+          .map(item => ({
+            requiredAmount: Number(item.quantity),
+            ingredient: {
+              ingredientId: item.ingredientId,
+              name: item.name,
+              quantity: 0,
+            },
+          })),
+      });
+      onClose();
+    } catch (err) {
+      setError(err.message || 'Lưu món thất bại.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!open) return null;
+
+  return (
+    <div className="adm-modal-overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <section className="adm-dish-modal">
+        <header className="adm-modal-header">
+          <h2>{form.productId ? 'Chỉnh sửa món ăn' : 'Thêm món ăn'}</h2>
+          <button className="adm-icon-btn" onClick={onClose} aria-label="Đóng">
+            <AdminIcon name="close" />
+          </button>
+        </header>
+
+        <div className="adm-modal-body">
+          <div className="adm-modal-main">
+            <label>
+              Tên món
+              <input value={form.name} onChange={event => updateForm('name', event.target.value)} />
+            </label>
+
+            <label>
+              Mô tả
+              <textarea rows="5" value={form.description} onChange={event => updateForm('description', event.target.value)} />
+            </label>
+
+            <div className="adm-form-grid adm-form-grid-compact">
+              <label>
+                Danh mục
+                <select value={form.categoryId} onChange={event => updateForm('categoryId', event.target.value)}>
+                  <option value="">Chọn danh mục</option>
+                  {categories.map(category => (
+                    <option key={category.categoryId} value={category.categoryId}>{category.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Giá
+                <input type="number" min="0" value={form.price} onChange={event => updateForm('price', event.target.value)} />
+              </label>
+            </div>
+
+            <div className="adm-recipe">
+              <div className="adm-recipe-head">
+                <strong>Công thức</strong>
+                <button className="adm-btn small primary" onClick={addIngredient}>
+                  <AdminIcon name="plus" />
+                  Nguyên liệu
+                </button>
+              </div>
+              <div className="adm-recipe-table">
+                <div className="adm-recipe-row header">
+                  <span>Tên nguyên liệu</span>
+                  <span>Số lượng</span>
+                  <span>Thao tác</span>
+                </div>
+                {form.ingredients.map(item => (
+                  <div className="adm-recipe-row" key={item.rowId}>
+                    <select value={item.ingredientId} onChange={event => selectIngredient(item.rowId, event.target.value)}>
+                      <option value="">Chọn nguyên liệu</option>
+                      {storageIngredients.map(ingredient => (
+                        <option key={ingredient.ingredientId} value={ingredient.ingredientId}>{ingredient.name}</option>
+                      ))}
+                    </select>
+                    <input type="number" min="0" value={item.quantity} onChange={event => updateIngredient(item.rowId, 'quantity', event.target.value)} />
+                    <button className="adm-icon-btn" onClick={() => removeIngredient(item.rowId)} aria-label="Xóa nguyên liệu">
+                      <AdminIcon name="trash" />
+                    </button>
+                  </div>
+                ))}
+                {form.ingredients.length === 0 && <div className="adm-recipe-empty">Chưa có nguyên liệu trong công thức.</div>}
+              </div>
+            </div>
+          </div>
+
+          <aside className="adm-modal-aside">
+            <div className="adm-image-head">
+              <strong>Hình ảnh</strong>
+              <span>JPG, PNG, link ảnh web</span>
+            </div>
+            <div className="adm-image-preview">
+              {form.imageUrl ? <img src={normalizeImage(form.imageUrl)} alt={form.name || 'Dish'} /> : <span>Chưa có hình</span>}
+            </div>
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={handleFileChange} />
+            <button className="adm-btn primary" onClick={() => fileRef.current?.click()}>
+              <AdminIcon name="image" />
+              Thay hình ảnh
+            </button>
+            <input value={form.imageUrl} onChange={event => updateForm('imageUrl', event.target.value)} placeholder="/pho_tai.png hoặc https://..." />
+          </aside>
+        </div>
+
+        <footer className="adm-modal-footer">
+          {error && <span className="adm-modal-error">{error}</span>}
+          <button className="adm-btn" onClick={onClose}>Hủy bỏ</button>
+          <button className="adm-btn primary" onClick={handleSave} disabled={saving}>
+            {!saving && <AdminIcon name="save" />}
+            {saving ? 'Đang lưu...' : 'Xác nhận'}
+          </button>
+        </footer>
+      </section>
+    </div>
+  );
+}
+
+export default function AdminMenuManagement({ currentUser }) {
+  const [categories, setCategories] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [storageIngredients, setStorageIngredients] = useState([]);
+  const [activeCategory, setActiveCategory] = useState('ALL');
+  const [categoryName, setCategoryName] = useState('');
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [modal, setModal] = useState({ open: false, dish: null });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const categoryAreaRef = useRef(null);
+  const categoryInputRef = useRef(null);
+
+  const isAdmin = isAdminUser(currentUser);
+
+  const loadData = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [catRes, productRes] = await Promise.all([
+        api.categories.getAll(),
+        api.products.getAll(),
+      ]);
+      setCategories(Array.isArray(catRes) ? catRes : []);
+      setProducts(Array.isArray(productRes) ? productRes : []);
+    } catch (err) {
+      setError(err.message || 'Không tải được dữ liệu thực đơn.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const ensureStorageIngredients = async () => {
+    if (storageIngredients.length > 0) return storageIngredients;
+
+    try {
+      const ingredientRes = await api.ingredients.getAll();
+      const list = Array.isArray(ingredientRes) ? ingredientRes : [];
+      setStorageIngredients(list);
+      return list;
+    } catch (err) {
+      setError(err.message || 'Không tải được dữ liệu nguyên liệu.');
+      return [];
+    }
+  };
+
+  const openDishModal = (dish) => {
+    setModal({ open: true, dish });
+    ensureStorageIngredients();
+  };
+
+  useEffect(() => {
+    if (isAdmin) loadData();
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!addingCategory) return undefined;
+
+    categoryInputRef.current?.focus();
+
+    const handlePointerDown = (event) => {
+      if (!categoryAreaRef.current?.contains(event.target)) {
+        setAddingCategory(false);
+        setCategoryName('');
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [addingCategory]);
+
+  const filteredProducts = useMemo(() => {
+    return products.filter(product => {
+      const matchesCategory = activeCategory === 'ALL' || product.category?.categoryId === activeCategory;
+      const matchesSearch = !search.trim() || product.name?.toLowerCase().includes(search.trim().toLowerCase());
+      return matchesCategory && matchesSearch;
+    });
+  }, [activeCategory, products, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / ITEMS_PER_PAGE));
+
+  const pagedProducts = useMemo(() => {
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * ITEMS_PER_PAGE;
+    return filteredProducts.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredProducts, page, totalPages]);
+
+  const pageNumbers = useMemo(() => {
+    const maxButtons = 5;
+    const half = Math.floor(maxButtons / 2);
+    const start = Math.max(1, Math.min(page - half, totalPages - maxButtons + 1));
+    const end = Math.min(totalPages, start + maxButtons - 1);
+    return Array.from({ length: end - start + 1 }, (_, index) => start + index);
+  }, [page, totalPages]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeCategory, search]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  const addCategory = async (event) => {
+    event.preventDefault();
+    const name = categoryName.trim();
+    if (!name) return;
+    try {
+      await api.categories.create({ name });
+      setCategoryName('');
+      setAddingCategory(false);
+      await loadData();
+    } catch (err) {
+      setError(err.message || 'Thêm danh mục thất bại.');
+    }
+  };
+
+  const cancelAddCategory = () => {
+    setAddingCategory(false);
+    setCategoryName('');
+  };
+
+  const saveProduct = async (form) => {
+    const categoryId = form.categoryId;
+    const payload = {
+      name: form.name.trim(),
+      price: Number(form.price),
+      unitName: 'PORTION',
+      status: 'AVAILABLE',
+      imageUrl: form.imageUrl.trim(),
+      description: form.description.trim(),
+      productIngredients: form.productIngredients,
+    };
+
+    if (form.productId) {
+      await api.products.update(form.productId, { ...payload, category: { categoryId } });
+    } else {
+      await api.products.create(categoryId, payload);
+    }
+    await loadData();
+  };
+
+  const deleteProduct = async (id) => {
+    if (!window.confirm('Xóa món này khỏi thực đơn?')) return;
+    try {
+      await api.products.delete(id);
+      await loadData();
+    } catch (err) {
+      setError(err.message || 'Xóa món thất bại.');
+    }
+  };
+
+  if (!isAdmin) {
+    return (
+      <div className="adm-page">
+        <div className="adm-denied">
+          <h2>Truy cập bị từ chối</h2>
+          <p>Bạn cần tài khoản admin để quản lý thực đơn.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <main className="adm-page adm-menu-page">
+      <section className="adm-menu-hero">
+        <div>
+          <h1>Quản lý thực đơn</h1>
+        </div>
+        <SearchBar value={search} onChange={setSearch} />
+      </section>
+
+      <section className="adm-page-toolbar" ref={categoryAreaRef}>
+        <CategoryTabs
+          categories={categories}
+          activeCategory={activeCategory}
+          addingCategory={addingCategory}
+          categoryName={categoryName}
+          categoryInputRef={categoryInputRef}
+          onChange={setActiveCategory}
+          onStartAdd={() => setAddingCategory(prev => !prev)}
+          onCategoryNameChange={setCategoryName}
+          onSubmitAdd={addCategory}
+          onCancelAdd={cancelAddCategory}
+        />
+      </section>
+
+      {error && <div className="adm-alert">{error}</div>}
+
+      {loading ? (
+        <div className="adm-panel adm-muted">Đang tải dữ liệu...</div>
+      ) : (
+        <>
+          <section className="adm-dish-grid">
+            {pagedProducts.map(product => (
+              <FoodCard
+                key={product.productId}
+                product={product}
+                onEdit={() => openDishModal(product)}
+                onDelete={() => deleteProduct(product.productId)}
+              />
+            ))}
+
+            <AddFoodCard onClick={() => openDishModal(null)} />
+          </section>
+
+          {filteredProducts.length > 0 && (
+            <div className="adm-pagination">
+              <button type="button" onClick={() => setPage(prev => Math.max(1, prev - 1))} disabled={page === 1}>
+                ‹
+              </button>
+              {pageNumbers.map(pageNumber => (
+                <button
+                  type="button"
+                  key={pageNumber}
+                  className={page === pageNumber ? 'active' : ''}
+                  onClick={() => setPage(pageNumber)}
+                >
+                  {pageNumber}
+                </button>
+              ))}
+              <button type="button" onClick={() => setPage(prev => Math.min(totalPages, prev + 1))} disabled={page === totalPages}>
+                ›
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      <DishModal
+        open={modal.open}
+        dish={modal.dish}
+        categories={categories}
+        storageIngredients={storageIngredients}
+        onClose={() => setModal({ open: false, dish: null })}
+        onSave={saveProduct}
+      />
+    </main>
+  );
+}

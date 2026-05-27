@@ -4,6 +4,78 @@
 
 ---
 
+## [2026-05-28] – Server-side Pagination + About layout fix
+
+### Backend (`restaurant/`)
+
+#### `repositories/ProductRepository.java`
+- **Sửa:** Đổi `CrudRepository` → `JpaRepository` (superset, không mất method nào cũ)
+  - `JpaRepository` cung cấp thêm `findAll(Pageable)` → Spring tự sinh SQL `LIMIT/OFFSET`
+- **Thêm:** Overload `findByCategory_CategoryId(UUID id, Pageable pageable)` bên cạnh method cũ trả `List`
+
+#### `services/ProductService.java`
+- **Thêm:** Method `Page<ProductEntity> findAllPaged(int page, int size)` — lấy toàn bộ sản phẩm theo trang
+- **Thêm:** Method `Page<ProductEntity> findByCategoryPaged(UUID categoryId, int page, int size)` — lọc theo category + phân trang
+
+#### `services/impl/ProductServiceImpl.java`
+- **Thêm:** Implement `findAllPaged` dùng `PageRequest.of(page, size)`
+- **Thêm:** Implement `findByCategoryPaged` dùng `PageRequest.of(page, size)` + kiểm tra category tồn tại
+
+#### `controller/ProductController.java`
+- **Sửa:** `GET /products` — nhận thêm `?page=0&size=12` (default: page=0, size=1000), trả `Page<ProductDto>` thay vì `List<ProductDto>`; code cũ comment lại
+- **Sửa:** `GET /products/category/{categoryId}` — tương tự, trả `ApiResponse<Page<ProductDto>>`; code cũ (trả `List` thẳng không có `ApiResponse` wrapper) comment lại
+- **Lưu ý:** Khi FE gọi không có param → default size=1000, hiệu quả như "lấy tất cả" → backward compat
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `src/services/apiService.js`
+- **Sửa:** `products.getAll()` — giữ nguyên signature, nhưng nội bộ extract `data?.content ?? data` để backward compat với code cũ (admin, homepage) khi BE đã đổi sang trả `Page` object
+- **Sửa:** `products.getByCategory(categoryId)` — tương tự, tự extract `.content`
+- **Thêm:** `products.getAllPaged(page, size)` — gọi `GET /products?page=&size=`, trả về Page object đầy đủ `{ content, totalPages, totalElements, ... }`
+- **Thêm:** `products.getByCategoryPaged(categoryId, page, size)` — gọi `GET /products/category/{id}?page=&size=`
+
+#### `src/App.jsx` — `MenuPageRoute`
+- **Thêm:** State `totalPages` (nhận từ BE, thay cho tính toán ở FE)
+- **Sửa:** Fetch products dùng `getAllPaged` / `getByCategoryPaged`, extract `data.content` và `data.totalPages`
+- **Sửa:** Thêm `page` vào dependency array của fetch useEffect — đổi trang URL → tự động fetch trang mới từ BE
+- **Comment out:** 3 dòng client-side pagination cũ (`totalPages` tính từ length, `startIndex`, `pagedItems = slice(...)`)
+- **Fix bug:** Chuyển khai báo `ITEMS_PER_PAGE` và `page` lên **trước** `useEffect` — tránh TDZ ReferenceError khi dependency array `[..., page]` được evaluate ngay lúc `useEffect()` gọi
+
+#### `src/pages/HomePage.css`
+- **Thêm:** CSS cho `.about-inner` — `display: grid; grid-template-columns: 1fr 1fr; gap: 64px` — khớp layout với `.story-inner` (side-by-side thay vì stack dọc)
+- **Sửa:** `.about-image` height 400px → 420px (đồng nhất với `story-image`)
+- **Sửa:** `.about-image-badge` vị trí từ `bottom-left` → `bottom-right` cho phù hợp layout 2 cột
+
+---
+
+## [2026-05-28] – UI/UX: Menu, ProfilePage, HomePage
+
+### Frontend (`test_anti/`)
+
+#### `src/App.jsx` + `src/App.css`
+- **Thêm:** URL-based pagination cho trang Menu — dùng `useSearchParams` để đồng bộ số trang vào URL (`/menu?page=2`)
+- **Thêm:** Skeleton loading (shimmer) cho lưới sản phẩm — hiển thị 12 skeleton cards ngay lập tức thay vì text "Đang tải..."
+- **Cải thiện:** Style pagination — nút pill-shape, màu xanh theme, nút `‹ ›` tách biệt với class `pg-arrow`
+- **Xoá:** Duplicate `@media (max-width: 480px)` block cho `.floating-cart-btn`
+- **Thêm:** Responsive cho pagination ở màn ≤ 480px (nút nhỏ hơn, gap hẹp hơn)
+
+#### `src/pages/ProfilePage.jsx` + `ProfilePage.css`
+- **Thêm:** Tab **Đánh giá** (icon ngôi sao) vào ProfilePage
+- **Thêm:** Component `ReviewTab` — UI viết / xem / sửa / xóa đánh giá (local state, chưa nối BE)
+  - Form: chọn sao (1–5), tiêu đề, textarea (đếm ký tự)
+  - Hiển thị đánh giá đã viết với nút **Sửa** và **Xóa** (có confirm dialog)
+- **Sửa responsive:** `.prof-detail-table-name` giảm font-size 28px → 20px trên mobile
+- **Sửa responsive:** `.prof-detail-meta-row` chuyển thành column trên mobile
+- **Thêm responsive:** `.rev-card-header` wrap, `.rev-actions` căn phải, star size tăng trên cảm ứng
+
+#### `src/pages/HomePage.jsx` + `HomePage.css`
+- **Thêm:** Component `SigCardSkeleton` — skeleton loading cho section "Signature Selection" (4 cards, shimmer animation khớp tỉ lệ ảnh `padding-top: 72%`)
+- **Sửa:** `signatureDishes` khởi tạo `[]` + state `loadingDishes` thay vì dùng fallback tĩnh ngay từ đầu; fallback vẫn được dùng khi API lỗi
+
+---
+
 ## [2026-03-29] – Thiết lập kết nối FE-BE
 
 ### Backend (`restaurant/`)
@@ -242,3 +314,1324 @@ api.users.getAll()                             // GET /users – cần ADMIN
 ---
 
 *Cập nhật lần cuối: 2026-04-12*
+
+---
+
+## [2026-04-29] – Fix build, thêm calendar scroll & kết nối lịch bàn với API thật
+
+### Backend
+
+#### `restaurant/pom.xml`
+- **Thêm** dependency `org.modelmapper:modelmapper:3.2.0`
+  - Nguyên nhân: tất cả class trong `mapper/Impl/` dùng `org.modelmapper.ModelMapper` nhưng dependency bị thiếu → toàn bộ build fail với lỗi `package org.modelmapper does not exist`
+
+#### `restaurant/src/main/resources/application.properties`
+- **Thêm** `spring.jackson.serialization.write-dates-as-timestamps=false`
+  - Nguyên nhân: mặc định Jackson serialize `LocalDateTime` thành array `[2026,4,29,19,0]` khó parse ở frontend; cấu hình này buộc serialize thành ISO string `"2026-04-29T19:00:00"`
+
+#### `restaurant/src/main/java/com/project/restaurant/repositories/ReservationRepository.java`
+- **Thêm** JPQL query `findByTableNameAndDate`
+  - Tìm reservation theo `tableName` và khoảng thời gian trong ngày (`startOfDay` → `endOfDay`), loại trừ các reservation đã CANCELLED
+
+#### `restaurant/src/main/java/com/project/restaurant/services/ReservationService.java`
+- **Thêm** method signature: `List<ReservationEntity> getByTableNameAndDate(String tableName, LocalDate date)`
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/ReservationServiceImpl.java`
+- **Thêm** implement `getByTableNameAndDate`: truyền `date.atStartOfDay()` và `date.plusDays(1).atStartOfDay()` vào repository, loại trừ status CANCELLED
+- **Thêm** `@PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")`
+- **Thêm** import `java.time.LocalDate`
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/ReservationController.java`
+- **Thêm** endpoint `GET /reservations/table?tableName={tableName}&date={YYYY-MM-DD}`
+  - Quyền truy cập: `CUSTOMER` và `ADMIN` (user đã đăng nhập)
+  - Trả về danh sách `ReservationDto` của bàn đó trong ngày được chọn
+- **Thêm** import `java.time.LocalDate`
+
+---
+
+### Frontend
+
+#### `test_anti/src/components/TableBookingModal.css`
+- **Sửa** `.tbm-left`: thêm `min-height: 0`
+  - Nguyên nhân: trong CSS Grid, cell mặc định có `min-height: auto` khiến nó tự mở rộng theo nội dung con; `height: 100%` của `.tbm-timeline-scroll` bên trong không bị giới hạn → scroll không hoạt động. `min-height: 0` chặn grid cell lại theo chiều cao thực của modal
+
+#### `test_anti/src/services/apiService.js`
+- **Thêm** `reservations.getByTableAndDate(tableName, date)` → `GET /reservations/table?tableName=...&date=...`
+
+#### `test_anti/src/components/TableBookingModal.jsx`
+- **Thêm** import `api from '../services/apiService'`
+- **Xoá** `MOCK_BOOKINGS` hardcoded
+- **Thêm** helper `parseLocalDateTimeToHHmm(dt)`: parse chuỗi ISO `"2026-04-29T19:00:00"` → `"19:00"`
+- **Thêm** state `bookings` thay thế mock
+- **Thêm** `useEffect([table, date])`: fetch `api.reservations.getByTableAndDate("Table R-03", "2026-04-29")`, map kết quả thành `{ start, end, label }`, fallback về `[]` nếu lỗi hoặc chưa đăng nhập
+- **Sửa** JSX timeline: thay `MOCK_BOOKINGS.map(...)` → `bookings.map(...)`
+
+---
+
+---
+
+## [2026-04-29 #2] – Reservation page: lấy bàn từ DB, bố cục động theo ảnh
+
+### Backend
+_Không có thay đổi backend trong session này._
+
+### Frontend
+
+#### `test_anti/src/services/apiService.js`
+- **Thêm** nhóm `tables`: `getAll()` → `GET /tables`
+- **Cập nhật** export `api` để bao gồm `tables`
+
+#### `test_anti/src/pages/ReservationPage.jsx` _(viết lại hoàn toàn)_
+- **Xoá** toàn bộ dữ liệu bàn hardcoded (`halls`, `LEGEND` tĩnh)
+- **Thêm** `useEffect` fetch `api.tables.getAll()` khi mount, có loading spinner và error state
+- **Thêm** `mapTable(t)`: map backend DTO → UI object (`tableId`, `id`, `name`, `seats`, `status`, `style`, `type`)
+- **Thêm** `sortTables()`: STANDARD → VIP → SPECIAL, trong mỗi nhóm sort theo `tableName`
+- **Thêm** `splitHalls()`: 13 bàn đầu → Right Hall; còn lại → Left Hall. Trong Left Hall: VIP style + maxSlot ≥ 8 → left column; còn lại → right grid
+- **Cập nhật** `TableIcon`: hỗ trợ thêm status class `available-vip` (màu vàng cho bàn VIP available)
+- **Thêm** `VipColumnCard`: wrapper bordered box cho VIP large column ở Left Hall
+- **Cập nhật** `handleModalConfirm`: sau khi đặt thành công thì refetch danh sách bàn
+- **Truyền** `currentUser` prop vào component
+
+#### `test_anti/src/pages/ReservationPage.css`
+- **Thêm** `.floor-loading`, `.floor-spinner`, `.floor-error`, `.floor-empty` — loading/error states
+- **Thêm** `.floor-grid-wrap` — flex wrap grid thay thế row hardcoded
+- **Thêm** `.left-hall-layout`, `.vip-column`, `.vip-card`, `.vip-card-selected` — layout 2 cột Left Hall
+- **Thêm** `.table-available-vip` — màu vàng `#E09B1A` cho bàn VIP khả dụng
+- **Thêm** `.table-reserved` — màu xám `#93a1b8` cho bàn đã reserved
+
+#### `test_anti/src/App.jsx`
+- **Sửa** `ReservationPageRoute`: truyền `currentUser` prop vào `<ReservationPage />`
+
+---
+
+---
+
+## [2026-04-29 #3] – Kết nối chức năng đặt bàn với backend API
+
+### Backend
+_Không có thay đổi backend trong session này._
+
+### Frontend
+
+#### `test_anti/src/components/TableBookingModal.jsx`
+- **Fix bug** `getByTableAndDate`: bỏ prefix `"Table "` trước `table.id` — `table.id` đã là tên thật từ DB (vd `"V-8-01"`)
+- **Thêm** props `currentUser` để kiểm tra đăng nhập trước khi gọi API
+- **Thêm** state `submitting` và `submitError`
+- **Implement `handleConfirm`** (thay `// TODO`):
+  - Kiểm tra `currentUser`, nếu chưa đăng nhập → hiện lỗi `"Vui lòng đăng nhập"`
+  - Build payload `ReservationDto`: `reservedDate`, `startTime`, `endTime` dạng ISO `YYYY-MM-DDTHH:mm:ss`; `numberOfGuests`; `note` chứa Name + Phone; `reservationTables: [{ table: { tableId } }]`
+  - Gọi `api.reservations.create(payload)` (async/await)
+  - Thành công → gọi `onConfirm()` + chuyển sang bước `'success'`
+  - Lỗi → hiển thị `submitError` inline trên form
+- **Sửa** `handleClose`: reset `submitError` khi đóng modal
+- **Sửa** nút submit: `disabled` khi `submitting`, đổi text thành `"Đang xử lý..."`
+
+#### `test_anti/src/components/TableBookingModal.css`
+- **Thêm** `.tbm-submit-error` — hộp lỗi đỏ nhạt hiển thị trên nút Confirm
+- **Sửa** `.tbm-confirm-btn:hover` → thêm `:not(:disabled)`
+- **Thêm** `.tbm-confirm-btn:disabled` — nút xám khi đang submitting
+
+---
+
+---
+
+## [2026-04-29 #4] – Fix StackOverflowError do circular reference trong ReservationMapper
+
+### Backend
+
+#### `restaurant/src/main/java/com/project/restaurant/domain/dto/ReservationTableDto.java`
+- **Xoá** field `private ReservationDto reservation`
+- **Xoá** import thừa (`ReservationEntity`, `TableEntity`, `JsonBackReference`, `jakarta.persistence.*`)
+- **Nguyên nhân:** `ReservationEntity` chứa `List<ReservationTableEntity>`, mỗi `ReservationTableEntity` lại có back-reference `reservation` → `ReservationEntity`. Khi ModelMapper map `ReservationEntity → ReservationDto`, nó map `reservationTables` → gọi map từng `ReservationTableEntity → ReservationTableDto` → map field `reservation` → `ReservationDto` → lại map `reservationTables` → vòng lặp vô tận → `StackOverflowError`
+- **Fix:** `ReservationTableDto` chỉ cần chứa `reservationTableId` và `table` — back-reference về `ReservationDto` là thừa vì khi đã có `ReservationDto` thì đương nhiên biết `ReservationTable` đó thuộc reservation nào
+
+### Frontend
+_Không có thay đổi frontend trong session này._
+
+---
+
+*Cập nhật lần cuối: 2026-04-29*
+
+---
+
+## [2026-05-06] – Phân tích & kiểm tra luồng Transaction, Đặt Bàn và Tạo Order
+
+### Phân tích – Bugs phát hiện qua code review
+
+#### `restaurant/.../services/impl/OrderServiceImpl.java`
+
+**Bug 1 – `handleCancelled()` không save user (CRITICAL)**
+- **Vấn đề:** Khi hủy đơn hàng, `order.getUser().setValidToOrder(true)` được gọi trên proxy entity nhưng **không có `userRepository.save(user)`**. `validToOrder` vẫn là `false` trong DB sau khi cancel.
+- **Hệ quả:** User bị lock vĩnh viễn, không tạo được đơn mới sau khi hủy.
+- **So sánh:** `handlePaid()` fetch user riêng từ repository và gọi `userRepository.save(user)` đúng cách.
+
+**Bug 2 – `@PreAuthorize("ADMIN")` chặn MoMo IPN callback (CRITICAL)**
+- **Vấn đề:** `processMomoPaymentSuccess()` và `processMomoPaymentFailed()` (dòng 222 & 240) có annotation `@PreAuthorize("hasAnyRole('ADMIN')")`.
+- **Hệ quả:** Endpoint `POST /payment/momo/ipn` là public (không JWT). Khi MoMo gọi IPN, Spring Security không tìm thấy ADMIN role trong security context → ném `AccessDeniedException` → toàn bộ flow thanh toán MoMo thất bại.
+- **Fix cần thiết:** Xóa `@PreAuthorize` trên 2 method đó.
+
+**Bug 3 – Mất trạng thái khi MoMo payment thất bại (MEDIUM)**
+- **Vấn đề:** `processMomoPaymentFailed()` luôn set order về `PENDING` dù order có thể đang ở `PREPARE` trước khi initiate MoMo.
+- **Hệ quả:** Mất trạng thái `PREPARE` sau khi thanh toán thất bại.
+
+**Bug 4 – `handlePaid()` khai báo `public` thay vì `private` (MINOR)**
+
+**Bug 5 – `TransactionController` thiếu kiểm tra quyền sở hữu order (MINOR)**
+- CUSTOMER có thể xem transaction của bất kỳ order nào nếu biết `orderId`.
+
+---
+
+#### `restaurant/.../services/impl/ReservationServiceImpl.java`
+
+**Bug 6 – Table status không bao giờ được set `RESERVED` (CRITICAL)**
+- **Vấn đề:** `createReservation()`, `changeStatus(CONFIRMED)`, `changeStatus(ARRIVED)` đều không thay đổi `TableStatus`.
+- **Hệ quả:** Bàn đã đặt trước vẫn hiển thị `AVAILABLE`. Walk-in order hoàn toàn có thể lấy bàn đó. `TableStatus.RESERVED` tồn tại trong enum nhưng không bao giờ được sử dụng trong reservation flow.
+
+**Bug 7 – `handleCancelled()` không save user (MEDIUM)**
+- **Vấn đề:** `reservationEntity.getUser().setValidToReserve(true)` đặt trên proxy entity, không có `userRepository.save()`.
+- **Hệ quả:** Sau khi cancel reservation, `validToReserve` có thể không được persist → user không đặt bàn lại được.
+- **Lưu ý:** Hoạt động được nếu JPA dirty checking flush kịp, nhưng không nhất quán với pattern của scanner (explicit save).
+
+**Bug 8 – `freeTable()` không save user (MEDIUM)**
+- **Vấn đề:** `reservationEntity.getUser().setValidToReserve(true)` bên trong `freeTable()` không được save.
+- **Lưu ý:** Scanner bù đắp bằng cách save user riêng bên ngoài, nhưng nếu `freeTable()` được gọi từ context khác thì sẽ sai.
+
+---
+
+#### `restaurant/.../services/impl/OrderServiceImpl.java`
+
+**Bug 9 – `createOrder()` không check `TableStatus.RESERVED` (HIGH)**
+- **Vấn đề:** Chỉ kiểm tra `OCCUPIED`, bỏ qua `RESERVED`.
+- **Hệ quả:** Ngay cả khi Bug 6 được fix (bàn đặt trước sẽ có status `RESERVED`), order vẫn vào được bàn đó.
+
+---
+
+#### `test_anti/src/App.jsx`
+
+**Bug 10 – Cart `placeOrder()` dùng UUID bàn hardcode (CRITICAL)**
+- **Vị trí:** Dòng 47 – `tableId: "c0f60c7a-4fe6-47ea-912a-643dd0aff7bb"`
+- **Hệ quả:** Sẽ thất bại nếu DB không có bàn với UUID đó.
+
+**Bug 11 – Cart `placeOrder()` thiếu `transactions` (paymentMethod) (LOW)**
+- **Vấn đề:** Không có `transactions: [{ paymentMethod }]` trong payload. Backend fallback về CASH nhưng không explicit.
+
+---
+
+#### `test_anti/src/components/TableBookingModal.jsx`
+
+**Bug 12 – Nút điều hướng ngày ‹ › chưa implement (MEDIUM)**
+- **Vị trí:** Dòng 222–228 – body là `// TODO: navigate to previous/next day`
+
+**Vấn đề thiết kế – Name & Phone lưu vào `note` field (LOW)**
+- `note: \`Name: ${name} | Phone: ${phone}\`` – không có field riêng, không thể query theo khách hàng.
+
+---
+
+### Frontend – Thêm trang test `/test-order`
+
+#### `test_anti/src/pages/TestOrderPage.jsx` _(file mới)_
+- Trang test standalone 6 bước: Đăng nhập → Xem bàn N-01 → Chọn món → Tạo đơn → Quản lý đơn → Xem giao dịch.
+- Tự động lưu JWT và chain các API call (load table, products, transactions).
+- Hiển thị cảnh báo inline cho các bug đã biết (cancel không save, MoMo IPN bị chặn).
+- Action buttons tự thay đổi theo `orderStatus` (PENDING/PREPARE/AWAITING_PAYMENT/PAID/CANCELLED).
+
+#### `test_anti/src/pages/TestOrderPage.css` _(file mới)_
+- Style độc lập cho trang test: step badges, status pills, product grid với qty control, transaction table.
+
+#### `test_anti/src/App.jsx` _(chỉnh sửa)_
+- **Thêm** `TestOrderRoute`: component menu (categories + product grid + cart) không có Navbar, dùng cho `/test-order`.
+- **Thêm** route `/test-order` → `<TestOrderRoute>` với Navbar thu gọn (chỉ Logo + Menu link + User).
+- **Thêm** import `TestOrderPage`.
+
+#### `test_anti/src/components/Navbar.jsx` _(chỉnh sửa)_
+- **Thêm** prop `links?: Array<{label, path, authOnly?}>` – khi truyền vào, override `navLinks` mặc định.
+- Cho phép các route đặc biệt (ví dụ `/test-order`) hiển thị navbar thu gọn mà không ảnh hưởng navbar các trang khác.
+
+#### `test_anti/src/services/apiService.js` _(chỉnh sửa)_
+
+| Method thêm mới | Endpoint |
+|---|---|
+| `orders.changeStatus(id, status)` | `PATCH /orders/{id}/changeStatus` |
+| `orders.getMy()` | `GET /orders/my` |
+| `transactions.getByOrder(orderId)` | `GET /transactions/order/{orderId}` |
+| `transactions.getMy()` | `GET /transactions/my` |
+| `payment.momo.initiate(orderId)` | `POST /payment/momo/initiate` |
+
+---
+
+### Tài liệu
+
+#### `RESERVATION_FLOW.md` _(file mới)_
+- Minh họa đầy đủ luồng đặt bàn: Frontend → Backend → DB.
+- State machine vòng đời reservation (PENDING → CONFIRMED → ARRIVED → COMPLETED / NO_SHOW / CANCELLED).
+- Bảng side effects theo từng transition (validToReserve, TableStatus).
+- Luồng Scanner tự động (NO_SHOW detection mỗi 15 phút).
+- Điểm giao giữa reservation và order payment.
+- Danh sách toàn bộ bugs trong luồng.
+
+*Cập nhật lần cuối: 2026-05-08 #2*
+
+---
+
+## [2026-05-08 #2] – Xóa TestOrderPage, redesign TestTablePage theo luồng mới
+
+### Thay đổi chính
+
+#### Xóa `/test-order`
+
+- **Xóa** `test_anti/src/pages/TestOrderPage.jsx` và `TestOrderPage.css`
+- **Xóa** `TestOrderRoute` component và route `/test-order` khỏi `App.jsx`
+- **Xóa** import `TestOrderPage` khỏi `App.jsx`
+
+#### Redesign `TestTablePage.jsx` — Luồng mới
+
+**Luồng cũ:** Chọn món → Xác nhận (tạo order + ARRIVED) → Thanh toán
+
+**Luồng mới:**
+
+```
+Vào /test-table → đăng nhập
+        │
+        ▼ (tự động)
+Fetch reservation CONFIRMED đang diễn ra của bàn N-01
+        │
+        ▼ (nếu tìm thấy → hiển thị product grid ngay)
+User tự do chọn/bỏ món (cart local)
+        │
+        ▼ (nhấn "Thanh toán · {tổng tiền}")
+[1] POST /orders  → tạo order với tất cả món đã chọn
+[2] PATCH /reservations/{id}  → ARRIVED
+        │
+        ▼ (Step 4: quản lý đơn)
+PENDING → PREPARE → PAID (CASH) | MoMo flow
+        │
+        ▼ (sau PAID)
+handlePaid() → Reservation → COMPLETED
+```
+
+**Thay đổi UI/UX:**
+- Product grid hiện ngay khi reservation được tìm thấy, không cần nhấn nút xác nhận riêng
+- Nút "Thanh toán" nằm trong checkout footer của card chọn món, hiển thị tổng tiền theo thời gian thực
+- Chỉ một hành động duy nhất kết thúc phase đặt món: nhấn "Thanh toán" → tạo order + ARRIVED đồng thời
+- Step badges từ 6 còn 5 (bỏ step "Xác nhận đặt món")
+
+#### `test_anti/src/App.jsx` _(chỉnh sửa)_
+- Xóa import `TestOrderPage`, `TestOrderRoute` component, và route `/test-order`
+- Giữ nguyên route `/test-table → <TestTablePage />`
+
+#### `test_anti/src/pages/TestTablePage.css` _(viết lại)_
+- Bổ sung class `.tt-checkout-footer`, `.tt-pay-methods`, `.tt-pay-opt`, `.tt-btn.checkout` cho checkout footer mới
+- Thêm `.tt-cart-summary` (hiển thị tổng trong header card chọn món)
+- Chuẩn hóa class names (bỏ prefix `tt-card-body` padding, thay bằng `.tt-checkout-footer` riêng cho footer)
+
+---
+
+## [2026-05-08] – Thêm trang test luồng đặt bàn end-to-end (`/test-table`)
+
+### Tổng quan
+
+Thêm trang dev tool mới tại route `/test-table` để test toàn bộ luồng: reservation đang diễn ra → đặt món → xác nhận khách đến (ARRIVED) → thanh toán → hoàn tất (COMPLETED). Khác với `/test-order` (tạo order trực tiếp), trang này bắt buộc phải có reservation CONFIRMED đang trong thời gian diễn ra trước khi tạo order.
+
+### Luồng hoạt động
+
+```
+Vào /test-table
+      │
+      ▼ (tự động khi đăng nhập)
+Fetch reservation CONFIRMED của N-01 đang diễn ra (startTime ≤ now ≤ endTime)
+      │
+      ▼
+User chọn món + phương thức thanh toán
+      │
+      ▼ (nhấn "Xác nhận đặt món — Khách đã đến")
+[1] POST /orders → tạo order gắn bàn N-01
+[2] PATCH /reservations/{id} → status ARRIVED
+      │
+      ▼ (luồng order bình thường: PENDING → PREPARE → PAID)
+Order PAID → backend handlePaid() → Reservation COMPLETED
+```
+
+---
+
+### Frontend
+
+#### `test_anti/src/pages/TestTablePage.jsx` _(file mới)_
+
+Trang test standalone 6 bước:
+
+| Bước | Nội dung |
+|---|---|
+| 1 | Đăng nhập (tự điền sẵn admin/admin) |
+| 2 | Tự động tìm reservation CONFIRMED đang diễn ra của bàn N-01 |
+| 3 | Chọn món ăn (product grid với qty control, ẩn khi đã có order) |
+| 4 | Xác nhận đặt món: tạo order + đổi reservation → ARRIVED trong 1 thao tác |
+| 5 | Quản lý đơn hàng: action buttons theo orderStatus + thanh trạng thái reservation |
+| 6 | Lịch sử giao dịch |
+
+**Điểm khác biệt so với `/test-order`:**
+- Yêu cầu reservation CONFIRMED đang diễn ra (báo lỗi nếu không tìm được)
+- Bước 4 gọi 2 API song song: `POST /orders` + `PATCH /reservations/{id}` → ARRIVED
+- Sau khi order PAID, tự động refresh reservation để hiển thị trạng thái COMPLETED
+- Thanh trạng thái reservation luôn hiển thị bên trong Step 5 để theo dõi
+
+#### `test_anti/src/pages/TestTablePage.css` _(file mới)_
+- Style độc lập (prefix `tt-`), màu xanh dương (`#1565c0`) thay vì xanh lá để phân biệt với TestOrderPage
+- Badge thêm `.confirmed`, `.arrived`, `.completed`, `.noshow` cho đầy đủ reservation statuses
+
+#### `test_anti/src/App.jsx` _(chỉnh sửa)_
+- **Thêm** import `TestTablePage`
+- **Thêm** route `/test-table` → `<TestTablePage />` (standalone, không cần cart hay Navbar wrapper)
+
+#### `test_anti/src/services/apiService.js` _(chỉnh sửa)_
+- **Thêm** `reservations.changeStatus(id, status)` → `PATCH /reservations/{id}` với `{ reservationStatus: status }`
+  - Dùng chung cho ARRIVED, CANCELLED, COMPLETED
+  - `reservations.cancel` giữ nguyên như shorthand cho CANCELLED
+
+---
+
+## [2026-04-29 #10] – Thêm modal chi tiết đặt bàn trong lịch sử
+
+### Frontend
+
+#### `test_anti/src/pages/ProfilePage.jsx`
+- **Thêm** component `ReservationDetailModal`: modal hiển thị chi tiết một reservation
+  - Tên bàn (lấy từ `reservationTables[0].table.tableName`)
+  - Badge VIP / SPECIAL nếu `tableType.tableStyle` tương ứng
+  - Số khách + ngày giờ đặt (`startTime`)
+  - Danh sách món đã đặt (`res.orders`) — hiện "Không có món nào được đặt." nếu rỗng
+- **Thêm** state `detailRes` vào `ProfilePage`
+- **Wire** nút "Chi tiết" → `setDetailRes(res)` để mở modal
+
+#### `test_anti/src/pages/ProfilePage.css`
+- **Thêm** styles cho `.prof-detail-modal`, `.prof-detail-header`, `.prof-detail-body`
+- **Thêm** `.prof-detail-table-name` (font lớn), `.prof-detail-badge-vip`, `.prof-detail-badge-special`
+- **Thêm** `.prof-detail-table` (bảng món ăn), `.prof-detail-empty` (trạng thái rỗng)
+- **Thêm** `.prof-detail-datetime` (màu xanh lá), `.prof-detail-close-btn` (pill button)
+
+---
+
+## [2026-04-29 #9] – Fix lỗi raw SQL lộ ra màn hình đăng ký
+
+### Backend
+
+#### `restaurant/.../exception/ErrorCode.java`
+- **Thêm** `EMAIL_EXISTED(1018)` — email đã được đăng ký
+- **Thêm** `PHONE_EXISTED(1019)` — số điện thoại đã được đăng ký
+
+#### `restaurant/.../repositories/UserRepository.java`
+- **Thêm** `existsByEmail(String email)` và `existsByPhone(String phone)`
+
+#### `restaurant/.../services/impl/UserServiceImpl.java`
+- **Thêm** check trùng email → throw `EMAIL_EXISTED` trước khi insert
+- **Thêm** check trùng phone → throw `PHONE_EXISTED` trước khi insert
+- **Nguyên nhân gốc:** Trước đây chỉ check `userName`, nếu email trùng thì PostgreSQL ném `DataIntegrityViolationException` với raw SQL message
+
+#### `restaurant/.../exception/GlobalExceptionHandler.java`
+- **Thêm** handler `DataIntegrityViolationException` (đặt trước `RuntimeException`) → trả về message thân thiện thay vì raw SQL
+- **Lý do:** `DataIntegrityViolationException` kế thừa `RuntimeException`, nên handler cũ dùng `exception.getMessage()` khiến chuỗi SQL dài dòng lọt ra FE
+
+### Frontend
+
+#### `test_anti/src/components/LoginPanel.jsx`
+- **Thêm** hàm `sanitizeError(msg)`: map các error message từ backend thành tiếng Việt thân thiện
+  - Cắt bỏ message dài > 120 ký tự (raw SQL/stack trace)
+  - Map: `User existed` → "Tên đăng nhập đã tồn tại"
+  - Map: `Email already in use` → "Email này đã được đăng ký"
+  - Map: `Phone number already` → "Số điện thoại đã được đăng ký"
+  - Map: `duplicate key / unique constraint` → fallback chung
+- **Sửa** cả 2 catch (login + register) dùng `sanitizeError(err.message)` thay vì hiển thị trực tiếp
+
+---
+
+## [2026-04-29 #8] – Fix chức năng hủy đặt bàn trong lịch sử
+
+### Frontend
+
+#### `test_anti/src/services/apiService.js`
+- **Sửa** `reservations.cancel`: đổi từ `DELETE /reservations/{id}` → `PATCH /reservations/{id}` với body `{ reservationStatus: 'CANCELLED' }`
+  - Backend chỉ có endpoint `PATCH /reservations/{id}` (changeStatus), không có DELETE
+
+#### `test_anti/src/pages/ProfilePage.jsx`
+- **Thêm** nút "Hủy bàn" cho trạng thái `PENDING` (trước chỉ có `CONFIRMED`) — đúng với backend cho phép hủy cả PENDING và CONFIRMED
+- **Fix** field names sai (API trả về `reservationId`/`reservationStatus`, không phải `id`/`status`):
+  - `res.id` → `res.reservationId`
+  - `res.status` → `res.reservationStatus`
+  - `res.tableNumber || res.tableId` → `res.reservationTables?.[0]?.table?.tableName`
+  - `res.date || res.reservationDate` → `res.startTime`
+- **Fix** `handleCancel`: cập nhật state dùng `reservationId` và `reservationStatus`
+- **Extract** `formatDate()` và `formatTime()` ra module-level — dùng chung cho cả `ProfilePage` và `RecentReservationsPreview`
+- **Fix** hiển thị ngày/giờ: parse ISO string `"2026-04-29T16:00:00"` thành `29/04/2026 16:00`
+
+---
+
+## [2026-04-29 #7] – Fix lỗi khởi động: `spring.jackson.serialization.write-dates-as-timestamps` không hợp lệ
+
+### Backend
+
+#### `restaurant/src/main/resources/application.properties`
+- **Xóa** dòng `spring.jackson.serialization.write-dates-as-timestamps=false`
+- **Nguyên nhân:** Spring Boot 4 dùng Jackson 3 (`tools.jackson`), trong đó `WRITE_DATES_AS_TIMESTAMPS` đã bị xóa khỏi `tools.jackson.databind.SerializationFeature`. Spring Boot cố bind property vào enum constant nhưng không tìm thấy → lỗi startup.
+- **Lý do xóa an toàn:** Jackson 3 với `JavaTimeModule` mặc định serialize `LocalDateTime` dưới dạng ISO string (`"2026-04-29T19:00:00"`) — không còn cần property này như Jackson 2.x.
+
+---
+
+## [2026-04-29 #6] – Fix StackOverflowError do MapStruct stale generated file
+
+### Backend
+
+#### `restaurant/target/generated-sources/.../ReservationMapperImpl.java` _(regenerated)_
+- **Vấn đề:** File `ReservationMapperImpl.java` được MapStruct generate tại `target/` có timestamp `2026-04-29T08:32:08` — được tạo **trước** fix #4 (xóa field `reservation` khỏi `ReservationTableDto`). File cũ vẫn có:
+  ```java
+  // Entity → DTO: gọi lại mapTo() → StackOverflow
+  reservationTableDto.reservation( mapTo( reservationTableEntity.getReservation() ) );
+  ```
+  Vòng lặp: `mapTo(ReservationEntity)` → map `reservationTables` → `reservationTableEntityToReservationTableDto` → `mapTo(ReservationTableEntity.getReservation())` → `mapTo(ReservationEntity)` → lặp vô tận.
+
+- **Nguyên nhân gốc:** Sau khi `ReservationTableDto.reservation` bị xóa ở fix #4, project chưa được rebuild (`mvn clean compile`) → Spring Boot chạy tiếp với class cũ đã compile.
+
+- **Fix:** Chạy `mvn clean compile` để MapStruct regenerate mapper. File mới `reservationTableEntityToReservationTableDto` chỉ map `reservationTableId` + `table`, không còn `reservation` → không còn vòng lặp.
+
+---
+
+## [2026-04-29 #5] – Fix 3 bug "User cannot take a reservation"
+
+### Backend
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/ReservationServiceImpl.java`
+
+- **Bug 1 Fix — `validToReserve` không reset sau khi bàn được giải phóng:**
+  - **Vấn đề:** Sau khi tạo reservation, `validToReserve` bị set `false`. Chỉ có `handleCancelled()` mới reset lại `true`. Khi reservation chuyển sang `ARRIVED` rồi kết thúc bình thường (khách ăn xong, bàn giải phóng), không có code reset → user bị khóa vĩnh viễn.
+  - **Thiết kế:** Reset `validToReserve = true` tại `freeTable()` — tức là sau khi khách ăn xong và rời bàn (tương ứng sau khi thanh toán). Không reset tại `ARRIVED` vì khách vừa tới chưa ăn xong không được phép đặt bàn tiếp.
+
+- **Bug 2 Fix — NullPointerException khi `validToReserve = null`:**
+  - **Vấn đề:** `!user.getValidToReserve()` ném `NullPointerException` nếu column `is_valid_to_reserve` là `NULL` trong DB (user cũ tạo trước khi thêm column; `ddl-auto=update` không backfill giá trị).
+  - **Sửa (dòng 55):** Đổi `!user.getValidToReserve()` → `Boolean.FALSE.equals(user.getValidToReserve())` — an toàn với `null`.
+
+### Frontend
+
+#### `test_anti/src/components/TableBookingModal.jsx`
+
+- **Bug 3 Fix — Cho phép chọn giờ đã qua trong ngày hôm nay:**
+  - **Vấn đề:** Date input có `min={todayStr()}` ngăn chọn ngày quá khứ, nhưng time selector không lọc giờ đã qua. Khi chọn hôm nay + giờ đã qua (vd 10:00 lúc 15:00), backend từ chối vì `@Future` validation trên `reservedDate`.
+  - **Sửa:** Tính `availableTimeSlots` từ `TIME_SLOTS` bằng cách lọc bỏ các giờ ≤ giờ hiện tại khi `date === today`. Các ngày tương lai giữ nguyên toàn bộ slot.
+  - **Thêm** `useEffect([date])`: tự động reset `time` về slot hợp lệ đầu tiên nếu user chuyển sang ngày hôm nay mà slot đang chọn đã qua.
+  - **Cập nhật** `<select>` time: dùng `availableTimeSlots` thay `TIME_SLOTS`; `value` tự fallback về `availableTimeSlots[0]` nếu giá trị hiện tại không còn trong danh sách.
+
+---
+
+## [2026-05-09] – Tài liệu hóa toàn bộ BE, thêm tính năng thêm món vào order đang mở, phân tích bug Transaction
+
+### Tài liệu
+
+#### `FLOW.md` _(viết lại hoàn toàn)_
+- Viết lại từ đầu, bao gồm 14 mục đầy đủ:
+  - Kiến trúc tổng quan (packages, layers, external)
+  - Data model 15 entities và quan hệ
+  - 10 enums với business rules (fee multiplier, status transitions)
+  - Bảo mật JWT: HS512, blacklist logout, CORS
+  - Tất cả REST endpoints (~45 endpoints, 11 controllers) với auth level
+  - Flow chi tiết: Auth, Order, Reservation, MoMo Payment, Scanner
+  - Giao điểm Order ↔ Reservation (ARRIVED → COMPLETED khi order PAID)
+  - Dữ liệu khởi tạo mặc định (20 bàn, 3 loại bàn, admin account)
+  - Error code ranges
+  - Known bugs kèm hậu quả
+
+#### `PROJECT_CONTEXT.md` _(cập nhật lớn)_
+- **Sửa** JWT algorithm: HS256 → **HS512** (đúng theo SecurityConfig)
+- **Sửa** routes: `/reservations` → `/reservation`, `/test-order` → `/test-table`
+- **Sửa** entity count: 14 → **15** (thêm `TransactionEntity`)
+- **Thêm** mô tả `ProfilePage` (hai tab info/history, cancel flow, bug EditProfileModal)
+- **Thêm** mô tả `TestTablePage` (handleThanhToan vs handleCheckoutFast, CASH vs MOMO)
+- **Thêm** tất cả API methods trong `apiService.js` bao gồm `reservations.changeStatus`, `cancel`, `getById`
+- **Thêm** MoMo config và hướng dẫn ngrok
+- **Thêm** bảng khởi tạo dữ liệu 20 bàn + 3 table types
+- **Thêm** bug `#13` (EditProfileModal chưa gọi API)
+
+---
+
+### Frontend
+
+#### `test_anti/src/services/apiService.js`
+- **Thêm** nhóm `orderItems`:
+  ```js
+  api.orderItems.addToOrder(orderId, productId, { quantity, priceInPurchase })
+  // → POST /orderItem/order/{orderId}/product/{productId}
+  ```
+- **Cập nhật** export `api` bao gồm `orderItems`
+
+#### `test_anti/src/components/FoodCard.jsx`
+- **Thêm** null guard trong `handleAdd`:
+  ```js
+  if (!onAddToCart) return;
+  ```
+  - **Nguyên nhân:** khi `onAddToCart` là `undefined` (order đang ở trạng thái không cho thêm món), click vào nút "Add to Cart" sẽ throw `TypeError: onAddToCart is not a function`. Guard này ngăn crash mà không cần ẩn nút.
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Thêm** `canAddToExistingOrder`: `true` khi order đang ở `PENDING` hoặc `PREPARE`
+  - `PENDING` = đơn vừa tạo, bếp chưa nhận → vẫn có thể chỉnh
+  - `PREPARE` = bếp đang nấu → nhà hàng vẫn chấp nhận món thêm trước khi thanh toán
+  - Các trạng thái còn lại (`AWAITING_PAYMENT`, `PAID`, `CANCELLED`) → không cho thêm
+- **Thêm** `addToExistingOrder(item)`:
+  - Gọi `api.orderItems.addToOrder(order.orderId, item.id, { quantity: 1, priceInPurchase: item.price })`
+  - Optimistic update `confirmedItems` (tăng qty nếu đã có, thêm mới nếu chưa có)
+  - Refresh order sau để lấy `totalPrice` mới từ BE
+- **Sửa** `onAddToCart` của `FoodCard`:
+  - `canAddToExistingOrder` → `addToExistingOrder` (thêm thẳng vào order qua API)
+  - `!order` → `addToCart` (thêm vào local cart như cũ)
+  - Còn lại → `undefined` (không cho thêm, FoodCard guard sẽ bắt)
+- **Sửa** notice banner trong menu:
+  - Order đang mở (PENDING/PREPARE) → banner xanh lá: `"📋 Thêm trực tiếp vào đơn #xxxxxx"`
+  - Order đã khóa → banner cũ: `"✅ Đơn hàng đã khóa"`
+
+---
+
+### Bug phát hiện – Transaction cascade null order_id
+
+> Phân tích đầy đủ: xem `TRANSACTION_DESIGN.md`
+
+#### Triệu chứng
+```
+ERROR: null value in column "order_id" of relation "transactions"
+Detail: Failing row contains (..., null, null, null, CASH, null, null, null, null)
+```
+
+#### Nguyên nhân gốc
+`OrderEntity.transactions` có `cascade = CascadeType.ALL`. Khi FE gửi `transactions: [{ paymentMethod: "CASH" }]` trong payload tạo order, Jackson deserialize thành `List<TransactionEntity>` với `order = null` (back-reference không được set từ JSON). Khi `orderRepository.save(orderEntity)` được gọi, JPA cascade-save luôn các `TransactionEntity` đó → `order_id = null` → vi phạm NOT NULL constraint.
+
+#### Phân tích thiết kế
+Transaction **không nên được tạo lúc tạo order**. Transaction chỉ có nghĩa khi user chủ động thanh toán:
+- **CASH:** tạo transaction khi admin đổi status → `PAID`
+- **MOMO:** tạo transaction khi user khởi tạo thanh toán MoMo (`POST /payment/momo/initiate`)
+
+#### Fix đề xuất
+- **BE `OrderServiceImpl.createOrder()`:** xóa block `resolvePaymentMethod()` và block tạo `TransactionEntity` cuối hàm; xóa luôn `orderEntity.setTransactions(...)` không cần thiết
+- **BE `OrderServiceImpl.changeStatus()` PREPARE→PAID:** tạo `TransactionEntity { CASH, SUCCESS }` tại đây thay vì chỉ update
+- **FE `TestTablePage.jsx`:** bỏ `transactions: [{ paymentMethod: payMethod }]` khỏi payload `api.orders.create()`
+
+*Cập nhật lần cuối: 2026-05-09*
+
+---
+
+## [2026-05-10] – Fix StackOverflowError OrderMapper, refactor luồng thêm món vào order
+
+### Backend
+
+#### `restaurant/.../domain/dto/OrderTableDto.java`
+- **Xóa** field `private OrderDto order`
+- **Nguyên nhân:** `OrderTableDto` chứa `OrderDto`, `OrderDto` chứa `List<OrderTableDto>` → khi MapStruct map `OrderEntity → OrderDto`, nó map `orderTables` → từng `OrderTableEntity → OrderTableDto` → map field `order → OrderDto` → lại map `orderTables` → vòng lặp vô tận → `StackOverflowError`
+- **Hệ quả:** `GET /orders/{id}` và mọi endpoint trả về `OrderDto` đều bị 500
+- **Fix:** Xóa back-reference `order` khỏi `OrderTableDto` — giống cách đã fix `ReservationTableDto.reservation` trước đó
+- **Sau fix:** Cần chạy `mvn clean compile` để MapStruct regenerate `OrderTableMapperImpl`
+
+---
+
+### Frontend
+
+#### `test_anti/src/components/Cart.jsx`
+- **Xóa** prop `onCheckout` và nút **"Thanh toán ngay"**
+- **Thêm** prop `orderLoading: boolean` → nút bị `disabled` khi đang gửi request
+- **Thêm** prop `hasOrder: boolean` → label nút thay đổi theo context:
+
+| `hasOrder` | `orderLoading` | Label hiển thị |
+|---|---|---|
+| `false` | `false` | **Tạo đơn hàng** |
+| `true` | `false` | **Thêm vào đơn** |
+| bất kỳ | `true` | **Đang xử lý...** |
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Xóa** `handleCheckoutFast` — bỏ flow tự động PREPARE → PAID/MoMo
+- **Xóa** state `payMethod` — bỏ selector CASH/MoMo trong info tab
+- **Xóa** payment selector UI (`tt-pay-selector`, `tt-pay-chip`) khỏi info tab
+- **Refactor** `handleThanhToan` → logic 2 nhánh:
+
+```
+Chưa có order (order == null):
+  → api.orders.create({ totalPrice:0, items, orderTables })
+  → setOrder(result)
+  → api.reservations.changeStatus(id, 'ARRIVED')  [try/catch riêng — không block nếu fail]
+  → setActiveView('info')
+
+Đã có order (PENDING hoặc PREPARE):
+  → for each cartItem: api.orderItems.addToOrder(orderId, productId, { quantity, priceInPurchase })
+  → merge confirmedItems (tăng qty nếu trùng món, thêm mới nếu chưa có)
+  → api.orders.getById(orderId)  ← refresh totalPrice mới từ BE
+  → setActiveView('info')
+```
+
+- **Sửa** `orderPayMethod`: fallback từ `payMethod` → `'CASH'` (vì `payMethod` state đã xóa)
+- **Sửa** Cart props: bỏ `onCheckout`, thêm `orderLoading={orderLoading}` và `hasOrder={!!order}`
+
+#### `FLOW.md`
+- **Thêm** mục **7b — Flow: OrderItem** gồm: endpoint, payload, FE logic 2 nhánh, bảng trạng thái nút Cart, ghi lại fix StackOverflowError `OrderTableDto`
+- **Cập nhật** payload tạo order trong mục 7 cho đúng với FE thực tế (`items` thay `orderItems`, gửi `0` để BE tự tính)
+
+*Cập nhật lần cuối: 2026-05-10*
+
+---
+
+## [2026-05-11] – Cập nhật TestTablePage, tăng JWT TTL
+
+### Backend
+
+#### `restaurant/.../services/impl/AuthenticationServiceImpl.java`
+- **Sửa** JWT TTL từ `1 HOURS` → `24 HOURS`
+  - **Nguyên nhân:** Trong quá trình test, sau 1 giờ mọi API call có auth đều trả 401 → `apiService.js` tự xóa token và reload trang (auto-logout). Gây nhầm lẫn khi debug vì trông như click nút add-to-cart gây logout.
+  - **Lưu ý:** Chỉ nên dùng TTL dài trong môi trường dev/test. Production nên giữ ngắn + implement refresh token.
+
+### Frontend
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Sửa** filter reservation: chấp nhận cả `CONFIRMED` và `ARRIVED` (trước chỉ lấy `CONFIRMED`)
+  - Khi reservation là `ARRIVED` → tự động fetch order đang mở (PENDING/PREPARE/AWAITING_PAYMENT) gắn với bàn N-01 qua `api.orders.getMy()` + `api.orders.getById()` và load vào state
+- **Xóa** toàn bộ card **Lịch sử giao dịch**
+- **Xóa** nút **"+ Đơn mới"** khỏi header card "Món đã đặt"
+- **Xóa** các phần trong card "Món đã đặt": order summary box (ID, badges), reservation status bar, MoMo URL, action buttons — chỉ giữ lại danh sách món và tổng cộng
+
+#### `test_anti/src/pages/TestTablePage.css`
+- **Sửa** `.tt-item-total`: font-size `13px` → `16px`, font-weight `700` → `800`, thêm `border-top: 2px solid #90caf9`, tăng padding để tổng cộng nổi bật hơn
+
+*Cập nhật lần cuối: 2026-05-11*
+
+---
+
+## [2026-05-11 #2] – Fix order_id = NULL khi thêm món vào order
+
+### Backend
+
+#### `restaurant/.../services/impl/OrderItemServiceImpl.java`
+- **Thêm** inject `OrderRepository` vào constructor
+- **Fix** `createOrderItem()`: fetch `OrderEntity` từ `orderId` (path variable) và gán vào entity trước khi save
+  - **Nguyên nhân:** `orderId` được truyền qua URL path nhưng service không dùng để set `orderItemEntity.setOrder(order)` → JPA save với `order_id = NULL` → item bị orphan, không gắn vào order nào
+  - **Hậu quả:** Tất cả item thêm qua `POST /orderItem/order/{orderId}/product/{productId}` đều có `order_id = null` trong DB, `totalPrice` của order không được cập nhật đúng
+- **Thêm** comment giải thích lý do phải fetch order trước khi save
+
+---
+
+## [2026-05-11 #3] – Cải thiện UX cart & nút thanh toán nhanh
+
+### Frontend
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Sửa** `onAddToCart` trên `FoodCard`: bỏ phân nhánh theo order state, luôn dùng `addToCart` (local cart) — submit từ Cart sẽ tự xử lý 2 nhánh (tạo order mới hoặc thêm vào order PENDING/PREPARE)
+- **Xóa** điều kiện `!order` bao quanh `CartFloatingBtn` và `Cart` sidebar — cart có thể mở bất kể có order hay không
+- **Thêm** nút thanh toán nhanh (xanh dương, icon ✓) bên dưới floating cart button
+  - Luôn hiển thị (không phụ thuộc vào `cartCount`)
+  - Click → hiện modal xác nhận giữa màn hình trước khi gọi `handleThanhToan()`
+  - Disabled + spinner khi đang xử lý
+- **Thêm** modal xác nhận: overlay tối phủ toàn màn hình, click ra ngoài để hủy
+- **Sửa** `CartFloatingBtn`: cart icon (🛒) chỉ hiện khi `cartCount > 0`, nút thanh toán luôn hiện
+
+#### `test_anti/src/App.css`
+- **Thêm** `.floating-cart-group`: flex column container cố định góc phải dưới, chứa cả 2 nút
+- **Sửa** `.floating-cart-btn`: bỏ `position: fixed` (nay dùng qua group)
+- **Thêm** `.floating-checkout-btn`: nút tròn xanh dương `#1565c0`
+- **Thêm** `.floating-confirm-overlay`, `.floating-confirm-box`, `.floating-confirm-actions`, `.floating-confirm-yes`, `.floating-confirm-no`: style modal xác nhận
+
+*Cập nhật lần cuối: 2026-05-11*
+
+---
+
+## [2026-05-11 #4] – Thêm section thanh toán trong tab Thông tin bàn
+
+### Frontend
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+
+- **Thêm** `SUCCESS` và `FAILED` vào `STATUS_MAP`:
+  - `SUCCESS` → badge xanh lá (reuse class `paid`)
+  - `FAILED` → badge đỏ (reuse class `noshow`)
+
+- **Thêm** state `payMethod` (mặc định `'CASH'`): lưu phương thức thanh toán user chọn khi order đang ở trạng thái `PREPARE`
+
+- **Sửa** tổng tiền trong danh sách món (Section 2): dùng `order.totalPrice ?? confirmedTotal`
+  - `order.totalPrice` từ BE đã nhân `additionalFee` theo loại bàn (STANDARD 1.0×, SPECIAL 1.1×, VIP 1.2×)
+  - `confirmedTotal` chỉ là fallback khi chưa có `order`
+
+- **Thêm** Section 3 — card **Thanh toán** trong tab Thông tin bàn (hiện khi có `reservation` và `order`):
+
+  | Trạng thái order | UI |
+  |---|---|
+  | `PENDING` | Nút **▶ Bắt đầu nấu** (→ PREPARE) + **✕ Hủy đơn** |
+  | `PREPARE` | Chip chọn **💵 Tiền mặt** / **💜 MoMo** → nút thanh toán tương ứng + **✕ Hủy đơn** |
+  | `AWAITING_PAYMENT` | Link **💜 Mở trang thanh toán MoMo** + nút **↺ Kiểm tra trạng thái** |
+  | `PAID` | Banner xanh thành công |
+  | `CANCELLED` | Banner đỏ + nút **↺ Đặt lại** (gọi `handleReset`) |
+
+  Card luôn hiển thị tóm tắt đơn hàng (mã đơn rút gọn, tổng tiền, badge trạng thái, badge phương thức).
+
+  Bên dưới action buttons: bảng **Giao dịch** (hiện khi `txList.length > 0`) gồm các cột Phương thức / Trạng thái / Số tiền / Thời gian.
+
+*Cập nhật lần cuối: 2026-05-11*
+
+---
+
+## [2026-05-13] – Redesign sơ đồ bàn ReservationPage theo layout right_map
+
+### Frontend
+
+#### `test_anti/src/pages/ReservationPage.jsx` _(viết lại hoàn toàn)_
+
+- **Xóa** logic động: `RIGHT_MAX`, `sortTables()`, `splitHalls()`, hall tabs (Right/Left Main Hall)
+- **Thêm** layout cố định theo cấu trúc `right_map.tsx`:
+  - `LEFT_VIP_LARGE`: mảng tên bàn V-01 → V-04 (VIP 8-slot) cho cột trái
+  - `VIP_SMALL_SET`: Set tên bàn V-05, V-06 để render bordered cell trong grid
+  - `FLOOR_GRID`: ma trận 7 cột × 6 hàng, `null` = ô trống, chuỗi = tên bàn
+    ```
+    Row 1: [_, N-01, _, N-02, _, N-03, _]      Standard 4-slot, cột 2/4/6
+    Row 2: [_, _, N-04, _, N-05, _, _]          Standard 4-slot, cột 3/5
+    Row 3: [_, _, N-06, _, N-07, _, _]          Standard 4-slot, cột 3/5
+    Row 4: [_, _, _, N-08, N-09, _, _]          Standard 8-slot, cột 4/5
+    Row 5: [S-01, _, S-02, _, S-03, _, S-04]   Special 8-slot, cột 1/3/5/7
+    Row 6: [_, _, S-05, _, V-05, V-06, _]       Special + VIP 4-slot bordered
+    ```
+- **Đổi** state `allTables[]` → `tableMap{}` (object key = tableName) để tra O(1) theo tên bàn
+- **Thêm** `loadTables()` helper tách riêng để tái dùng sau khi đặt bàn thành công
+- **Thêm** component `TableSeat`: render seat-box màu theo type (VIP/Special/Normal) và status (available/occupied/reserved)
+- **Cấu trúc render mới:**
+  - `rmap-left`: cột trái — V-01 → V-04 trong `rmap-left-cell` (bordered, nền vàng nhạt)
+  - `rmap-right`: grid phải — duyệt `FLOOR_GRID`, ô null → `rmap-empty`, VIP small → `rmap-bordered-cell`, còn lại → `TableSeat`
+- **Giữ nguyên:** fetch từ `api.tables.getAll()`, click bàn available → `TableBookingModal`, refetch sau confirm
+
+#### `test_anti/src/pages/ReservationPage.css`
+
+- **Thêm** block CSS `rmap-*` (không xóa class cũ):
+
+| Class | Mô tả |
+|---|---|
+| `.rmap-wrapper` | Flex row, padding 32px 28px, overflow-x auto |
+| `.rmap-left` | Cột trái, flex column, border-right phân cách |
+| `.rmap-section-label` | Label "VIP ROOM" nhỏ phía trên cột |
+| `.rmap-left-cell` | Bordered cell vàng `#d1a520` cho VIP large |
+| `.rmap-left-cell-selected` | Border amber 3px + glow khi selected |
+| `.rmap-right` | Grid phải, flex column, gap 12px |
+| `.rmap-row` | `grid-template-columns: repeat(7, 88px)`, gap 12px |
+| `.rmap-empty` | Ô trống 88×88px |
+| `.rmap-bordered-cell` | Bordered cell vàng cho VIP small in-grid |
+| `.rmap-bordered-cell-selected` | Border amber + glow |
+| `.rmap-seat` | Flex column, seat-box + label |
+| `.rmap-seat-clickable` | cursor pointer + hover scale 1.06 |
+| `.rmap-seat-box` | 64×64px, border-radius 10px |
+| `.rmap-seat-normal` | Xanh đậm `#2E7D32` |
+| `.rmap-seat-special` | Xanh lá `#43A047` |
+| `.rmap-seat-vip` | Vàng `#FFC107`, chữ đen |
+| `.rmap-seat-occupied` | Xám nhạt `#e2e8f0`, chữ xám |
+| `.rmap-seat-reserved` | Xanh xám `#93a1b8` |
+| `.rmap-seat-selected` | Outline amber 3px offset |
+
+*Cập nhật lần cuối: 2026-05-13*
+
+---
+
+## [2026-05-13 #2] – Tách sơ đồ bàn thành 2 khu vực theo layout trong `./map`
+
+### Frontend
+
+#### `test_anti/src/pages/ReservationPage.jsx` _(viết lại)_
+
+Thay vì một zone kết hợp (v1), chia thành **2 tab khu vực**, mỗi khu dùng đúng cấu trúc grid của file map tương ứng. Hai file trong `./map` **không bị chỉnh sửa**.
+
+**Tab "Main Hall"** — layout theo `map.tsx` (`Show_map`):
+
+| Hàng | Cols CSS | Bàn được gán | Ghi chú |
+|---|---|---|---|
+| Row 1 | `repeat(8, 88px)` — ghế tại 2,4,6,8 | N-01, N-02, N-03, N-04 | `row-individual` |
+| Row 2 | `repeat(8, 88px)` — ghế tại 3,5,7 | N-05, N-06, N-07 | `row2and4` |
+| Row 3 | `repeat(7, 88px)` — ghế tại 2,4,6 | N-08, N-09, S-01 | `row-individual-for-row-3` |
+| Row 4 | `repeat(8, 88px)` — ghế tại 3,5,7 | S-02, S-03, S-04 | `row2and4` |
+
+- Tổng: 13 bàn (N-01..N-09, S-01..S-04)
+
+**Tab "VIP Hall"** — layout theo `right_map.tsx` (`RightMap`):
+
+| Khu | Nội dung |
+|---|---|
+| Cột trái `rmap-left` (bordered) | V-01, V-02, V-03, V-04 — VIP 8-slot |
+| Grid phải hàng 1, cột 4 | S-05 — Special 8-slot (mirrors N-4 row) |
+| Grid phải hàng 2, cột 4-5 (bordered) | V-05, V-06 — VIP 4-slot (mirrors V-4 row) |
+
+- Tổng: 7 bàn (V-01..V-04, S-05, V-05, V-06)
+
+**Thay đổi khác:**
+- `MAIN_HALL_ROWS`: ma trận 4 × 8 (hàng 3 là 7 cột) thay cho `FLOOR_GRID` cũ
+- `VIP_LEFT_COL`, `VIP_RIGHT_ROWS`, `VIP_SMALL_SET`: định nghĩa layout VIP Hall
+- `loadTables()`: tách thành helper riêng để gọi lại sau khi confirm đặt bàn
+- Giữ nguyên: fetch `api.tables.getAll()`, `tableMap{}`, `TableSeat`, click → `TableBookingModal`
+
+#### `test_anti/src/pages/ReservationPage.css`
+
+- **Thêm** `.mhall-wrapper`: flex column, gap 16px, padding 40px 28px
+- **Thêm** `.mhall-row`: `grid-template-columns: repeat(8, 88px)`, gap 16px — tương đương `.row-individual`
+- **Thêm** `.mhall-row.mhall-row-short`: `repeat(7, 88px)` — tương đương `.row-individual-for-row-3`
+- Giữ nguyên toàn bộ `rmap-*` classes từ [2026-05-13]
+
+*Cập nhật lần cuối: 2026-05-13*
+
+---
+
+## [2026-05-14] – Phân tích & fix luồng thanh toán MoMo, thiết kế menu Ý
+
+### Phân tích luồng MoMo (FE → BE → IPN callback)
+
+Kiểm tra toàn bộ luồng thanh toán MoMo và phát hiện các vấn đề sau:
+
+#### Bugs đã xác nhận
+
+| # | Vị trí | Vấn đề | Severity |
+|---|---|---|---|
+| B1 | `OrderServiceImpl.processMomoPaymentSuccess/Failed()` | `@PreAuthorize("hasAnyRole('ADMIN')")` — đã được comment out trước đó | ✅ Đã fix |
+| B2 | `MomoPaymentServiceImpl.initPayment()` | Transaction được tạo với `CASH` (default khi FE không gửi `transactions`), `initPayment()` kiểm tra `paymentMethod != MOMO` → throw `PAYMENT_METHOD_MOMO_REQUIRED (13004)` | 🔴 Fix trong session này |
+| B3 | `OrderServiceImpl.processMomoPaymentFailed()` | Reset order về `PENDING` dù order đang ở `PREPARE` — mất trạng thái | 🟡 Chưa fix |
+| B4 | `TestTablePage.jsx` state `momoUrl` | Bị mất nếu user reload trang khi order đang `AWAITING_PAYMENT` → không lấy lại được payUrl | 🟡 Chưa fix |
+| B5 | `TransactionRepository` | `findFirstByOrder_OrderIdOrderByPaymentTimeDesc` — ordering bất định khi nhiều transaction có `paymentTime = null` | 🟢 Chưa fix |
+
+#### Những phần hoạt động đúng
+
+- `SecurityConfig`: `/payment/momo/ipn` đã `permitAll()` đúng
+- HMAC-SHA256 signature verification trong `MomoPaymentServiceImpl.verifyIpnSignature()`
+- `extractOriginalOrderId()`: parse `uuid_timestamp` → UUID gốc
+- `POST /payment/momo/initiate` yêu cầu JWT (ADMIN/CUSTOMER)
+- `changeStatus(PREPARE→PAID)` chặn đúng với MOMO orders (yêu cầu đi qua PaymentController)
+
+---
+
+### Backend
+
+#### `restaurant/.../services/impl/MomoPaymentServiceImpl.java`
+
+**Fix Bug B2 — Transaction CASH bị reject khi initiate MoMo:**
+
+- **Vấn đề:** Khi FE tạo order không gửi `transactions` field → BE `createOrder()` gọi `resolvePaymentMethod()` → default `CASH` → lưu TransactionEntity với `paymentMethod = CASH`. Khi user chọn MoMo ở UI và gọi `initPayment()`, BE kiểm tra:
+  ```java
+  if (pendingTransaction.getPaymentMethod() != PaymentMethod.MOMO) {
+      throw new AppException(ErrorCode.PAYMENT_METHOD_MOMO_REQUIRED);
+  }
+  ```
+  → Luôn throw vì transaction là CASH → MoMo không bao giờ khởi tạo được từ UI.
+
+- **Fix:** Thay vì throw, tự động cập nhật transaction sang MOMO:
+  ```java
+  if (pendingTransaction.getPaymentMethod() != PaymentMethod.MOMO) {
+      pendingTransaction.setPaymentMethod(PaymentMethod.MOMO);
+  }
+  ```
+  Logic hợp lý: user đã chọn MoMo → update payment method theo intent của user.
+
+---
+
+### Hướng dẫn cấu hình ngrok cho MoMo IPN
+
+MoMo IPN webhook cần public URL. Các bước kết nối ngrok:
+
+```bash
+# 1. Cài ngrok (Windows)
+winget install ngrok.ngrok
+
+# 2. Đăng ký tài khoản tại ngrok.com → lấy authtoken
+ngrok config add-authtoken <token>
+
+# 3. Chạy tunnel (Spring Boot phải đang chạy)
+ngrok http 8080
+# → Copy URL dạng https://xxxx.ngrok-free.app
+```
+
+Cập nhật `application.properties`:
+```properties
+momo.ipn-url=https://xxxx.ngrok-free.app/payment/momo/ipn
+```
+
+**Lưu ý:** Free ngrok tạo URL ngẫu nhiên mỗi lần restart → phải cập nhật lại `momo.ipn-url` và restart Spring Boot mỗi lần.
+**Tip:** Dùng free static domain của ngrok (1 domain cố định/tài khoản):
+```bash
+ngrok http --domain=your-free-domain.ngrok-free.app 8080
+```
+
+**Test MoMo Sandbox:** Mở `payUrl` trên trình duyệt, không quét QR bằng app MoMo thật.
+
+| Phương thức | Thông tin test |
+|---|---|
+| Ví MoMo | SĐT: `0000000000` / Mật khẩu: `000000` / OTP: `000000` |
+| Thẻ ATM | Số thẻ: `9704000000000018` / Tên: `NGUYEN VAN A` / Ngày: `03/07` / SĐT: `0000000000` / OTP: `otp` |
+
+---
+
+### Thiết kế Menu Nhà Hàng Ý
+
+Thiết kế menu 35 món cho **Viet Green Italian** gồm 7 category:
+
+| Category | Type | Số món |
+|---|---|---|
+| Khai vị (Antipasti) | FOOD | 4 |
+| Súp (Zuppa) | FOOD | 3 |
+| Pizza | FOOD | 5 |
+| Pasta & Risotto | FOOD | 7 |
+| Món chính (Secondi) | FOOD | 4 |
+| Đồ uống (Bevande) | DRINK | 7 |
+| Tráng miệng (Dolci) | DESSERT | 5 |
+
+**Khoảng giá:** 35,000đ (nước khoáng) → 350,000đ (Osso Buco)
+
+**Image strategy:** Dùng `https://placehold.co/400x300/<màu>/white?text=<tên>` hoặc URL trực tiếp từ Wikimedia Commons.
+
+*Cập nhật lần cuối: 2026-05-14*
+
+---
+
+## [2026-05-27] – Tích hợp Google Login (OAuth2 via Google Identity Services)
+
+### Tổng quan
+
+Thêm chức năng đăng nhập bằng tài khoản Google cho cả FE và BE. Luồng hoạt động:
+
+```
+Frontend (Google Identity Services)
+  → Lấy idToken từ Google khi user bấm nút "Sign in with Google"
+  → POST /auth/google { idToken }
+Backend
+  → Verify idToken với Google tokeninfo API (kiểm tra aud + email_verified)
+  → Tìm user theo googleId; nếu không có → tìm theo email; nếu vẫn không → tạo mới
+  → Trả về JWT nội bộ (HS512, 24h) giống flow đăng nhập thường
+Frontend
+  → Lưu JWT vào localStorage, gọi onLoginSuccess(sub)
+```
+
+---
+
+### Backend (`restaurant/`)
+
+#### `domain/dto/request/GoogleLoginRequest.java` *(file mới)*
+- DTO nhận request từ FE: `{ "idToken": "..." }`
+
+#### `domain/entities/UserEntity.java` *(chỉnh sửa)*
+- **Thêm** `googleId` (`google_id` VARCHAR UNIQUE) — Google `sub` claim; `null` với user đăng ký thường
+- **Thêm** `avatarUrl` (`avatar_url` VARCHAR) — URL ảnh đại diện từ Google profile
+- `ddl-auto=update` sẽ tự migrate 2 cột này khi khởi động
+
+#### `repositories/UserRepository.java` *(chỉnh sửa)*
+- **Thêm** `findByGoogleId(String googleId)` — tra cứu user theo Google ID
+- **Thêm** `findByEmail(String email)` — tra cứu user theo email (dùng để liên kết tài khoản)
+
+#### `services/AuthenticationService.java` *(chỉnh sửa)*
+- **Thêm** method signature: `AuthenticationResponse loginWithGoogle(GoogleLoginRequest request)`
+
+#### `services/impl/AuthenticationServiceImpl.java` *(chỉnh sửa)*
+- **Thêm** inject `RestTemplate restTemplate` (bean từ `RestTemplateConfig`)
+- **Thêm** `@Value("${google.client-id}") String GOOGLE_CLIENT_ID`
+- **Thêm** `loginWithGoogle()` — 3 nhánh xử lý:
+  1. `findByGoogleId` có kết quả → đăng nhập luôn
+  2. Không có googleId nhưng email trùng → liên kết googleId + avatarUrl vào tài khoản cũ
+  3. Không có gì → tạo tài khoản mới với `userName = email`, role CUSTOMER
+- **Thêm** `verifyGoogleIdToken()` (private) — gọi `https://oauth2.googleapis.com/tokeninfo?id_token=...`, kiểm tra:
+  - `sub` tồn tại (token hợp lệ)
+  - `aud` khớp với `GOOGLE_CLIENT_ID` (ngăn token của app khác bị dùng)
+  - `email_verified = true` (chỉ chấp nhận email đã xác thực)
+
+#### `controller/AuthenticationController.java` *(chỉnh sửa)*
+- **Thêm** `POST /auth/google` — gọi `loginWithGoogle()`, trả về `AuthenticationResponse`
+
+#### `configuration/SecurityConfig.java` *(chỉnh sửa)*
+- **Thêm** `/auth/google` vào `PUBLIC_ENDPOINTS` (permit POST không cần JWT)
+
+#### `resources/application.properties` *(chỉnh sửa)*
+- **Thêm** `google.client-id=YOUR_GOOGLE_CLIENT_ID_HERE`
+  - Thay bằng Client ID từ Google Cloud Console trước khi chạy
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `index.html` *(chỉnh sửa)*
+- **Thêm** `<script src="https://accounts.google.com/gsi/client" async defer>` — load Google Identity Services
+
+#### `src/services/apiService.js` *(chỉnh sửa)*
+- **Thêm** `api.auth.loginWithGoogle(idToken)` — gọi `POST /api/auth/google`, lưu JWT vào localStorage
+
+#### `src/components/LoginPanel.jsx` *(chỉnh sửa)*
+- **Thêm** import `useEffect`, `useRef`
+- **Thêm** `googleBtnRef` — ref gắn vào div chứa nút Google
+- **Thêm** `useEffect([currentUser, mode])`:
+  - Khởi tạo `google.accounts.id.initialize({ client_id, callback })`
+  - `callback` gửi idToken lên BE, giải mã JWT lấy `sub`, gọi `onLoginSuccess`
+  - Gọi `google.accounts.id.renderButton()` để Google inject nút vào DOM
+- **Thêm** JSX: divider "Hoặc" + `<div ref={googleBtnRef}>` — chỉ hiện ở tab Đăng nhập
+- **Yêu cầu:** tạo file `.env` trong `test_anti/` với `VITE_GOOGLE_CLIENT_ID=<client-id>`
+
+#### `src/components/LoginPanel.css` *(chỉnh sửa)*
+- **Thêm** `.lp-divider` — dòng kẻ ngang với chữ "Hoặc" ở giữa
+- **Thêm** `.lp-google-btn` — container căn giữa cho nút Google
+
+---
+
+### Bảo mật
+
+| Vấn đề | Cách xử lý |
+|---|---|
+| Token của app Google khác bị dùng | Kiểm tra `aud == GOOGLE_CLIENT_ID` trong `verifyGoogleIdToken()` |
+| Email chưa xác thực | Kiểm tra `email_verified == "true"` |
+| idToken hết hạn | Google tokeninfo API tự reject, không cần xử lý thêm |
+| Client ID lộ ra FE | Đây là thiết kế bình thường — Client ID là public, secret key nằm ở BE |
+
+### Checklist cần làm trước khi chạy
+
+- [ ] Vào Google Cloud Console → Credentials → tạo OAuth 2.0 Client ID (Web application)
+- [ ] Thêm `http://localhost:5173` vào Authorized JavaScript origins
+- [ ] Cập nhật `google.client-id=<id>` trong `application.properties`
+- [ ] Tạo `test_anti/.env` với `VITE_GOOGLE_CLIENT_ID=<id>`
+- [ ] Rebuild backend: `mvn clean compile` (Hibernate tự thêm cột `google_id`, `avatar_url`)
+
+*Cập nhật lần cuối: 2026-05-27*
+
+---
+
+## [2026-05-27 #2] – Tích hợp Admin Panel vào routing chính
+
+### Tổng quan
+
+Nối các trang admin (`AdminShell`, `AdminReservationManagement`, `AdminMenuManagement`, `AdminStorageManagement`, `AdminUserManagement`) vào routing của `App.jsx`. Sau khi đăng nhập bằng tài khoản ADMIN, hệ thống tự động chuyển hướng sang `/admin/reservations`.
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `src/App.jsx` *(chỉnh sửa)*
+
+**Decode JWT nâng cấp — `decodeJwtUser`:**
+- **Đổi tên** `decodeJwtUsername(token)` → `decodeJwtUser(token)`
+- **Trả về** `{ username, roles }` thay vì chỉ string username
+- **Parse** field `scope` trong JWT payload (vd `"ROLE_ADMIN"`) → `roles: ['ADMIN']`
+  ```js
+  const scope = payload.scope || '';
+  const roles = scope.split(' ').filter(Boolean).map(r => r.replace(/^ROLE_/, '').toUpperCase());
+  ```
+
+**`currentUser` state — từ string → object:**
+- Trước: `useState(null)` lưu username string
+- Sau: `useState(null)` lưu `{ username, roles }` hoặc `null`
+
+**`handleLoginSuccess` — redirect admin:**
+- Sau khi đăng nhập, đọc JWT từ `localStorage` và decode để lấy roles
+- Nếu `roles.includes('ADMIN')` → `navigate('/admin/reservations')` (tự động chuyển vào admin panel)
+- Customer → ở lại trang hiện tại như cũ
+
+**Tương thích ngược Navbar / LoginPanel:**
+- Tính `const username = currentUser?.username ?? null` trước khi return
+- Truyền `username` (string) xuống tất cả customer routes — Navbar và LoginPanel không cần sửa
+
+**Import admin components:**
+```js
+import AdminShell from './pages/AdminPage/AdminShell';
+import AdminReservationManagement from './pages/AdminPage/AdminReservationManagement';
+import AdminMenuManagement from './pages/AdminPage/AdminMenuManagement';
+import AdminStorageManagement from './pages/AdminPage/AdminStorageManagement';
+import AdminUserManagement from './pages/AdminPage/AdminUserManagement';
+```
+
+**Admin routes (thêm mới):**
+
+| Route | Component | Ghi chú |
+|---|---|---|
+| `/admin` | `<Navigate to="/admin/reservations" replace />` | Redirect mặc định |
+| `/admin/reservations` | `AdminShell` → `AdminReservationManagement` | Quản lý đặt bàn + sơ đồ |
+| `/admin/menu` | `AdminShell` → `AdminMenuManagement` | Quản lý thực đơn |
+| `/admin/storage` | `AdminShell` → `AdminStorageManagement` | Quản lý kho nguyên liệu |
+| `/admin/users` | `AdminShell` → `AdminUserManagement` | Quản lý người dùng |
+
+- `AdminShell` nhận `currentUser` (object) để kiểm tra `isAdminUser()` — nếu không phải ADMIN sẽ hiện trang "Truy cập bị từ chối"
+- `AdminReservationManagement`, `AdminMenuManagement`, `AdminStorageManagement` cũng nhận `currentUser` prop (chúng tự check role bên trong)
+
+**Luồng xác thực admin:**
+```
+Đăng nhập admin/admin
+  → JWT scope = "ROLE_ADMIN"
+  → decodeJwtUser() → { username: "admin", roles: ["ADMIN"] }
+  → handleLoginSuccess → roles.includes("ADMIN") = true
+  → navigate("/admin/reservations")
+
+Truy cập /admin/* khi không phải admin
+  → AdminShell.isAdminUser() = false → "Truy cập bị từ chối"
+
+Nút "Site khách" trong admin topbar
+  → navigate("/")  ← vẫn được, currentUser giữ nguyên
+```
+
+*Cập nhật lần cuối: 2026-05-27*
+
+---
+
+## [2026-05-27 #3] – Tạo `adminApiService.js` — API client riêng cho Admin
+
+### Tổng quan
+
+Tách toàn bộ API call của các trang Admin ra một file riêng thay vì dùng chung `apiService.js`. Lý do: `apiService.js` chỉ có một số method cần thiết cho customer-facing pages; các trang Admin cần thêm nhiều method (CRUD đầy đủ) và một số method có signature khác (vd `reservations.updateStatus` nhận object payload thay vì string).
+
+### Frontend (`test_anti/`)
+
+#### `src/services/adminApiService.js` _(file mới)_
+
+Cấu trúc request helper giống `apiService.js` (fetch wrapper, auto-logout 401, extract `.result`), nhưng độc lập — không import từ `apiService.js`.
+
+**Các nhóm API được bao gồm:**
+
+| Nhóm | Methods | Ghi chú so với apiService.js |
+|---|---|---|
+| `reservations` | `getAll`, `getById`, `updateStatus(id, payload)`, `changeStatus(id, status)`, `getByTableAndDate` | **Thêm** `updateStatus` — nhận object `{ reservationStatus }` trực tiếp (đúng với `AdminReservationManagement`) |
+| `users` | `getAll`, `getById`, `update(userId, data)` | **Thêm** `update` → `PATCH /users` (admin chỉnh sửa thông tin user) |
+| `tables` | `getAll`, `getById`, `patch(id, data)` | **Thêm** `getById` và `patch` → `PATCH /tables/{id}` |
+| `tableTypes` | `getAll`, `getById`, `patch(id, data)` | **Mới hoàn toàn** — `GET/PATCH /tableTypes` |
+| `products` | `getAll`, `getById`, `getByCategory`, `create(categoryId, data)`, `update(id, data)`, `patch`, `delete` | **Thêm** `update` → `PUT /products/{id}` (apiService.js chỉ có `patch`) |
+| `categories` | `getAll`, `getById`, `create`, `patch`, `delete` | Như cũ |
+| `ingredients` | `getAll`, `getById`, `create`, `update`, `patch`, `delete` | Như cũ |
+| `orders` | `getAll`, `getById`, `changeStatus(id, status)` | Subset dành cho admin xem và duyệt đơn |
+
+**Method bị thiếu trong `apiService.js` gốc (đã bổ sung trong file này):**
+
+| Method | Endpoint | Lý do thiếu |
+|---|---|---|
+| `reservations.updateStatus(id, payload)` | `PATCH /reservations/{id}` | `apiService.js` chỉ có `changeStatus(id, status)` với signature khác — `AdminReservationManagement` gọi `updateStatus` sẽ bị `undefined` |
+| `users.update(userId, data)` | `PATCH /users` | `apiService.js` không có method sửa thông tin user — `AdminUserManagement` gọi `api.users.update(...)` sẽ crash |
+| `products.update(id, data)` | `PUT /products/{id}` | `apiService.js` chỉ có `patch` (PATCH); `AdminMenuManagement` cần `update` (PUT) để cập nhật toàn bộ sản phẩm |
+| `tables.getById(id)` | `GET /tables/{id}` | `apiService.js` chỉ có `getAll` |
+| `tables.patch(id, data)` | `PATCH /tables/{id}` | `apiService.js` chỉ có `getAll` |
+| `tableTypes.*` | `GET/PATCH /tableTypes` | Nhóm này hoàn toàn không có trong `apiService.js` |
+
+**Cách dùng trong AdminPage components:**
+```js
+// Đổi import từ:
+import api from '../../services/apiService';
+
+// Thành:
+import adminApi from '../../services/adminApiService';
+```
+
+*Cập nhật lần cuối: 2026-05-27*
+
+---
+
+## [2026-05-27 #4] – Fix layout sơ đồ bàn Admin: dùng đúng matrix từ ReservationPage
+
+### Vấn đề
+
+Trang `/admin/reservations` hiển thị toàn bộ bàn xếp thành **1 cột dọc** thay vì lưới 2D như trang `/reservation` của khách.
+
+**Nguyên nhân gốc (2 lỗi kết hợp):**
+
+| # | Lỗi | Chi tiết |
+|---|---|---|
+| 1 | Class CSS thiếu | JSX dùng `.admin-res-seat-grid` nhưng class này **không tồn tại** trong `AdminReservationManagement.css` — chỉ có `.admin-res-table-grid` không được dùng → container không có `display: grid` → các seat xếp thành 1 cột |
+| 2 | Render flat list | `filteredTables.map()` render bàn theo thứ tự sort thay vì theo ma trận vị trí — không có cấu trúc hàng/cột |
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/AdminPage/AdminReservationManagement.jsx` _(chỉnh sửa lớn)_
+
+**Thêm layout constants** (copy y chang từ `ReservationPage.jsx`):
+```js
+const MAIN_HALL_ROWS = [  // 4 hàng × 8 cột, N-01..N-09, S-01..S-04
+  [null, 'N-01', null, 'N-02', null, 'N-03', null, 'N-04'],
+  [null, null,   'N-05', null, 'N-06', null, 'N-07', null],
+  [null, 'N-08', null,  'N-09', null, 'S-01', null],
+  [null, null,   'S-02', null, 'S-03', null, 'S-04', null],
+];
+const VIP_LEFT_COL   = ['V-01', 'V-02', 'V-03', 'V-04'];
+const VIP_RIGHT_ROWS = [
+  [null, null, null, 'S-05', null, null, null],
+  [null, null, null, 'V-05', 'V-06', null, null],
+];
+const VIP_SMALL_SET = new Set(['V-05', 'V-06']);
+const HALL_TABS = [{ key: 'main', label: 'Main Hall' }, { key: 'vip', label: 'VIP Hall' }];
+```
+
+**Đổi hall tabs:** từ filter theo `tableType.name` (STANDARD/SPECIAL/VIP) → cố định `'main'` / `'vip'` — giống trang user.
+
+**Thêm `tableByName` useMemo:** `{ tableName → tableEntity }` để tra O(1) khi render matrix thay vì `filteredTables.map()`.
+
+**Thay toàn bộ floor render:**
+- `activeHall === 'main'` → duyệt `MAIN_HALL_ROWS`, ô `null` render `<div className="rmap-empty" />`, ô có tên → `<AdminFloorSeat />`
+- `activeHall === 'vip'` → `rmap-wrapper` với cột trái `rmap-left` (V-01..V-04) + lưới phải `rmap-right` (S-05, V-05/V-06 bordered)
+
+**Import CSS từ ReservationPage:**
+```js
+import '../../pages/ReservationPage.css';
+```
+Để dùng `mhall-wrapper`, `mhall-row`, `rmap-*` classes mà không cần duplicate.
+
+**Xóa `filteredTables` useMemo** — không còn dùng cho floor render. Stat "Bàn đang hiển thị" → "Tổng bàn" dùng `tables.length`.
+
+**Fix `AdminTableDetailModal`:** Component này được import nhưng file không tồn tại → gây lỗi build. Thay bằng `ReservationDetailModal` (đã có trong cùng file). Click bàn → mở chi tiết reservation đang gắn với bàn đó (nếu có).
+
+#### `src/pages/AdminPage/AdminReservationManagement.css` _(chỉnh sửa)_
+
+**Thêm `.admin-res-seat-grid`** (fix lỗi #1):
+```css
+.admin-res-seat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 88px));
+  gap: 16px 20px;
+  justify-content: center;
+  padding: 8px 0;
+}
+```
+Class này không còn được dùng sau khi chuyển sang matrix render, nhưng được giữ để tránh regression nếu có code khác tham chiếu đến.
+
+*Cập nhật lần cuối: 2026-05-27*
+
+---
+
+## [2026-05-27 #5] – Fix modal chi tiết bàn trong Admin không hiển thị + cải thiện kiểm tra conflict
+
+### Vấn đề
+
+Nhấn vào bàn bất kỳ trong sơ đồ `/admin/reservations` không có phản ứng gì — `AdminTableDetailModal` không xuất hiện.
+
+**Nguyên nhân gốc (3 lỗi kết hợp):**
+
+| # | File | Lỗi | Hậu quả |
+|---|---|---|---|
+| 1 | `AdminReservationManagement.jsx` | `AdminTableDetailModal` **không được import** dù đã có file | Build không báo lỗi (chưa dùng), modal không bao giờ render |
+| 2 | `AdminReservationManagement.jsx` | Điều kiện render: `tableDetailModal.open && tableDetailModal.reservation &&` | Khi click bàn trống (không có reservation), `reservation = null` → điều kiện falsy → modal không hiện dù `open = true` |
+| 3 | `AdminReservationManagement.jsx` → `StatusChangeModal` | Gọi `api.reservations.updateStatus(...)` — method **không tồn tại** trong `apiService.js` | Đổi trạng thái trong modal sẽ throw `TypeError: api.reservations.updateStatus is not a function` |
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/AdminPage/AdminReservationManagement.jsx` _(chỉnh sửa)_
+
+- **Thêm** import `AdminTableDetailModal` từ `../../components/AdminTableDetailModal`
+- **Sửa** điều kiện render: `tableDetailModal.open && tableDetailModal.reservation` → `tableDetailModal.open && tableDetailModal.table`
+  - Bàn trống (không có reservation) vẫn mở được modal để xem timeline và form đặt bàn walk-in
+- **Thay** `<ReservationDetailModal>` bằng `<AdminTableDetailModal>` trong nhánh `tableDetailModal`:
+  ```jsx
+  <AdminTableDetailModal
+    table={tableDetailModal.table}
+    allReservations={reservations}
+    onClose={...}
+    onChangeStatus={(res) => { ... setStatusModal({ open: true, reservation: res }) }}
+    onReservationCreated={fetchReservations}
+  />
+  ```
+- **Sửa** `api.reservations.updateStatus(id, { reservationStatus })` → `api.reservations.changeStatus(id, status)`
+  - `changeStatus` là method đúng trong `apiService.js` với signature `(id, status: string)`
+
+#### `src/components/AdminTableDetailModal.jsx` _(chỉnh sửa)_
+
+**Phân biệt reservation active / terminal trên timeline:**
+
+- **Thêm** hằng `ACTIVE_STATUSES = new Set(['PENDING', 'CONFIRMED', 'ARRIVED'])`
+- **Sửa** render slot trên timeline: chỉ vẽ `activeDayReservations` (PENDING/CONFIRMED/ARRIVED) — reservation COMPLETED/CANCELLED/NO_SHOW/EXPIRED **không hiện** để tránh nhầm lẫn
+- **Sửa** tab "Reservation" bên phải: chỉ liệt kê và đếm reservation active — terminal không xuất hiện trong danh sách
+
+**Thêm kiểm tra conflict cho form đặt bàn walk-in:**
+
+- **Thêm** `activeDayReservations` useMemo — lọc `dayReservations` chỉ giữ lại status PENDING/CONFIRMED/ARRIVED
+- **Thêm** `hasConflict` useMemo — `true` khi preview slot (bookTime + bookDuration) đè lên bất kỳ reservation active nào theo công thức `previewStart < resEnd && previewEnd > resStart`
+- **Thêm** banner cảnh báo màu cam ⚠ trong form hiện khi `hasConflict = true`, đặt ngay trước nút submit
+  - Admin vẫn có thể bấm submit; BE sẽ trả `RESERVATION_TABLE_CONFLICT` nếu thực sự trùng giờ
+
+**Sửa UX sau khi đặt bàn thành công:**
+
+- **Sửa** nút "Đóng" trong màn hình success: trước đây gọi `onClose()` → đóng toàn bộ modal; nay gọi `resetBookForm()` → xóa thông báo thành công và reset form, modal vẫn mở
+- **Xóa** nút "Đặt thêm" (chức năng trùng với nút "Đóng" mới)
+
+*Cập nhật lần cuối: 2026-05-27*

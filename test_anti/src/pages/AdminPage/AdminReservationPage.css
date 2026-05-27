@@ -1,0 +1,508 @@
+/* ============================================================
+   Admin Reservation Page Layout
+   ============================================================ */
+
+.reservation-page-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #f5f6fa;
+  overflow: hidden;
+}
+
+.reservation-content {
+  display: flex;
+  flex: 1;
+  gap: 24px;
+  padding: 24px 32px;
+  overflow: hidden;
+}
+
+/* ---- Left: Table Map ---- */
+.table-map-section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hall-tabs {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 16px;
+}
+
+.hall-tab {
+  font-size: 15px;
+  font-weight: 600;
+  color: #9ca3af;
+  cursor: pointer;
+  padding-bottom: 4px;
+  border: none;
+  background: none;
+  border-bottom: 2px solid transparent;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+
+.hall-tab.active {
+  color: #16a34a;
+  border-bottom: 2px solid #16a34a;
+}
+
+.floor-map {
+  background: white;
+  border-radius: 12px;
+  overflow-x: auto;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+  border: 1px solid #e2e8f0;
+}
+
+.floor-wall-top {
+  height: 4px;
+  background: #111;
+  border-radius: 4px;
+  margin: 0;
+}
+
+.floor-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 360px;
+  padding: 30px 10px;
+  min-width: 650px;
+}
+
+.floor-row {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 8px;
+}
+
+/* Individual table cell */
+.table-cell {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 80px;
+}
+
+.table-cell.empty {
+  min-height: 80px;
+}
+
+/* ─── Table Icon ─── */
+.table-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: white;
+  border: 3px solid transparent;
+  padding: 8px;
+  border-radius: 12px;
+  cursor: default;
+  user-select: none;
+  transition: all 0.2s;
+  min-width: 80px;
+}
+
+.table-icon.clickable {
+  cursor: pointer;
+}
+
+.table-icon.clickable:hover .table-body {
+  transform: scale(1.04);
+  box-shadow: 0 4px 14px rgba(45, 122, 58, 0.2);
+}
+
+.table-selected {
+  border: 3px solid #2b6b35;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+.table-icon.matching {
+  border-color: #4caf50;
+  animation: pulse-border 1.5s infinite;
+}
+
+@keyframes pulse-border {
+  0% {
+    box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(76, 175, 80, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(76, 175, 80, 0);
+  }
+}
+
+/* Table body (the main square) */
+.table-body {
+  width: 60px;
+  height: 60px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+  border: none;
+}
+
+.table-available .table-body {
+  background: var(--green-primary, #3a8b46);
+}
+
+.table-occupied .table-body {
+  background: #e2e8f0;
+}
+
+.table-unavailable .table-body {
+  background: #93a1b8;
+}
+
+.table-selected .table-body {
+  background: #2b6b35;
+}
+
+.table-id {
+  font-size: 14px;
+  font-weight: 700;
+  color: white;
+  letter-spacing: 0.5px;
+}
+
+.table-unavailable .table-id {
+  color: white;
+}
+
+.table-occupied .table-id {
+  color: #8e94a3;
+}
+
+.table-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #9ca3af;
+  text-transform: capitalize;
+}
+
+.table-selected .table-label {
+  color: #111;
+  font-weight: 800;
+}
+
+/* Occupancy blob indicator next to unavailable */
+.blob {
+  width: 18px;
+  height: 14px;
+  background: #d1d5db;
+  border-radius: 50%;
+  display: inline-block;
+  margin-left: -4px;
+  vertical-align: middle;
+  opacity: 0.7;
+}
+
+/* Legend */
+.table-legend {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  margin-top: 20px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: #374151;
+  font-weight: 500;
+}
+
+.legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.legend-dot.available {
+  background: #16a34a;
+}
+.legend-dot.occupied {
+  background: #d1d5db;
+  border: 1px solid #bbb;
+}
+.legend-dot.unavailable {
+  background: #9ca3af;
+}
+.legend-dot.selected {
+  background: #f59e0b;
+}
+
+/* ---- Right: Side Panel ---- */
+.reservation-side-panel {
+  width: 310px;
+  min-width: 270px;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+}
+
+/* Tabs: Information / Reservation */
+.side-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  margin-bottom: 20px;
+}
+
+.side-tab {
+  font-size: 14px;
+  font-weight: 600;
+  color: #9ca3af;
+  cursor: pointer;
+  padding-bottom: 4px;
+  border: none;
+  background: none;
+  border-bottom: 2px solid transparent;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+
+.side-tab.active {
+  color: #16a34a;
+  border-bottom: 2px solid #16a34a;
+}
+
+/* ---------- Information Panel ---------- */
+.info-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.selected-table-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #f0fdf4;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.table-card-icon {
+  width: 40px;
+  height: 40px;
+  background: #16a34a;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+}
+
+.table-card-details {
+  display: flex;
+  flex-direction: column;
+}
+
+.table-card-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #6b7280;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.table-card-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.table-card-type {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+/* Info fields */
+.info-field-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #374151;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 6px;
+}
+
+.info-field-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #374151;
+  background: #fff;
+  margin-bottom: 10px;
+}
+
+.info-field-icon {
+  font-size: 16px;
+  color: #9ca3af;
+}
+
+.change-status-btn {
+  width: 100%;
+  padding: 14px;
+  background: #16a34a;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  margin-top: 8px;
+  transition:
+    background 0.2s,
+    transform 0.1s;
+}
+
+.change-status-btn:hover {
+  background: #15803d;
+  transform: translateY(-1px);
+}
+
+/* ---------- Reservation Panel ---------- */
+.reservation-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.search-table-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 9px 14px;
+  background: #fff;
+  margin-bottom: 4px;
+}
+
+.search-table-input input {
+  border: none;
+  outline: none;
+  font-size: 14px;
+  color: #374151;
+  width: 100%;
+  background: transparent;
+}
+
+.search-table-input input::placeholder {
+  color: #9ca3af;
+}
+
+.search-icon {
+  color: #9ca3af;
+  font-size: 15px;
+}
+
+/* Reservation accordion cards */
+.reservation-card {
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: box-shadow 0.2s;
+}
+
+.reservation-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 10px;
+  transition: border-radius 0.2s;
+}
+
+.reservation-card.green .reservation-card-header {
+  background: #16a34a;
+  color: #fff;
+}
+
+.reservation-card.yellow .reservation-card-header {
+  background: #f59e0b;
+  color: #fff;
+}
+
+.reservation-card-header .arrow {
+  font-size: 16px;
+  transition: transform 0.25s;
+}
+
+.reservation-card.open .reservation-card-header {
+  border-radius: 10px 10px 0 0;
+}
+
+.reservation-card.open .arrow {
+  transform: rotate(180deg);
+}
+
+/* Expanded card body */
+.reservation-card-body {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+  background: #fff;
+  border: 1.5px solid #e5e7eb;
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  padding: 16px;
+}
+
+.reservation-card.open .reservation-card-body {
+  display: flex;
+}
+
+/* Reuse info-field-box inside card */
+.reservation-card-body .info-field-label {
+  margin-bottom: 4px;
+}
+
+.reservation-card-body .detail-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.customer-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.customer-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #9ca3af;
+  background: #fff;
+}

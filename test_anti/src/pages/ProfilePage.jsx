@@ -1,0 +1,716 @@
+import React, { useState, useEffect } from 'react';
+import './ProfilePage.css';
+import api from '../services/apiService';
+
+/* ─── Date/time helpers ─── */
+function formatDate(dateStr) {
+  if (!dateStr) return '';
+  return new Date(dateStr).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+function formatTime(dateStr) {
+  if (!dateStr) return '';
+  return new Date(dateStr).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+}
+
+/* ─── Status badge config ─── */
+const STATUS_CONFIG = {
+  COMPLETED:  { label: 'ĐÃ HOÀN THÀNH', color: '#3a8b46', bg: '#e8f5e9' },
+  CONFIRMED:  { label: 'ĐÃ XÁC NHẬN',   color: '#0077cc', bg: '#e3f0fb' },
+  PENDING:    { label: 'CHỜ XÁC NHẬN',   color: '#e07a1c', bg: '#fff3e0' },
+  CANCELLED:  { label: 'ĐÃ HỦY',         color: '#9ca3af', bg: '#f3f4f6' },
+};
+
+function StatusBadge({ status }) {
+  const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.PENDING;
+  return (
+    <span
+      className="prof-res-badge"
+      style={{ color: cfg.color, background: cfg.bg }}
+    >
+      {cfg.label}
+    </span>
+  );
+}
+
+/* ─── Reservation icon by status ─── */
+function ReservationIcon({ status }) {
+  const bgColor = status === 'COMPLETED' ? '#e8f5e9'
+    : status === 'CONFIRMED' ? '#e3f0fb'
+    : status === 'CANCELLED' ? '#f3f4f6'
+    : '#fff3e0';
+  const iconColor = status === 'COMPLETED' ? '#3a8b46'
+    : status === 'CONFIRMED' ? '#0077cc'
+    : '#9ca3af';
+
+  return (
+    <div className="prof-res-icon" style={{ background: bgColor }}>
+      {status === 'CONFIRMED' ? (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={iconColor} strokeWidth="2">
+          <rect x="3" y="4" width="18" height="18" rx="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+          <path d="m9 16 2 2 4-4"/>
+        </svg>
+      ) : status === 'CANCELLED' ? (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={iconColor} strokeWidth="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
+        </svg>
+      ) : (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={iconColor} strokeWidth="2">
+          <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/>
+          <path d="M7 2v20"/>
+          <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>
+        </svg>
+      )}
+    </div>
+  );
+}
+
+/* ─── Edit Profile Modal ─── */
+function EditProfileModal({ user, onClose, onSaved }) {
+  const [displayName, setDisplayName] = useState(user?.displayName || '');
+  const [email, setEmail] = useState(user?.email || '');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      // TODO: call api.users.update(...) when BE supports it
+      // await api.users.update({ displayName, email, phone });
+      onSaved({ ...user, displayName, email, phone });
+      onClose();
+    } catch (err) {
+      setError(err.message || 'Lưu thất bại');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="prof-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="prof-modal">
+        <div className="prof-modal-header">
+          <h3>Chỉnh sửa hồ sơ</h3>
+          <button className="prof-modal-close" onClick={onClose}>✕</button>
+        </div>
+        <form className="prof-modal-body" onSubmit={handleSave}>
+          <div className="prof-field">
+            <label>Tên hiển thị</label>
+            <input
+              type="text"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder="Nguyễn Văn A"
+            />
+          </div>
+          <div className="prof-field">
+            <label>Email</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="example@gmail.com"
+            />
+          </div>
+          <div className="prof-field">
+            <label>Số điện thoại</label>
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="090 123 4567"
+            />
+          </div>
+          {error && <p className="prof-modal-error">{error}</p>}
+          <div className="prof-modal-actions">
+            <button type="button" className="prof-btn-cancel" onClick={onClose}>Hủy</button>
+            <button type="submit" className="prof-btn-save" disabled={saving}>
+              {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Reservation Detail Modal ─── */
+function ReservationDetailModal({ res, onClose }) {
+  if (!res) return null;
+
+  const table     = res.reservationTables?.[0]?.table;
+  const tableName = table?.tableName ?? '—';
+  const tableStyle = table?.tableType?.tableStyle ?? '';
+  const isVip     = tableStyle === 'VIP';
+  const isSpecial = tableStyle === 'SPECIAL';
+
+  const orders = res.orders ?? [];
+
+  return (
+    <div className="prof-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="prof-modal prof-detail-modal" onClick={(e) => e.stopPropagation()}>
+
+        {/* Header */}
+        <div className="prof-detail-header">
+          <div className="prof-detail-accent" />
+          <h3 className="prof-detail-title">THÔNG TIN ĐẶT BÀN</h3>
+          <button className="prof-modal-close" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="prof-detail-body">
+          {/* Table info row */}
+          <div className="prof-detail-table-row">
+            <div>
+              <span className="prof-detail-field-label">TÊN BÀN</span>
+              <div className="prof-detail-table-name">
+                {tableName}
+                {isVip && <span className="prof-detail-badge prof-detail-badge-vip">PHÒNG VIP</span>}
+                {isSpecial && <span className="prof-detail-badge prof-detail-badge-special">SPECIAL</span>}
+              </div>
+            </div>
+          </div>
+
+          {/* Guests + datetime row */}
+          <div className="prof-detail-meta-row">
+            <div>
+              <span className="prof-detail-field-label">SỐ KHÁCH</span>
+              <div className="prof-detail-meta-value">
+                {String(res.numberOfGuests ?? 0).padStart(2, '0')} Người
+              </div>
+            </div>
+            <div className="prof-detail-meta-right">
+              <span className="prof-detail-field-label">NGÀY GIỜ ĐẶT</span>
+              <div className="prof-detail-datetime">
+                {formatTime(res.startTime)} – {formatDate(res.startTime)}
+              </div>
+            </div>
+          </div>
+
+          {/* Orders section */}
+          <div className="prof-detail-orders-section">
+            <div className="prof-detail-accent" />
+            <h4 className="prof-detail-orders-title">DANH SÁCH MÓN ĐÃ ĐẶT</h4>
+          </div>
+
+          {orders.length === 0 ? (
+            <div className="prof-detail-empty">Không có món nào được đặt.</div>
+          ) : (
+            <table className="prof-detail-table">
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>TÊN MÓN</th>
+                  <th>SL</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orders.map((item, idx) => (
+                  <tr key={idx}>
+                    <td>{String(idx + 1).padStart(2, '0')}</td>
+                    <td>
+                      <div className="prof-detail-dish-name">{item.productName ?? item.name}</div>
+                      {item.description && <div className="prof-detail-dish-sub">{item.description}</div>}
+                    </td>
+                    <td className="prof-detail-qty">{String(item.quantity ?? 1).padStart(2, '0')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="prof-detail-footer">
+          <button className="prof-detail-close-btn" onClick={onClose}>Đóng</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Review Tab ─── */
+function ReviewTab() {
+  const [review, setReview] = useState(null);   // null = chưa có, object = đã có
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ title: '', comment: '', rating: 5 });
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!form.title.trim() || !form.comment.trim()) return;
+    setReview({ ...form });
+    setEditing(false);
+  };
+
+  const handleEdit = () => {
+    setForm({ title: review.title, comment: review.comment, rating: review.rating });
+    setEditing(true);
+  };
+
+  const handleDelete = () => {
+    setReview(null);
+    setForm({ title: '', comment: '', rating: 5 });
+    setDeleteConfirm(false);
+  };
+
+  const stars = (rating, onChange) => (
+    <div className="rev-stars">
+      {[1, 2, 3, 4, 5].map(n => (
+        <button
+          key={n}
+          type="button"
+          className={`rev-star ${n <= rating ? 'filled' : ''}`}
+          onClick={() => onChange && onChange(n)}
+        >★</button>
+      ))}
+    </div>
+  );
+
+  if (!review || editing) {
+    return (
+      <div className="rev-card">
+        <div className="rev-card-header">
+          <div className="prof-detail-accent" />
+          <h3 className="rev-card-title">{editing ? 'Chỉnh sửa đánh giá' : 'Viết đánh giá'}</h3>
+        </div>
+        <form className="rev-form" onSubmit={handleSubmit}>
+          <div className="prof-field">
+            <label>Xếp hạng</label>
+            {stars(form.rating, (n) => setForm(f => ({ ...f, rating: n })))}
+          </div>
+          <div className="prof-field">
+            <label>Tiêu đề</label>
+            <input
+              type="text"
+              value={form.title}
+              onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+              placeholder="Nhà hàng rất tuyệt..."
+              maxLength={100}
+            />
+          </div>
+          <div className="prof-field">
+            <label>Nội dung</label>
+            <textarea
+              className="rev-textarea"
+              value={form.comment}
+              onChange={e => setForm(f => ({ ...f, comment: e.target.value }))}
+              placeholder="Chia sẻ trải nghiệm của bạn về nhà hàng..."
+              rows={4}
+              maxLength={500}
+            />
+            <span className="rev-char-count">{form.comment.length}/500</span>
+          </div>
+          <div className="prof-modal-actions" style={{ marginTop: 0 }}>
+            {editing && (
+              <button type="button" className="prof-btn-cancel" onClick={() => setEditing(false)}>Hủy</button>
+            )}
+            <button
+              type="submit"
+              className="prof-btn-save"
+              disabled={!form.title.trim() || !form.comment.trim()}
+            >
+              {editing ? 'Lưu thay đổi' : 'Gửi đánh giá'}
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="rev-card">
+        <div className="rev-card-header">
+          <div className="prof-detail-accent" />
+          <h3 className="rev-card-title">Đánh giá của tôi</h3>
+          <div className="rev-actions">
+            <button className="rev-btn-edit" onClick={handleEdit}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/>
+              </svg>
+              Sửa
+            </button>
+            <button className="rev-btn-delete" onClick={() => setDeleteConfirm(true)}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>
+                <path d="M10 11v6"/><path d="M14 11v6"/>
+                <path d="M9 6V4h6v2"/>
+              </svg>
+              Xóa
+            </button>
+          </div>
+        </div>
+        <div className="rev-display">
+          {stars(review.rating)}
+          <h4 className="rev-display-title">{review.title}</h4>
+          <p className="rev-display-comment">{review.comment}</p>
+        </div>
+      </div>
+
+      {deleteConfirm && (
+        <div className="prof-modal-overlay" onClick={() => setDeleteConfirm(false)}>
+          <div className="prof-modal prof-modal-sm" onClick={e => e.stopPropagation()}>
+            <div className="prof-modal-header">
+              <h3>Xóa đánh giá</h3>
+            </div>
+            <div className="prof-modal-body">
+              <p style={{ color: '#6b7280', fontSize: 14, lineHeight: 1.6 }}>
+                Bạn có chắc muốn xóa đánh giá này không?<br />Hành động này không thể hoàn tác.
+              </p>
+              <div className="prof-modal-actions">
+                <button className="prof-btn-cancel" onClick={() => setDeleteConfirm(false)}>Không</button>
+                <button className="prof-btn-save" style={{ background: '#dc2626' }} onClick={handleDelete}>Xóa</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ─── Main ProfilePage ─── */
+export default function ProfilePage() {
+  const [activeTab, setActiveTab] = useState('info'); // 'info' | 'history' | 'reviews'
+  const [user, setUser] = useState(null);
+  const [reservations, setReservations] = useState([]);
+  const [loadingUser, setLoadingUser] = useState(true);
+  const [loadingRes, setLoadingRes] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [cancelConfirm, setCancelConfirm] = useState(null); // reservation id
+  const [detailRes, setDetailRes] = useState(null);         // reservation being viewed
+
+  /* ── Fetch user info ── */
+  useEffect(() => {
+    setLoadingUser(true);
+    api.users.getMyInfo()
+      .then((data) => setUser(data))
+      .catch(() => setUser(null))
+      .finally(() => setLoadingUser(false));
+  }, []);
+
+  /* ── Fetch reservations when tab switches ── */
+  useEffect(() => {
+    if (activeTab !== 'history') return;
+    setLoadingRes(true);
+    api.reservations.getMyReservations()
+      .then((data) => setReservations(Array.isArray(data) ? data : []))
+      .catch(() => setReservations([]))
+      .finally(() => setLoadingRes(false));
+  }, [activeTab]);
+
+  /* ── Cancel reservation ── */
+  const handleCancel = async (id) => {
+    try {
+      await api.reservations.cancel(id);
+      setReservations((prev) =>
+        prev.map((r) => r.reservationId === id ? { ...r, reservationStatus: 'CANCELLED' } : r)
+      );
+    } catch (err) {
+      alert('Hủy bàn thất bại: ' + err.message);
+    } finally {
+      setCancelConfirm(null);
+    }
+  };
+
+  if (loadingUser) {
+    return (
+      <div className="prof-loading">
+        <div className="prof-spinner" />
+        <p>Đang tải thông tin...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="prof-empty-state">
+        <span>🔒</span>
+        <p>Bạn cần đăng nhập để xem trang này.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="prof-page">
+      {/* ── Tabs ── */}
+      <div className="prof-tabs">
+        <button
+          id="tab-info"
+          className={`prof-tab ${activeTab === 'info' ? 'active' : ''}`}
+          onClick={() => setActiveTab('info')}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          Thông tin cá nhân
+        </button>
+        <button
+          id="tab-history"
+          className={`prof-tab ${activeTab === 'history' ? 'active' : ''}`}
+          onClick={() => setActiveTab('history')}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+          Lịch sử đặt bàn
+        </button>
+        <button
+          id="tab-reviews"
+          className={`prof-tab ${activeTab === 'reviews' ? 'active' : ''}`}
+          onClick={() => setActiveTab('reviews')}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+          Đánh giá
+        </button>
+      </div>
+
+      {activeTab === 'info' && (
+        <div className="prof-section">
+          {/* ── Info Card ── */}
+          <div className="prof-card">
+            <div className="prof-card-header">
+              <div className="prof-avatar-area">
+                <div className="prof-avatar-big">
+                  {(user.displayName || user.userName || '?').slice(0, 2).toUpperCase()}
+                </div>
+                <div>
+                  <h2 className="prof-display-name">{user.displayName || user.userName}</h2>
+                  <span className="prof-role-badge">{user.role === 'ADMIN' ? 'Admin' : 'Khách hàng'}</span>
+                </div>
+              </div>
+              <button id="btn-edit-profile" className="prof-btn-edit" onClick={() => setEditOpen(true)}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/>
+                </svg>
+                Chỉnh sửa hồ sơ
+              </button>
+            </div>
+
+            <div className="prof-info-grid">
+              <div className="prof-info-item">
+                <span className="prof-info-label">EMAIL</span>
+                <div className="prof-info-value">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                    <polyline points="22,6 12,13 2,6"/>
+                  </svg>
+                  {user.email || <span className="prof-info-placeholder">Chưa cập nhật</span>}
+                </div>
+              </div>
+
+              <div className="prof-info-item">
+                <span className="prof-info-label">SỐ ĐIỆN THOẠI</span>
+                <div className="prof-info-value">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.18 2 2 0 0 1 3.6 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.6a16 16 0 0 0 5.76 5.76l1.59-1.59a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+                  </svg>
+                  {user.phone || <span className="prof-info-placeholder">Chưa cập nhật</span>}
+                </div>
+              </div>
+
+              <div className="prof-info-item">
+                <span className="prof-info-label">TÊN ĐĂNG NHẬP</span>
+                <div className="prof-info-value">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                    <path d="M4.93 4.93a10 10 0 0 0 0 14.14"/>
+                  </svg>
+                  {user.userName}
+                </div>
+              </div>
+
+              <div className="prof-info-item">
+                <span className="prof-info-label">MẬT KHẨU</span>
+                <div className="prof-info-value">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                  </svg>
+                  <span className="prof-password-dots">••••••••••</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Recent Reservations (preview) ── */}
+          <RecentReservationsPreview onViewAll={() => setActiveTab('history')} />
+        </div>
+      )}
+
+      {activeTab === 'history' && (
+        <div className="prof-section">
+          <h2 className="prof-section-title">Lịch sử đặt bàn</h2>
+
+          {loadingRes ? (
+            <div className="prof-loading-inline">
+              <div className="prof-spinner-sm" />
+              <span>Đang tải...</span>
+            </div>
+          ) : reservations.length === 0 ? (
+            <div className="prof-empty-state">
+              <span>🍽</span>
+              <p>Bạn chưa có lịch sử đặt bàn nào.</p>
+            </div>
+          ) : (
+            <div className="prof-res-list">
+              {reservations.map((res) => {
+                const tableName = res.reservationTables?.[0]?.table?.tableName ?? '—';
+                const status = res.reservationStatus;
+                const canCancel = status === 'PENDING' || status === 'CONFIRMED';
+                return (
+                <div key={res.reservationId} className="prof-res-card">
+                  <ReservationIcon status={status} />
+                  <div className="prof-res-info">
+                    <div className="prof-res-top">
+                      <span className="prof-res-table">Bàn {tableName}</span>
+                      <StatusBadge status={status} />
+                    </div>
+                    <span className="prof-res-meta">
+                      {res.numberOfGuests} người • {formatDate(res.startTime)} {formatTime(res.startTime)}
+                    </span>
+                  </div>
+                  <div className="prof-res-actions">
+                    {canCancel && (
+                      <button
+                        className="prof-res-btn prof-res-btn-cancel"
+                        onClick={() => setCancelConfirm(res.reservationId)}
+                      >
+                        Hủy bàn
+                      </button>
+                    )}
+                    <button className="prof-res-btn prof-res-btn-detail" onClick={() => setDetailRes(res)}>Chi tiết</button>
+                    {(status === 'COMPLETED' || status === 'CANCELLED') && (
+                      <button className="prof-res-btn prof-res-btn-rebook">Đặt lại</button>
+                    )}
+                  </div>
+                </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'reviews' && (
+        <div className="prof-section">
+          <ReviewTab />
+        </div>
+      )}
+
+      {/* ── Edit Modal ── */}
+      {editOpen && (
+        <EditProfileModal
+          user={user}
+          onClose={() => setEditOpen(false)}
+          onSaved={(updated) => setUser(updated)}
+        />
+      )}
+
+      {/* ── Reservation Detail ── */}
+      {detailRes && (
+        <ReservationDetailModal res={detailRes} onClose={() => setDetailRes(null)} />
+      )}
+
+      {/* ── Cancel Confirm ── */}
+      {cancelConfirm && (
+        <div className="prof-modal-overlay" onClick={() => setCancelConfirm(null)}>
+          <div className="prof-modal prof-modal-sm" onClick={(e) => e.stopPropagation()}>
+            <div className="prof-modal-header">
+              <h3>Xác nhận hủy bàn</h3>
+            </div>
+            <div className="prof-modal-body">
+              <p style={{ color: '#6b7280', fontSize: 14, lineHeight: 1.6 }}>
+                Bạn có chắc muốn hủy đặt bàn này không?<br />
+                Hành động này không thể hoàn tác.
+              </p>
+              <div className="prof-modal-actions">
+                <button className="prof-btn-cancel" onClick={() => setCancelConfirm(null)}>Không</button>
+                <button
+                  className="prof-btn-save"
+                  style={{ background: '#dc2626' }}
+                  onClick={() => handleCancel(cancelConfirm)}
+                >
+                  Xác nhận hủy
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─── Mini preview of latest 3 reservations ─── */
+function RecentReservationsPreview({ onViewAll }) {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.reservations.getMyReservations()
+      .then((data) => setItems(Array.isArray(data) ? data.slice(0, 3) : []))
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <div className="prof-recent">
+      <h3 className="prof-recent-title">Lịch sử đặt bàn gần đây</h3>
+
+      {loading ? (
+        <div className="prof-loading-inline">
+          <div className="prof-spinner-sm" /><span>Đang tải...</span>
+        </div>
+      ) : items.length === 0 ? (
+        <div className="prof-empty-state" style={{ padding: '24px 0' }}>
+          <span>🗓</span>
+          <p>Chưa có lịch sử đặt bàn.</p>
+        </div>
+      ) : (
+        <div className="prof-res-list">
+          {items.map((res) => {
+            const tableName = res.reservationTables?.[0]?.table?.tableName ?? '—';
+            const status = res.reservationStatus;
+            return (
+            <div key={res.reservationId} className="prof-res-card">
+              <ReservationIcon status={status} />
+              <div className="prof-res-info">
+                <div className="prof-res-top">
+                  <span className="prof-res-table">Bàn {tableName}</span>
+                  <StatusBadge status={status} />
+                </div>
+                <span className="prof-res-meta">
+                  {res.numberOfGuests} người • {formatDate(res.startTime)} {formatTime(res.startTime)}
+                </span>
+              </div>
+              <div className="prof-res-actions">
+                <button className="prof-res-btn prof-res-btn-detail">Chi tiết</button>
+              </div>
+            </div>
+            );
+          })}
+        </div>
+      )}
+
+      {items.length > 0 && (
+        <button className="prof-view-all" onClick={onViewAll}>
+          Xem tất cả lịch sử →
+        </button>
+      )}
+    </div>
+  );
+}

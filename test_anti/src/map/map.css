@@ -1,0 +1,105 @@
+.map-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 40px 20px;
+    background: #f5f5f5;
+    min-height: 100vh;
+    align-items: flex-start;
+}
+
+/* Hàng ghế đơn lẻ */
+.row-individual {
+    display: grid;
+    grid-template-columns: repeat(8, 88px);
+    gap: 16px;
+}
+
+/* Hàng ghế đơn lẻ cho hàng 3*/
+.row-individual-for-row-3 {
+    display: grid;
+    grid-template-columns: repeat(7, 88px);
+    gap: 16px;
+}
+
+/* Hàng ghế nhóm */
+.row-grouped {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+}
+
+/* Ô nhóm — khung bao quanh các ghế */
+.group-cell {
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+    padding: 12px 16px;
+    min-width: 100px;
+    min-height: 100px;
+    border: 2px solid #bdbdbd;
+    border-radius: 12px;
+    background: #fff;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Ô trống trong hàng đơn */
+.seat-empty {
+    width: 72px;
+    height: 88px;
+}
+
+/* Ghế đơn lẻ */
+.seat-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.seat-box {
+    width: 72px;
+    height: 72px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+    color: #fff;
+    user-select: none;
+}
+
+.seat-label {
+    font-size: 12px;
+    color: #555;
+    font-weight: 500;
+}
+
+/* Available */
+.seat-available .seat-box {
+    background-color: #2e7d32;
+}
+
+/* Unavailable */
+.seat-unavailable .seat-box {
+    background-color: #9e9e9e;
+}
+
+/* Selected */
+.seat-selected .seat-box {
+    background-color: #2e7d32;
+    box-shadow: 0 0 0 3px #fff, 0 0 0 6px #2e7d32;
+}
+
+.seat-selected .seat-label {
+    font-weight: 700;
+    color: #1b5e20;
+}
+
+/* Occupied */
+.seat-occupied .seat-box {
+    background-color: #c8d8c9;
+    color: #888;
+}

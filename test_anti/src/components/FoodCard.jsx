@@ -5,6 +5,7 @@ export default function FoodCard({ item, onAddToCart, onViewDetail }) {
   const [addedFeedback, setAddedFeedback] = useState(false);
 
   const handleAdd = () => {
+    if (!onAddToCart) return;
     onAddToCart(item);
     setAddedFeedback(true);
     setTimeout(() => setAddedFeedback(false), 1500);

@@ -8,7 +8,7 @@
  * ──────────────────────────────────────────────────────────────
  */
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import FoodCard from '../components/FoodCard';
 import Cart from '../components/Cart';
@@ -102,6 +102,44 @@ function ApiCategoryTabs({ categories, activeId, onChange }) {
 // ─── Product list cho 1 category ─────────────────────────────
 function ProductList({ categoryId, onAddToCart, onViewDetail }) {
   const { data: products, loading, error, refetch } = useProductsByCategory(categoryId);
+  const [page, setPage] = useState(1);
+  const ITEMS_PER_PAGE = 12;
+
+  // Hooks phải gọi trước mọi early return
+  React.useEffect(() => setPage(1), [categoryId]);
+
+  const mapped = useMemo(() => {
+    if (!products) return [];
+    return products.map((p) => ({
+      id: p.productId,
+      name: p.name,
+      price: p.price,
+      image: p.imageUrl,
+      badge: p.status === 'OUT_OF_STOCK' ? 'HẾT HÀNG' : null,
+      rating: 4.5,
+      reviewCount: 0,
+      description: p.description,
+      unit: p.unitName,
+      status: p.status,
+      ingredients: (p.productIngredients || []).map((pi) => ({
+        name: pi.ingredient?.name,
+        amount: pi.requiredAmount,
+      })),
+    }));
+  }, [products]);
+
+  const totalPages = Math.max(1, Math.ceil(mapped.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * ITEMS_PER_PAGE;
+  const paged = mapped.slice(start, start + ITEMS_PER_PAGE);
+
+  const pageNumbers = useMemo(() => {
+    const maxButtons = 5;
+    const half = Math.floor(maxButtons / 2);
+    const startNum = Math.max(1, Math.min(page - half, totalPages - maxButtons + 1));
+    const endNum = Math.min(totalPages, startNum + maxButtons - 1);
+    return Array.from({ length: endNum - startNum + 1 }, (_, index) => startNum + index);
+  }, [page, totalPages]);
 
   if (loading) return <Spinner />;
   if (error) return <ErrorBox message={error} onRetry={refetch} />;
@@ -114,43 +152,42 @@ function ProductList({ categoryId, onAddToCart, onViewDetail }) {
     );
   }
 
-  // Map field từ backend → format FoodCard cần
-  const mapped = products.map((p) => ({
-    id: p.productId,
-    name: p.name,
-    price: p.price,
-    image: p.imageUrl,
-    badge: p.status === 'OUT_OF_STOCK' ? 'HẾT HÀNG' : null,
-    rating: 4.5,         // TODO: tính từ reviews khi có
-    reviewCount: 0,      // TODO: đếm từ reviews
-    description: p.description,
-    unit: p.unitName,
-    status: p.status,
-    // Nguyên liệu: p.productIngredients (mảng { ingredient, requiredAmount })
-    ingredients: (p.productIngredients || []).map((pi) => ({
-      name: pi.ingredient?.name,
-      amount: pi.requiredAmount,
-    })),
-  }));
-
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-        gap: 20,
-        padding: '24px',
-      }}
-    >
-      {mapped.map((item) => (
-        <FoodCard
-          key={item.id}
-          item={item}
-          onAddToCart={onAddToCart}
-          onViewDetail={() => onViewDetail(item.id)}
-        />
-      ))}
-    </div>
+    <>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+          gap: 20,
+          padding: '24px',
+        }}
+      >
+        {paged.map((item) => (
+          <FoodCard
+            key={item.id}
+            item={item}
+            onAddToCart={onAddToCart}
+            onViewDetail={() => onViewDetail(item.id)}
+          />
+        ))}
+      </div>
+
+      {mapped.length > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 8, padding: '12px 0 36px' }}>
+          <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>
+            ‹
+          </button>
+          {pageNumbers.map(n => (
+            <button key={n} onClick={() => setPage(n)} style={{ fontWeight: page === n ? 700 : 400 }}>
+              {n}
+            </button>
+          ))}
+          <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>
+            ›
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import './TableBookingModal.css';
+import api from '../services/apiService';
 
 /* ─── Helpers ─── */
 function todayStr() {
@@ -17,8 +18,8 @@ function formatDateVN(dateStr) {
 function formatDateShort(dateStr) {
   if (!dateStr) return '';
   const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('en-US', {
-    month: '2-digit', day: '2-digit', year: 'numeric',
+  return d.toLocaleDateString('vi-VN', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
   });
 }
 
@@ -70,10 +71,13 @@ const TIME_SLOTS = [
   '19:00', '19:30', '20:00', '20:30', '21:00', '21:30',
 ];
 
-/* ─── Mock existing bookings ─── */
-const MOCK_BOOKINGS = [
-  { start: '11:30', end: '13:00', label: 'Đã đặt trước' },
-];
+/* ─── Parse LocalDateTime string "2026-04-29T19:00:00" → "19:00" ─── */
+function parseLocalDateTimeToHHmm(dt) {
+  if (!dt) return null;
+  const t = typeof dt === 'string' ? dt : '';
+  const match = t.match(/T(\d{2}:\d{2})/);
+  return match ? match[1] : null;
+}
 
 /* ─── Hour → px offset ─── */
 function hourToPx(hour) {
@@ -88,7 +92,7 @@ function getNowPx() {
   return hourToPx(h);
 }
 
-export default function TableBookingModal({ table, onClose, onConfirm }) {
+export default function TableBookingModal({ table, currentUser, onClose, onConfirm }) {
   const [date, setDate] = useState(todayStr());
   const [time, setTime] = useState('19:00');
   const [duration, setDuration] = useState('02:00');
@@ -96,15 +100,49 @@ export default function TableBookingModal({ table, onClose, onConfirm }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [step, setStep] = useState('booking'); // 'booking' | 'success'
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
 
   const timelineRef = useRef(null);
   const [nowPx, setNowPx] = useState(getNowPx);
+  const [bookings, setBookings] = useState([]);
 
   // Update "now" line every minute
   useEffect(() => {
     const id = setInterval(() => setNowPx(getNowPx()), 60_000);
     return () => clearInterval(id);
   }, []);
+
+  // Fetch real reservations for this table + date
+  useEffect(() => {
+    if (!table) return;
+    api.reservations.getByTableAndDate(table.id, date)
+      .then((data) => {
+        const list = Array.isArray(data) ? data : [];
+        const activeStatuses = new Set(['PENDING', 'CONFIRMED', 'ARRIVED']);
+        setBookings(list
+          .filter((r) => activeStatuses.has(r.reservationStatus))
+          .map((r) => ({
+            start: parseLocalDateTimeToHHmm(r.startTime),
+            end: parseLocalDateTimeToHHmm(r.endTime),
+            label: 'Đã đặt trước',
+          }))
+          .filter((b) => b.start && b.end));
+      })
+      .catch(() => setBookings([]));
+  }, [table, date]);
+
+  // TEST: tắt auto-reset time để giữ nguyên slot khi chọn ngày hôm nay
+  // REVERT: bỏ comment đoạn dưới và xóa dòng useEffect rỗng
+  // useEffect(() => {
+  //   if (date !== todayStr()) return;
+  //   const now = new Date();
+  //   const nowDecimal = now.getHours() + now.getMinutes() / 60;
+  //   if (parseTime(time) <= nowDecimal) {
+  //     const first = TIME_SLOTS.find((t) => parseTime(t) > nowDecimal);
+  //     if (first) setTime(first);
+  //   }
+  // }, [date]);
 
   // Auto-scroll so "my slot" is visible
   useEffect(() => {
@@ -115,24 +153,63 @@ export default function TableBookingModal({ table, onClose, onConfirm }) {
 
   if (!table) return null;
 
+  // TEST: bỏ lọc giờ đã qua để chọn bất kỳ slot nào khi test
+  // REVERT: xóa dòng dưới và bỏ comment đoạn gốc
+  const availableTimeSlots = TIME_SLOTS;
+  // REVERT (đoạn gốc):
+  // const availableTimeSlots = TIME_SLOTS.filter((t) => {
+  //   if (date !== todayStr()) return true;
+  //   const now = new Date();
+  //   const nowDecimal = now.getHours() + now.getMinutes() / 60;
+  //   return parseTime(t) > nowDecimal;
+  // });
+
   const myStart = parseTime(time);
   const myEnd = myStart + parseDuration(duration);
   const myStartPx = hourToPx(myStart);
   const myHeightPx = (myEnd - myStart) * PX_PER_HOUR;
   const endTime = addHours(time, duration);
 
-  const handleConfirm = (e) => {
+  const handleConfirm = async (e) => {
     e.preventDefault();
     if (!name || !phone) return;
-    // TODO: call backend API to create reservation
-    onConfirm?.({ table, date, time, duration, guests, name, phone });
-    setStep('success');
+    if (!currentUser) {
+      setSubmitError('Vui lòng đăng nhập để đặt bàn.');
+      return;
+    }
+
+    const startDT = `${date}T${time}:00`;
+    const endDT   = `${date}T${endTime}:00`;
+
+    const payload = {
+      reservedDate: startDT,
+      startTime: startDT,
+      endTime: endDT,
+      numberOfGuests: guests,
+      note: `Name: ${name} | Phone: ${phone}`,
+      reservationTables: [
+        { table: { tableId: table.tableId } },
+      ],
+    };
+
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await api.reservations.create(payload);
+      onConfirm?.();
+      setStep('success');
+    } catch (err) {
+      setSubmitError(err.message || 'Đặt bàn thất bại. Vui lòng thử lại.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleClose = () => {
     setStep('booking');
     setName('');
     setPhone('');
+    setSubmitError(null);
     onClose?.();
   };
 
@@ -141,29 +218,29 @@ export default function TableBookingModal({ table, onClose, onConfirm }) {
       <div className="tbm-modal">
 
         {/* ════ HEADER ════ */}
-        <div className="header-container">
-          <div className="tbm-header">
-            <div className="tbm-header-info">
-              <span className="tbm-header-table-name">Table {table.id}</span>
-              <span className="tbm-header-date">{formatDateVN(date)}</span>
+        {step !== 'success' && (
+          <div className="header-container">
+            <div className="tbm-header">
+              <div className="tbm-header-info">
+                <span className="tbm-header-table-name">Table {table.id}</span>
+                <span className="tbm-header-date">{formatDateVN(date)}</span>
+              </div>
+
+              <div className="tbm-header-center">
+                <button className="tbm-nav-btn" onClick={() => {
+                  // TODO: navigate to previous day
+                }}>‹</button>
+                <span className="tbm-nav-label">Today</span>
+                <button className="tbm-nav-btn" onClick={() => {
+                  // TODO: navigate to next day
+                }}>›</button>
+              </div>
             </div>
-
-            <div className="tbm-header-center">
-              <button className="tbm-nav-btn" onClick={() => {
-                // TODO: navigate to previous day
-              }}>‹</button>
-              <span className="tbm-nav-label">Today</span>
-              <button className="tbm-nav-btn" onClick={() => {
-                // TODO: navigate to next day
-              }}>›</button>
+            <div className="btn-close-container">
+              <button className="tbm-close-btn" onClick={handleClose}>✕</button>
             </div>
-
-
           </div>
-          <div className="btn-close-container">
-            <button className="tbm-close-btn" onClick={handleClose}>✕</button>
-          </div>
-        </div>
+        )}
 
 
         {step === 'success' ? (
@@ -181,9 +258,6 @@ export default function TableBookingModal({ table, onClose, onConfirm }) {
             </p>
             <div className="tbm-success-actions">
               <button className="tbm-btn-secondary" onClick={handleClose}>Đóng</button>
-              <button className="tbm-btn-primary" onClick={() => { setStep('booking'); setName(''); setPhone(''); }}>
-                Đặt thêm
-              </button>
             </div>
           </div>
         ) : (
@@ -207,7 +281,7 @@ export default function TableBookingModal({ table, onClose, onConfirm }) {
                   ))}
 
                   {/* Existing bookings */}
-                  {MOCK_BOOKINGS.map((b, i) => {
+                  {bookings.map((b, i) => {
                     const s = parseTime(b.start);
                     const e = parseTime(b.end);
                     return (
@@ -282,10 +356,10 @@ export default function TableBookingModal({ table, onClose, onConfirm }) {
                       />
                       <select
                         className="tbm-input-select"
-                        value={time}
+                        value={availableTimeSlots.includes(time) ? time : (availableTimeSlots[0] ?? time)}
                         onChange={(e) => setTime(e.target.value)}
                       >
-                        {TIME_SLOTS.map((t) => (
+                        {availableTimeSlots.map((t) => (
                           <option key={t} value={t}>{formatTime12(t)}</option>
                         ))}
                       </select>
@@ -367,9 +441,14 @@ export default function TableBookingModal({ table, onClose, onConfirm }) {
                 <span className="tbm-fee-free">Free</span>
               </div>
 
+              {/* Error message */}
+              {submitError && (
+                <p className="tbm-submit-error">{submitError}</p>
+              )}
+
               {/* Confirm */}
-              <button type="submit" className="tbm-confirm-btn">
-                Confirm Reservation
+              <button type="submit" className="tbm-confirm-btn" disabled={submitting}>
+                {submitting ? 'Đang xử lý...' : 'Confirm Reservation'}
               </button>
 
               <p className="tbm-note">

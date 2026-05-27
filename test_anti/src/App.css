@@ -90,6 +90,16 @@
   .menu-grid {
     grid-template-columns: 1fr;
   }
+
+  .floating-cart-group { bottom: 16px; right: 16px; }
+  .floating-cart-btn { bottom: 16px; right: 16px; }
+  .floating-cart-btn, .floating-checkout-btn { width: 50px; height: 50px; }
+
+  .floating-confirm-box {
+    min-width: unset;
+    width: 88vw;
+    padding: 20px;
+  }
 }
 
 .no-results {
@@ -108,10 +118,22 @@
 }
 
 /* Floating cart button */
-.floating-cart-btn {
+.floating-cart-group {
   position: fixed;
   bottom: 28px;
   right: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 99;
+}
+
+.floating-cart-btn {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 900;
   width: 58px;
   height: 58px;
   background: linear-gradient(135deg, var(--green-primary), var(--green-accent));
@@ -122,13 +144,90 @@
   justify-content: center;
   box-shadow: 0 6px 20px rgba(45,122,58,0.45);
   transition: transform var(--transition), box-shadow var(--transition);
-  z-index: 99;
+}
+
+.floating-checkout-btn {
+  width: 58px;
+  height: 58px;
+  background: linear-gradient(135deg, #1565c0, #1976d2);
+  color: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 20px rgba(21,101,192,0.45);
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.floating-checkout-btn:hover:not(:disabled) {
+  transform: scale(1.1);
+  box-shadow: 0 8px 28px rgba(21,101,192,0.55);
+}
+
+.floating-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+}
+
+.floating-confirm-box {
+  background: white;
+  border-radius: 16px;
+  padding: 28px 32px;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.22);
+  text-align: center;
+  min-width: 260px;
+}
+
+.floating-confirm-box p {
+  font-size: 16px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 20px;
+}
+
+.floating-confirm-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.floating-confirm-yes {
+  background: #1565c0;
+  color: white;
+  border-radius: 10px;
+  padding: 10px 28px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.floating-confirm-yes:hover { background: #0d47a1; }
+
+.floating-confirm-no {
+  background: #f5f5f5;
+  color: #555;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.floating-confirm-no:hover { background: #e0e0e0; }
+
+.floating-checkout-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
 .floating-cart-btn:hover {
   transform: scale(1.1);
   box-shadow: 0 8px 28px rgba(45,122,58,0.55);
 }
+
 
 .floating-cart-count {
   position: absolute;
@@ -151,4 +250,76 @@
 @keyframes pop {
   from { transform: scale(0); }
   to { transform: scale(1); }
+}
+
+/* Menu Pagination */
+.menu-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 32px 0 36px;
+}
+
+.menu-pagination button {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: #f1f8e9;
+  color: #2e7d32;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+  transition: background 0.15s, color 0.15s, transform 0.1s;
+}
+
+.menu-pagination button:hover:not(:disabled) {
+  background: #c8e6c9;
+  transform: translateY(-1px);
+}
+
+.menu-pagination button.active {
+  background: #2e7d32;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(46,125,50,0.35);
+}
+
+.menu-pagination button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.menu-pagination .pg-arrow {
+  font-size: 18px;
+  background: #fff;
+  border: 1.5px solid #c8e6c9;
+  color: #2e7d32;
+}
+
+.menu-pagination .pg-arrow:hover:not(:disabled) {
+  background: #2e7d32;
+  border-color: #2e7d32;
+  color: #fff;
+}
+
+@media (max-width: 480px) {
+  .menu-pagination {
+    gap: 4px;
+    padding: 20px 8px 28px;
+  }
+
+  .menu-pagination button {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .menu-pagination .pg-arrow {
+    font-size: 16px;
+    min-width: 34px;
+  }
 }

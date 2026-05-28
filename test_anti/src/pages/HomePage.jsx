@@ -29,10 +29,10 @@ function mapMenuDish(item) {
   };
 }
 
-const reviews = [
-  { id: 1, name: 'Nguyễn Minh Anh', rating: 5, text: '"Best pho in the city. The broth is incredibly rich and authentic. Tastes just like my grandmother\'s recipe back home in Hanoi!"', stars: 5 },
-  { id: 2, name: 'Sarah Thompson', rating: 5, text: '"A hidden gem! The Viet Green experience is unlike no other. Every dish tells a story of Vietnamese heritage. My favourite is the Pho Dac Biet!"', stars: 5 },
-  { id: 3, name: 'Trần Hoàng Long', rating: 5, text: '"Mình đã thử qua rất nhiều quán phở ở Hà Nội nhưng Viet Green vẫn là số 1. Không khí ấm cúng, phục vụ nhanh và món ăn cực ngon!"', stars: 5 },
+const FALLBACK_REVIEWS = [
+  { id: 1, name: 'Nguyễn Minh Anh', rating: 5, text: '"Best pho in the city. The broth is incredibly rich and authentic. Tastes just like my grandmother\'s recipe back home in Hanoi!"' },
+  { id: 2, name: 'Sarah Thompson',   rating: 5, text: '"A hidden gem! The Viet Green experience is unlike no other. Every dish tells a story of Vietnamese heritage. My favourite is the Pho Dac Biet!"' },
+  { id: 3, name: 'Trần Hoàng Long',  rating: 5, text: '"Mình đã thử qua rất nhiều quán phở ở Hà Nội nhưng Viet Green vẫn là số 1. Không khí ấm cúng, phục vụ nhanh và món ăn cực ngon!"' },
 ];
 
 const stats = [
@@ -73,6 +73,8 @@ export default function HomePage() {
   const [heroVisible, setHeroVisible] = useState(false);
   const [signatureDishes, setSignatureDishes] = useState([]);
   const [loadingDishes, setLoadingDishes] = useState(true);
+  const [reviews, setReviews] = useState(FALLBACK_REVIEWS);
+  const [loadingReviews, setLoadingReviews] = useState(true);
 
   useEffect(() => {
     const t = setTimeout(() => setHeroVisible(true), 100);
@@ -92,6 +94,27 @@ export default function HomePage() {
       })
       .catch(() => { if (mounted) setSignatureDishes(fallbackSignatureDishes); })
       .finally(() => { if (mounted) setLoadingDishes(false); });
+
+    return () => { mounted = false; };
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    api.reviews.getAll()
+      .then(data => {
+        if (!mounted) return;
+        if (Array.isArray(data) && data.length > 0) {
+          setReviews(data.map(r => ({
+            id: r.reviewId,
+            name: r.userDto?.displayName || r.userDto?.userName || 'Khách hàng',
+            rating: r.rating ?? 5,
+            text: `"${r.comment}"`,
+          })));
+        }
+      })
+      .catch(() => {})
+      .finally(() => { if (mounted) setLoadingReviews(false); });
 
     return () => { mounted = false; };
   }, []);
@@ -257,18 +280,28 @@ export default function HomePage() {
             <h2 className="section-title" style={{ marginTop: 8 }}>Guest Experiences</h2>
           </div>
           <div className="reviews-home-grid">
-            {reviews.map(r => (
-              <div key={r.id} className="review-home-card">
-                <StarRow count={r.stars} />
-                <p className="review-home-text">{r.text}</p>
-                <div className="review-home-author">
-                  <div className="review-home-avatar">
-                    {r.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
+            {loadingReviews
+              ? Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="review-home-card sig-card-skeleton" style={{ minHeight: 160 }}>
+                    <div className="sig-skeleton-line" style={{ width: '40%', height: 14, marginBottom: 12 }} />
+                    <div className="sig-skeleton-line" style={{ width: '90%', height: 12, marginBottom: 6 }} />
+                    <div className="sig-skeleton-line" style={{ width: '70%', height: 12, marginBottom: 20 }} />
+                    <div className="sig-skeleton-line" style={{ width: '35%', height: 12 }} />
                   </div>
-                  <span className="review-home-name">{r.name}</span>
-                </div>
-              </div>
-            ))}
+                ))
+              : reviews.map(r => (
+                  <div key={r.id} className="review-home-card">
+                    <StarRow count={r.rating} />
+                    <p className="review-home-text">{r.text}</p>
+                    <div className="review-home-author">
+                      <div className="review-home-avatar">
+                        {r.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
+                      </div>
+                      <span className="review-home-name">{r.name}</span>
+                    </div>
+                  </div>
+                ))
+            }
           </div>
         </div>
       </section>

@@ -196,28 +196,22 @@ const products = {
 //  REVIEWS
 // ─────────────────────────────────────────────────────
 const reviews = {
-  /** Lấy tất cả reviews */
+  /** Lấy tất cả reviews (public) */
   getAll: () => request('GET', '/reviews'),
 
-  /** Lấy review theo ID */
+  /** Lấy review theo ID (public) */
   getById: (id) => request('GET', `/reviews/${id}`),
 
-  /** Lấy reviews của 1 món ăn */
-  getByProduct: (productId) => request('GET', `/reviews/product/${productId}`),
+  /** Lấy danh sách review của user đang đăng nhập — GET /reviews/my */
+  getMy: () => request('GET', '/reviews/my'),
 
   /**
-   * Tạo review cho 1 món ăn của 1 user.
-   * @param {string} productId
-   * @param {string} userId
-   * @param {{ title, comment, imageUrl }} data
+   * Tạo review về quán (không gắn product).
+   * @param {{ title, comment, rating, imageUrl? }} data
    */
-  create: (productId, userId, data) =>
-    request('POST', `/reviews/products/${productId}/users/${userId}`, data),
+  create: (data) => request('POST', '/reviews', data),
 
-  /** Cập nhật toàn bộ */
-  update: (id, data) => request('PUT', `/reviews/${id}`, data),
-
-  /** Cập nhật một phần */
+  /** Cập nhật một phần (title / comment / rating / imageUrl) */
   patch: (id, data) => request('PATCH', `/reviews/${id}`, data),
 
   /** Xoá */

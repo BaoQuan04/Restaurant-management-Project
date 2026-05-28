@@ -4,6 +4,109 @@
 
 ---
 
+## [2026-05-28 #4] – Fix ReviewMapper không map userEntity → userDto
+
+### Backend (`restaurant/`)
+
+#### `mapper/ReviewMapper.java`
+- **Fix** thêm `@Mapping(source = "userEntity", target = "userDto")` trên `mapTo()` và `@Mapping(source = "userDto", target = "userEntity")` trên `mapFrom()`
+- **Thêm** `uses = {UserMapper.class}` vào `@Mapper` để MapStruct biết dùng `UserMapper` khi convert `UserEntity ↔ UserDto`
+- **Nguyên nhân gốc:** `ReviewMapper` là MapStruct interface — MapStruct generate implementation lúc compile. File `mapper/Impl/ReviewMapperImpl.java` (viết tay, dùng ModelMapper) không bao giờ được Spring inject vào `ReviewController`. Thiếu `@Mapping` khiến MapStruct bỏ qua field `userEntity` → `userDto` luôn `null` → FE fallback hiển thị "Khách hàng"
+
+#### `mapper/Impl/ReviewMapperImpl.java`
+- **Revert** về code gốc — file này không được dùng (MapStruct generate implementation riêng tại `target/`)
+
+---
+
+## [2026-05-28 #3] – HomePage: lấy Reviews từ DB thay vì placeholder
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/HomePage.jsx`
+- **Đổi tên** `reviews` (const tĩnh) → `FALLBACK_REVIEWS` — giữ lại làm dữ liệu dự phòng khi API lỗi hoặc chưa có review nào
+- **Thêm** state `reviews` (khởi tạo từ `FALLBACK_REVIEWS`) + `loadingReviews`
+- **Thêm** `useEffect` fetch `api.reviews.getAll()` khi mount:
+  - Thành công và có data → map `{ reviewId, userDto, rating, comment }` → `{ id, name, rating, text }` rồi set state
+    - `name`: ưu tiên `userDto.displayName`, fallback `userDto.userName`, fallback `'Khách hàng'`
+    - `text`: bọc comment trong dấu ngoặc kép
+  - Lỗi → giữ nguyên `FALLBACK_REVIEWS`, không crash
+- **Thêm** skeleton loading (3 card shimmer) khi `loadingReviews = true`
+- **Sửa** render card: dùng `r.rating` thay `r.stars` (field cũ của placeholder)
+
+---
+
+## [2026-05-28 #2] – Fix bug "The given id must not be null" khi tạo Review
+
+### Backend (`restaurant/`)
+
+#### `services/impl/ReviewServiceImpl.java`
+- **Fix** `createReview()`: xóa dòng `if(reviewRepository.existsById(reviewEntity.getReviewId()))` — khi tạo mới, `reviewId` luôn `null` do dùng `@GeneratedValue(UUID)`, gọi `existsById(null)` khiến JPA throw `IllegalArgumentException: The given id must not be null`
+- **Nguyên nhân gốc:** Code cũ kiểm tra trùng ID trước khi save, nhưng ID chưa tồn tại ở thời điểm đó nên check này không có ý nghĩa và gây crash
+
+---
+
+## [2026-05-28] – Kết nối tính năng Đánh giá (Review) với API thật
+
+### Tổng quan
+
+Review là đánh giá **về quán nói chung** (không gắn với món ăn cụ thể). Mỗi user có tối đa 1 review. Backend đã có khung CRUD cơ bản nhưng thiếu field `rating`, thiếu query theo user và thiếu endpoint lấy review của người đang đăng nhập. Frontend hoàn toàn dùng local state (mất khi reload). Session này bổ sung toàn bộ phần còn thiếu.
+
+---
+
+### Backend (`restaurant/`)
+
+#### `domain/entities/ReviewEntity.java`
+- **Thêm** field `Integer rating` (cột `rating` trong DB)
+  - `ddl-auto=update` sẽ tự thêm cột khi restart, không cần migration thủ công
+
+#### `domain/dto/ReviewDto.java`
+- **Thêm** field `Integer rating` với validation `@Min(1)` / `@Max(5)`, message `REVIEW_RATING_INVALID`
+- **Xóa** import thừa (`ProductEntity`, `jakarta.persistence.*`)
+- **Lưu ý:** `rating` nullable khi PATCH chỉ cập nhật title/comment
+
+#### `repositories/ReviewRepository.java`
+- **Thêm** `findByUserEntity(UserEntity userEntity)` → dùng cho `GET /reviews/my`
+
+#### `services/ReviewService.java`
+- **Thêm** method signature `List<ReviewEntity> getMyReviews()`
+
+#### `services/impl/ReviewServiceImpl.java`
+- **Thêm** `getMyReviews()`: lấy username từ `SecurityContextHolder` → tra `UserRepository` → gọi `findByUserEntity()`
+- **Sửa** `partialUpdate()`: bổ sung update field `rating` (trước chỉ update title/comment/imageUrl)
+
+#### `controller/ReviewController.java`
+- **Thêm** `GET /reviews/my` — yêu cầu JWT, `@PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")`
+  - Trả về `List<ReviewDto>` của user đang đăng nhập
+  - Đặt trước `GET /reviews/{reviewId}` để Spring MVC ưu tiên đường dẫn cụ thể
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `src/services/apiService.js`
+- **Sửa** `reviews.create(data)`: đổi từ `POST /reviews/products/{id}/users/{id}` (endpoint không tồn tại) → `POST /reviews` với body `{ title, comment, rating }`
+- **Thêm** `reviews.getMy()` → `GET /reviews/my`
+- **Xóa** `reviews.update()` (PUT — endpoint bị comment out ở BE) và `reviews.getByProduct()` (endpoint không tồn tại)
+
+#### `src/pages/ProfilePage.jsx` – `ReviewTab`
+- **Thêm** `useEffect` khi mount: gọi `api.reviews.getMy()` → load review đầu tiên vào state (nếu có); `catch` bỏ qua 401 (chưa đăng nhập)
+- **Sửa** `handleSubmit`:
+  - Khi tạo mới: gọi `api.reviews.create({ title, comment, rating })`
+  - Khi chỉnh sửa: gọi `api.reviews.patch(review.reviewId, { title, comment, rating })`
+  - Cả hai: dùng kết quả trả về từ BE để cập nhật state (không dùng local form data)
+- **Sửa** `handleDelete`: gọi `api.reviews.delete(review.reviewId)` trước khi xóa state
+- **Thêm** state `loading` / `submitting` / `error`:
+  - `loading`: hiện "Đang tải..." khi mount
+  - `submitting`: disabled nút + đổi label thành "Đang gửi..." / "Đang xóa..."
+  - `error`: hiện inline dưới form khi API thất bại
+- **Sửa** nút Sửa/Xóa: thêm `disabled={submitting}` để tránh double-submit
+
+---
+
+*Cập nhật lần cuối: 2026-05-28*
+
+---
+
 ## [2026-05-28] – Server-side Pagination + About layout fix
 
 ### Backend (`restaurant/`)

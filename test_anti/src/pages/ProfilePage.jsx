@@ -236,27 +236,76 @@ function ReservationDetailModal({ res, onClose }) {
 
 /* ─── Review Tab ─── */
 function ReviewTab() {
-  const [review, setReview] = useState(null);   // null = chưa có, object = đã có
+  // review: object từ BE (có reviewId) | null = chưa có
+  const [review, setReview] = useState(null);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ title: '', comment: '', rating: 5 });
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  // Load review của user khi mount
+  useEffect(() => {
+    api.reviews.getMy()
+      .then(list => {
+        // Mỗi user chỉ có 1 review về quán; lấy phần tử đầu nếu có
+        if (list && list.length > 0) setReview(list[0]);
+      })
+      .catch(() => {}) // 401 (chưa đăng nhập) → bỏ qua
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.title.trim() || !form.comment.trim()) return;
-    setReview({ ...form });
-    setEditing(false);
+    setSubmitting(true);
+    setError('');
+    try {
+      if (editing) {
+        // Cập nhật review đã có
+        const updated = await api.reviews.patch(review.reviewId, {
+          title: form.title,
+          comment: form.comment,
+          rating: form.rating,
+        });
+        setReview(updated);
+        setEditing(false);
+      } else {
+        // Tạo review mới
+        const created = await api.reviews.create({
+          title: form.title,
+          comment: form.comment,
+          rating: form.rating,
+        });
+        setReview(created);
+      }
+    } catch (err) {
+      setError(err.message || 'Có lỗi xảy ra, vui lòng thử lại.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleEdit = () => {
-    setForm({ title: review.title, comment: review.comment, rating: review.rating });
+    setForm({ title: review.title, comment: review.comment, rating: review.rating ?? 5 });
     setEditing(true);
+    setError('');
   };
 
-  const handleDelete = () => {
-    setReview(null);
-    setForm({ title: '', comment: '', rating: 5 });
-    setDeleteConfirm(false);
+  const handleDelete = async () => {
+    setSubmitting(true);
+    try {
+      await api.reviews.delete(review.reviewId);
+      setReview(null);
+      setForm({ title: '', comment: '', rating: 5 });
+      setDeleteConfirm(false);
+    } catch (err) {
+      setError(err.message || 'Xóa thất bại, vui lòng thử lại.');
+      setDeleteConfirm(false);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const stars = (rating, onChange) => (
@@ -271,6 +320,10 @@ function ReviewTab() {
       ))}
     </div>
   );
+
+  if (loading) {
+    return <div className="rev-card" style={{ color: '#6b7280', padding: 24 }}>Đang tải...</div>;
+  }
 
   if (!review || editing) {
     return (
@@ -306,16 +359,17 @@ function ReviewTab() {
             />
             <span className="rev-char-count">{form.comment.length}/500</span>
           </div>
+          {error && <p style={{ color: '#dc2626', fontSize: 13, margin: '4px 0' }}>{error}</p>}
           <div className="prof-modal-actions" style={{ marginTop: 0 }}>
             {editing && (
-              <button type="button" className="prof-btn-cancel" onClick={() => setEditing(false)}>Hủy</button>
+              <button type="button" className="prof-btn-cancel" onClick={() => { setEditing(false); setError(''); }}>Hủy</button>
             )}
             <button
               type="submit"
               className="prof-btn-save"
-              disabled={!form.title.trim() || !form.comment.trim()}
+              disabled={submitting || !form.title.trim() || !form.comment.trim()}
             >
-              {editing ? 'Lưu thay đổi' : 'Gửi đánh giá'}
+              {submitting ? 'Đang gửi...' : editing ? 'Lưu thay đổi' : 'Gửi đánh giá'}
             </button>
           </div>
         </form>
@@ -330,14 +384,14 @@ function ReviewTab() {
           <div className="prof-detail-accent" />
           <h3 className="rev-card-title">Đánh giá của tôi</h3>
           <div className="rev-actions">
-            <button className="rev-btn-edit" onClick={handleEdit}>
+            <button className="rev-btn-edit" onClick={handleEdit} disabled={submitting}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/>
               </svg>
               Sửa
             </button>
-            <button className="rev-btn-delete" onClick={() => setDeleteConfirm(true)}>
+            <button className="rev-btn-delete" onClick={() => setDeleteConfirm(true)} disabled={submitting}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>
                 <path d="M10 11v6"/><path d="M14 11v6"/>
@@ -348,10 +402,11 @@ function ReviewTab() {
           </div>
         </div>
         <div className="rev-display">
-          {stars(review.rating)}
+          {stars(review.rating ?? 5)}
           <h4 className="rev-display-title">{review.title}</h4>
           <p className="rev-display-comment">{review.comment}</p>
         </div>
+        {error && <p style={{ color: '#dc2626', fontSize: 13, padding: '0 16px 12px' }}>{error}</p>}
       </div>
 
       {deleteConfirm && (
@@ -365,8 +420,10 @@ function ReviewTab() {
                 Bạn có chắc muốn xóa đánh giá này không?<br />Hành động này không thể hoàn tác.
               </p>
               <div className="prof-modal-actions">
-                <button className="prof-btn-cancel" onClick={() => setDeleteConfirm(false)}>Không</button>
-                <button className="prof-btn-save" style={{ background: '#dc2626' }} onClick={handleDelete}>Xóa</button>
+                <button className="prof-btn-cancel" onClick={() => setDeleteConfirm(false)} disabled={submitting}>Không</button>
+                <button className="prof-btn-save" style={{ background: '#dc2626' }} onClick={handleDelete} disabled={submitting}>
+                  {submitting ? 'Đang xóa...' : 'Xóa'}
+                </button>
               </div>
             </div>
           </div>

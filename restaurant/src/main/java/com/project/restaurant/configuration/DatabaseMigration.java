@@ -29,6 +29,7 @@ public class DatabaseMigration implements CommandLineRunner {
     @Override
     public void run(String... args) {
         migrateImageUrlColumn();
+        migrateAvatarUrlColumn();
     }
 
     /**
@@ -56,6 +57,32 @@ public class DatabaseMigration implements CommandLineRunner {
             }
         } catch (Exception e) {
             log.warn("[DatabaseMigration] Không thể thực hiện migration cột image_url: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * Đổi kiểu cột avatar_url trong bảng users từ VARCHAR(255) sang TEXT.
+     */
+    private void migrateAvatarUrlColumn() {
+        try {
+            // Kiểm tra kiểu cột hiện tại trong information_schema
+            String currentType = jdbcTemplate.queryForObject(
+                "SELECT data_type FROM information_schema.columns " +
+                "WHERE table_name = 'users' AND column_name = 'avatar_url'",
+                String.class
+            );
+
+            if (currentType != null && currentType.toLowerCase().contains("character")) {
+                // Cột đang là VARCHAR → đổi sang TEXT
+                jdbcTemplate.execute(
+                    "ALTER TABLE users ALTER COLUMN avatar_url TYPE TEXT"
+                );
+                log.info("[DatabaseMigration] Đã chuyển đổi cột avatar_url từ {} sang TEXT thành công.", currentType);
+            } else {
+                log.info("[DatabaseMigration] Cột avatar_url đã có kiểu '{}', không cần migration.", currentType);
+            }
+        } catch (Exception e) {
+            log.warn("[DatabaseMigration] Không thể thực hiện migration cột avatar_url: {}", e.getMessage());
         }
     }
 }

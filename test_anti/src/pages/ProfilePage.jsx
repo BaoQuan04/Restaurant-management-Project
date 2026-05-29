@@ -91,27 +91,31 @@ function EditProfileModal({ user, onClose, onSaved }) {
   const [phone, setPhone] = useState(user?.phone || '');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || '');
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleAvatarChange = (e) => {
+  const handleAvatarChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       setError('Vui lòng chọn file ảnh.');
       return;
     }
-    if (file.size > 1024 * 1024) {
-      setError('Ảnh đại diện nên nhỏ hơn 1MB.');
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Ảnh đại diện nên nhỏ hơn 2MB.');
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setAvatarUrl(String(reader.result || ''));
-      setError('');
-    };
-    reader.onerror = () => setError('Không thể đọc file ảnh.');
-    reader.readAsDataURL(file);
+    setError('');
+    setUploading(true);
+    try {
+      const url = await api.uploads.uploadImage(file);
+      setAvatarUrl(url);
+    } catch (err) {
+      setError(err.message || 'Tải ảnh đại diện thất bại.');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleSave = async (e) => {
@@ -138,12 +142,16 @@ function EditProfileModal({ user, onClose, onSaved }) {
         </div>
         <form className="prof-modal-body" onSubmit={handleSave}>
           <div className="prof-avatar-editor">
-            <ProfileAvatar user={{ ...user, displayName, avatarUrl }} />
-            <label className="prof-avatar-upload">
-              Chọn ảnh đại diện
-              <input type="file" accept="image/*" onChange={handleAvatarChange} />
+            {uploading ? (
+              <div className="prof-avatar-big" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>...</div>
+            ) : (
+              <ProfileAvatar user={{ ...user, displayName, avatarUrl }} />
+            )}
+            <label className={`prof-avatar-upload ${uploading ? 'disabled' : ''}`}>
+              {uploading ? 'Đang tải lên...' : 'Chọn ảnh đại diện'}
+              <input type="file" accept="image/*" onChange={handleAvatarChange} disabled={uploading} />
             </label>
-            {avatarUrl && (
+            {avatarUrl && !uploading && (
               <button type="button" className="prof-avatar-remove" onClick={() => setAvatarUrl('')}>
                 Xóa ảnh
               </button>
@@ -179,8 +187,8 @@ function EditProfileModal({ user, onClose, onSaved }) {
           {error && <p className="prof-modal-error">{error}</p>}
           <div className="prof-modal-actions">
             <button type="button" className="prof-btn-cancel" onClick={onClose}>Hủy</button>
-            <button type="submit" className="prof-btn-save" disabled={saving}>
-              {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+            <button type="submit" className="prof-btn-save" disabled={saving || uploading}>
+              {saving ? 'Đang lưu...' : uploading ? 'Đang tải ảnh...' : 'Lưu thay đổi'}
             </button>
           </div>
         </form>

@@ -157,6 +157,7 @@ function AddFoodCard({ onClick }) {
 function DishModal({ open, dish, categories, storageIngredients, onClose, onSave }) {
   const [form, setForm] = useState(emptyDish);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const fileRef = useRef(null);
 
@@ -205,23 +206,27 @@ function DishModal({ open, dish, categories, storageIngredients, onClose, onSave
     if (found) updateIngredient(rowId, 'name', found.name);
   };
 
-  const handleFileChange = (event) => {
+  const handleFileChange = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       setError('Vui lòng chọn file ảnh.');
       return;
     }
-    if (file.size > 1024 * 1024) {
-      setError('Hình ảnh món ăn nên nhỏ hơn 1MB.');
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Hình ảnh món ăn nên nhỏ hơn 2MB.');
       return;
     }
     setError('');
-    // Dùng FileReader để tạo data URL preview cục bộ
-    // (blob URL không gửi được lên server)
-    const reader = new FileReader();
-    reader.onload = (e) => updateForm('imageUrl', e.target.result);
-    reader.readAsDataURL(file);
+    setUploading(true);
+    try {
+      const url = await api.uploads.uploadImage(file);
+      updateForm('imageUrl', url);
+    } catch (err) {
+      setError(err.message || 'Tải ảnh lên thất bại.');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleSave = async () => {
@@ -334,12 +339,18 @@ function DishModal({ open, dish, categories, storageIngredients, onClose, onSave
               <span>JPG, PNG, link ảnh web</span>
             </div>
             <div className="adm-image-preview">
-              {form.imageUrl ? <img src={normalizeImage(form.imageUrl)} alt={form.name || 'Dish'} /> : <span>Chưa có hình</span>}
+              {uploading ? (
+                <span className="adm-upload-loading">Đang tải ảnh...</span>
+              ) : form.imageUrl ? (
+                <img src={normalizeImage(form.imageUrl)} alt={form.name || 'Dish'} />
+              ) : (
+                <span>Chưa có hình</span>
+              )}
             </div>
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={handleFileChange} />
-            <button className="adm-btn primary" onClick={() => fileRef.current?.click()}>
+            <button className="adm-btn primary" onClick={() => fileRef.current?.click()} disabled={uploading}>
               <AdminIcon name="image" />
-              Thay hình ảnh
+              {uploading ? 'Đang tải lên...' : 'Thay hình ảnh'}
             </button>
             <input value={form.imageUrl} onChange={event => updateForm('imageUrl', event.target.value)} placeholder="/pho_tai.png hoặc https://..." />
           </aside>
@@ -348,7 +359,7 @@ function DishModal({ open, dish, categories, storageIngredients, onClose, onSave
         <footer className="adm-modal-footer">
           {error && <span className="adm-modal-error">{error}</span>}
           <button className="adm-btn" onClick={onClose}>Hủy bỏ</button>
-          <button className="adm-btn primary" onClick={handleSave} disabled={saving}>
+          <button className="adm-btn primary" onClick={handleSave} disabled={saving || uploading}>
             {!saving && <AdminIcon name="save" />}
             {saving ? 'Đang lưu...' : 'Xác nhận'}
           </button>

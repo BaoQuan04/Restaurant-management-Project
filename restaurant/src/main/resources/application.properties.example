@@ -25,3 +25,8 @@ momo.request-type=payWithMethod
 
 # ========================= Google OAuth2 =========================
 google.client-id=your_google_client_id
+
+# ========================= Cloudinary Credentials =========================
+cloudinary.cloud-name=your_cloud_name
+cloudinary.api-key=your_api_key
+cloudinary.api-secret=your_api_secret

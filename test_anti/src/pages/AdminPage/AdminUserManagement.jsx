@@ -79,6 +79,7 @@ function UserEditModal({ user, saving, onClose, onSave }) {
     avatarUrl: user?.avatarUrl || '',
   }));
   const [showPassword, setShowPassword] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [fileError, setFileError] = useState('');
 
   useEffect(() => {
@@ -101,7 +102,7 @@ function UserEditModal({ user, saving, onClose, onSave }) {
     onSave({ ...form, user });
   };
 
-  const handleAvatarFile = (event) => {
+  const handleAvatarFile = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -110,17 +111,21 @@ function UserEditModal({ user, saving, onClose, onSave }) {
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      setFileError('Ảnh vượt quá 5MB.');
+    if (file.size > 2 * 1024 * 1024) {
+      setFileError('Ảnh vượt quá 2MB.');
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setFileError('');
-      updateField('avatarUrl', String(reader.result || ''));
-    };
-    reader.readAsDataURL(file);
+    setFileError('');
+    setUploading(true);
+    try {
+      const url = await api.uploads.uploadImage(file);
+      updateField('avatarUrl', url);
+    } catch (err) {
+      setFileError(err.message || 'Tải ảnh đại diện thất bại.');
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -138,14 +143,22 @@ function UserEditModal({ user, saving, onClose, onSave }) {
 
         <section className="adm-user-avatar-section">
           <div className="adm-user-avatar-large">
-            {form.avatarUrl ? <img src={form.avatarUrl} alt={form.name} /> : <span>{getInitials(form.name)}</span>}
+            {uploading ? (
+              <span className="adm-user-avatar-loading">...</span>
+            ) : form.avatarUrl ? (
+              <img src={form.avatarUrl} alt={form.name} />
+            ) : (
+              <span>{getInitials(form.name)}</span>
+            )}
           </div>
           <div>
-            <p>Hỗ trợ JPG, PNG hoặc GIF. Tối đa 5MB.</p>
+            <p>Hỗ trợ JPG, PNG hoặc GIF. Tối đa 2MB.</p>
             <div className="adm-user-avatar-links">
-              <button type="button" onClick={() => fileInputRef.current?.click()}>Tải lên ảnh mới</button>
+              <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                {uploading ? 'Đang tải lên...' : 'Tải lên ảnh mới'}
+              </button>
               <span>|</span>
-              <button type="button" className="danger" onClick={() => updateField('avatarUrl', '')}>Gỡ bỏ</button>
+              <button type="button" className="danger" onClick={() => updateField('avatarUrl', '')} disabled={uploading}>Gỡ bỏ</button>
             </div>
             {fileError && <small className="adm-user-file-error">{fileError}</small>}
             <input
@@ -202,8 +215,8 @@ function UserEditModal({ user, saving, onClose, onSave }) {
 
         <footer className="adm-user-modal-footer">
           <button type="button" className="adm-user-cancel-btn" onClick={onClose}>Huỷ</button>
-          <button type="submit" className="adm-user-save-btn" disabled={saving}>
-            {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+          <button type="submit" className="adm-user-save-btn" disabled={saving || uploading}>
+            {saving ? 'Đang lưu...' : uploading ? 'Đang tải ảnh...' : 'Lưu thay đổi'}
           </button>
         </footer>
       </form>

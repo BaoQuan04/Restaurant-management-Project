@@ -71,6 +71,7 @@ public class SecurityConfig {
           );
 
       httpSecurity.csrf(AbstractHttpConfigurer::disable);
+      httpSecurity.cors(org.springframework.security.config.Customizer.withDefaults());
       return httpSecurity.build();
     }
 

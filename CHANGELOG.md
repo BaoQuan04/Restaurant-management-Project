@@ -4,6 +4,31 @@
 
 ---
 
+## [2026-05-29] – Fix menu không hiển thị khi chưa đăng nhập + kết nối API chỉnh sửa hồ sơ
+
+### Backend (`restaurant/`)
+
+#### `configuration/SecurityConfig.java`
+- **Fix** `PUBLIC_UNAUTHORIZE_ENDPOINT`: thêm 3 pattern còn thiếu vào danh sách GET public
+  - `"/categories"` — danh sách danh mục
+  - `"/products/category/*"` — sản phẩm theo danh mục (có phân trang)
+  - `"/products/*"` — chi tiết sản phẩm theo ID
+- **Nguyên nhân gốc:** Chỉ có `/products` (danh sách có phân trang) được khai báo public. Ba endpoint còn lại trả `401` với khách chưa đăng nhập → trang Menu chỉ hiện đúng tab "Tất cả", không hiện được các tab danh mục, không load được sản phẩm khi chọn danh mục, không vào được trang chi tiết món
+- **Thêm** comment giải thích pattern matching của `requestMatchers`
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `src/services/apiService.js`
+- **Thêm** `users.update(data)` → `PATCH /users` — cập nhật thông tin cá nhân (`displayName`, `email`, `phone`)
+
+#### `src/pages/ProfilePage.jsx` — `EditProfileModal`
+- **Fix** `handleSave`: bỏ comment `// TODO`, gọi `api.users.update({ displayName, email, phone })` thật
+- **Sửa** dùng kết quả trả về từ BE (`updated`) để cập nhật state thay vì dùng local form data
+
+---
+
 ## [2026-05-28 #4] – Fix ReviewMapper không map userEntity → userDto
 
 ### Backend (`restaurant/`)
@@ -1738,3 +1763,97 @@ Nhấn vào bàn bất kỳ trong sơ đồ `/admin/reservations` không có ph�
 - **Xóa** nút "Đặt thêm" (chức năng trùng với nút "Đóng" mới)
 
 *Cập nhật lần cuối: 2026-05-27*
+
+### [2026-05-29] Fix Hibernate Validation Bug (@NotBlank -> @NotNull)
+
+**Backend:**
+- **Sửa** annotation từ @NotBlank thành @NotNull cho trường quantity (kiểu Double) trong IngredientDto.java.
+- **Sửa** annotation từ @NotBlank thành @NotNull cho các trường unitName (Enum), status (Enum), price (Long), và productIngredients (List) trong ProductDto.java.
+- **Mô tả lỗi khắc phục:** Khắc phục lỗi HV000030: No validator could be found for constraint 'jakarta.validation.constraints.NotBlank' do việc sử dụng @NotBlank (vốn chỉ dành cho String) cho các kiểu dữ liệu không phải chuỗi như số, Enum, List.
+
+### [2026-05-29] Cải thiện UX phần Thêm hình ảnh món ăn (Admin)
+
+**Frontend:**
+- **Sửa** component DishModal trong AdminMenuManagement.jsx.
+- **Xóa** nút tải ảnh lên từ máy tính (nút "Thay hình ảnh" bằng file local) vì ảnh dạng lob: chỉ lưu được cục bộ trong session và sẽ mất đi khi tải lại trang do BE hiện tại chưa hỗ trợ API upload ảnh.
+- **Thêm** hướng dẫn người dùng nhập trực tiếp URL ảnh (VD: https://lypham.vn/wp-content/uploads/2024/09/cach-lam-tra-dao-cam-sa.jpg) vào ô text input để ảnh có thể lưu và hiển thị vĩnh viễn trên server.
+
+### [2026-05-29] Fix lỗi cập nhật sản phẩm (Method Not Supported)
+
+**Frontend:**
+- **Sửa** gọi API từ pi.products.update (PUT) sang pi.products.patch (PATCH) trong hàm lưu của trang quản lý món ăn (AdminMenuManagement.jsx).
+- **Mô tả lỗi khắc phục:** Khi người dùng lưu chỉnh sửa món ăn (không phải tạo mới), Frontend dùng phương thức PUT nhưng trong Backend, endpoint PUT /products/{productId} đã bị comment out (tắt) và chỉ hỗ trợ PATCH. Điều này gây ra lỗi HttpRequestMethodNotSupportedException: Request method 'PUT' is not supported. Đã đổi Frontend sử dụng PATCH để đồng bộ.
+
+### [2026-05-29] Bổ sung tính năng Sửa & Xóa Danh mục (Category)
+
+**Frontend:**
+- **Thêm** tính năng Sửa tên danh mục: Khi click vào icon ✏️ cạnh tên danh mục, danh mục sẽ biến thành ô input để Admin có thể nhập lại tên mới và bấm lưu (gọi API PATCH /categories/{categoryId}).
+- **Thêm** tính năng Xóa danh mục: Khi click vào icon 🗑️, hiển thị hộp thoại xác nhận và tiến hành xóa (gọi API DELETE /categories/{categoryId}).
+- **Sửa** giao diện component CategoryTabs trong AdminMenuManagement.jsx: 
+  - Chuyển đổi từ utton sang cấu trúc div flex để hiển thị được tên danh mục kèm 2 nút sửa/xóa tương ứng cho mỗi item.
+  - Tích hợp inline-style giúp giữ nguyên trải nghiệm UI cũ nhưng linh hoạt hơn.
+
+### [2026-05-29] Khắc phục lỗi hiển thị menu Sửa/Xóa danh mục
+
+**Frontend:**
+- **Sửa** component CategoryTabs trong AdminMenuManagement.jsx.
+- **Khắc phục lỗi:** Xóa thuộc tính overflow-x: auto (cuộn ngang) và thay bằng lex-wrap: wrap để các danh mục tự động xuống dòng nếu quá dài. Đồng thời, thêm khoảng trống (padding-bottom: 42px) bên dưới thanh danh mục.
+- **Kết quả:** Giờ đây khi đưa chuột vào danh mục, menu Sửa/Xóa sẽ hiện ra ngay lập tức mà không bị che khuất và cũng không bắt buộc người dùng phải cuộn chuột bên trong thanh tab mới thấy được nút. Danh sách món ăn đã được dời xuống một khoảng nhỏ để chừa chỗ hiển thị hoàn hảo.
+
+### [2026-05-29] Cải thiện UI: Chuyển nút Thêm món mới lên Toolbar
+
+**Frontend:**
+- **Sửa** component AdminMenuManagement.jsx.
+- **Thay đổi:** 
+  - Đã xóa thẻ card "Thêm món mới" to và rỗng nằm cuối danh sách món ăn.
+  - Thay vào đó, chuyển thành một nút bấm gọn gàng "Thêm món mới" ➕ và đặt ở góc trên bên phải của phần Quản lý thực đơn (ngang hàng với thanh chứa các danh mục Category).
+- **Tối ưu Layout:** Giới hạn lại kích thước của khu vực danh mục (lex: 1, min-width: 0), đồng thời không cho phép danh mục tràn qua đè lên nút "Thêm món mới" (lex-shrink: 0). Hai thành phần giờ đây có thể cùng hiển thị gọn gàng trên cùng một thanh Toolbar.
+
+### [2026-05-29] Phục hồi thanh cuộn ngang cho Danh mục
+
+**Frontend:**
+- **Sửa** component CategoryTabs trong AdminMenuManagement.jsx.
+- **Thay đổi:** 
+  - Đưa thanh quản lý danh mục (Category) trở về dạng kéo cuộn ngang (overflow-x: auto, lex-wrap: nowrap) theo đúng yêu cầu thay vì dàn trải xuống dòng như trước.
+  - Vẫn giữ nguyên khoảng trống bên dưới (padding-bottom) nên khi hover vào danh mục, menu Sửa/Xóa vẫn sẽ hiện ra bình thường mà không bị che khuất bởi mép của thanh cuộn.
+
+### [2026-05-29] Điều chỉnh giao diện Menu Category (Chuyển nút chức năng lên trên)
+
+**Frontend:**
+- **Sửa** component CategoryTabs trong AdminMenuManagement.jsx.
+- **Thay đổi:** 
+  - **Chuyển nút lên trên:** Menu chứa nút Sửa/Xóa bây giờ sẽ bay nổi lên phía trên (ottom: 100%) thay vì ở dưới khi hover vào, giúp tránh chiếm mất khoảng không gian bên dưới danh mục.
+  - **Kéo thanh cuộn lại gần:** Bỏ khoảng padding trống dư thừa ở dưới, giúp thanh scroll cuộn ngang (nếu có) bám sát ngay dưới phần danh mục như nguyên bản.
+  - **Giới hạn chiều dài:** Đặt max-width: 850px cho khung danh mục để nó hiển thị ngắn lại (vừa phải tới khoảng mục Người dùng bên trên) và luôn chừa một khoảng an toàn rõ ràng, không bao giờ lan quá dài về phía nút Thêm món mới bên phải.
+
+### [2026-05-29] Thực hiện phân trang Server-Side cho User và Transaction
+
+**Backend:**
+- **Nâng cấp** UserRepository từ CrudRepository lên JpaRepository để hỗ trợ Pageable.
+- **Thêm** phương thức indAllPaged(int page, int size) vào UserService và UserServiceImpl.
+- **Cập nhật** endpoint GET /users để nhận ?page=&size= và trả về Page<UserDto> thay vì List<UserDto>.
+- **Thêm** endpoint mới GET /transactions cho ADMIN, trả về Page<TransactionDto> phân trang, sắp xếp theo paymentTime mới nhất.
+
+**Frontend:**
+- **Cập nhật** AdminUserManagement.jsx chuyển từ client-side pagination sang server-side pagination (gọi API với ?page=&size=). State 	otalPages và 	otalElements lấy từ response.
+- **Thêm** trang mới AdminTransactionManagement.jsx: Giao diện bảng quản lý giao dịch cho Admin với phân trang server-side, tìm kiếm trang hiện tại, thống kê nhanh (tổng GD, GD thành công, tổng thu).
+- **Cập nhật** piService.js: Bổ sung pi.users.getAll(page, size) và pi.transactions.getAll(page, size).
+- **Thêm** route /admin/transactions vào App.jsx và nav link "Giao dịch" vào AdminShell.jsx.
+
+### [2026-05-29] Hiển thị Username trong Quản lý Giao dịch
+
+**Backend:**
+- **Thêm trường userName** vào TransactionDto.java.
+- **Cập nhật** TransactionMapper.java thêm annotation @Mapping(source = "user.userName", target = "userName") để map username từ entity sang dto.
+
+**Frontend:**
+- **Cập nhật** AdminTransactionManagement.jsx:
+  - Thêm tính năng tìm kiếm (search) theo userName.
+  - Thêm cột **Người dùng** vào bảng hiển thị giao dịch.
+
+### [2026-05-29] Khôi phục Client-Side Pagination để hỗ trợ Tìm kiếm
+
+**Frontend:**
+- **Sửa** AdminUserManagement.jsx và AdminTransactionManagement.jsx: 
+  - Khôi phục lại logic **phân trang ở phía client** (Client-side pagination). API sẽ fetch tất cả (hoặc số lượng lớn 10000 bản ghi) một lần.
+  - Điều này giải quyết triệt để lỗi "tìm kiếm bị phân trang che mất", giúp ô Search có thể lọc và tìm ra kết quả trên **toàn bộ dữ liệu** thay vì chỉ trên 10 dòng của trang hiện tại.

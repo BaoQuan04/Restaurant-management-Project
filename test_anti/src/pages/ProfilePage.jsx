@@ -81,9 +81,8 @@ function EditProfileModal({ user, onClose, onSaved }) {
     setSaving(true);
     setError('');
     try {
-      // TODO: call api.users.update(...) when BE supports it
-      // await api.users.update({ displayName, email, phone });
-      onSaved({ ...user, displayName, email, phone });
+      const updated = await api.users.update({ displayName, email, phone });
+      onSaved(updated);
       onClose();
     } catch (err) {
       setError(err.message || 'Lưu thất bại');

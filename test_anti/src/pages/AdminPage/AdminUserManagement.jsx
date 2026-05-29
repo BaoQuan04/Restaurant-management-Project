@@ -4,7 +4,7 @@ import AdminIcon from './AdminIcon';
 import './AdminManagement.css';
 
 const ROLE_FILTERS = ['Tất cả', 'Admin', 'Customer'];
-const ITEMS_PER_PAGE = 8;
+const ITEMS_PER_PAGE = 10;
 
 function formatRole(role) {
   const normalized = String(role || 'CUSTOMER').toUpperCase();
@@ -226,9 +226,9 @@ export default function AdminUserManagement() {
     setLoading(true);
     setError('');
     try {
-      const response = await api.users.getAll();
-      const list = Array.isArray(response) ? response : [];
-      setUsers(list.map(normalizeUser));
+      const response = await api.users.getAll(0, 10000);
+      const content = response?.content ?? [];
+      setUsers(content.map(normalizeUser));
     } catch (err) {
       setError(err.message || 'Không tải được danh sách người dùng.');
       setUsers([]);
@@ -266,10 +266,11 @@ export default function AdminUserManagement() {
   }, [filteredUsers, page, totalPages]);
 
   const pageNumbers = useMemo(() => {
-    const maxButtons = 3;
-    const start = Math.max(1, Math.min(page, totalPages - maxButtons + 1));
+    const maxButtons = 5;
+    const half = Math.floor(maxButtons / 2);
+    const start = Math.max(1, Math.min(page - half, totalPages - maxButtons + 1));
     const end = Math.min(totalPages, start + maxButtons - 1);
-    return Array.from({ length: end - start + 1 }, (_, index) => start + index);
+    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
   }, [page, totalPages]);
 
   useEffect(() => {
@@ -277,7 +278,7 @@ export default function AdminUserManagement() {
   }, [roleFilter, search]);
 
   useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
+    if (page > totalPages && totalPages > 0) setPage(totalPages);
   }, [page, totalPages]);
 
   const firstVisible = filteredUsers.length === 0 ? 0 : (page - 1) * ITEMS_PER_PAGE + 1;
@@ -401,7 +402,7 @@ export default function AdminUserManagement() {
 
         <footer className="adm-user-table-footer">
           <span>
-            Đang hiển thị {firstVisible}-{lastVisible} trên {filteredUsers.length.toLocaleString('vi-VN')} người dùng
+            Đang hiển thị {firstVisible}–{lastVisible} trên {filteredUsers.length.toLocaleString('vi-VN')} người dùng
           </span>
           <div className="adm-pagination adm-user-pagination">
             <button type="button" onClick={() => setPage(prev => Math.max(1, prev - 1))} disabled={page === 1}>‹</button>

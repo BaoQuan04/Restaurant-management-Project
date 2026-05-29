@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import AdminIcon from './AdminIcon';
 import './AdminShell.css';
@@ -40,6 +40,7 @@ export default function AdminShell({ currentUser, onLogout, children }) {
           <NavLink to="/admin/menu">Thực đơn</NavLink>
           <NavLink to="/admin/storage">Nhà kho</NavLink>
           <NavLink to="/admin/users">Người dùng</NavLink>
+          <NavLink to="/admin/transactions">Giao dịch</NavLink>
         </nav>
 
         <div className="admin-shell-actions">

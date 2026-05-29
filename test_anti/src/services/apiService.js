@@ -282,8 +282,11 @@ const users = {
   /** Lấy thông tin cá nhân của user đang đăng nhập */
   getMyInfo: () => request('GET', '/users/myInfo'),
 
-  /** Lấy danh sách tất cả user (cần ADMIN) */
-  getAll: () => request('GET', '/users'),
+  /** Cập nhật thông tin cá nhân: { displayName, email, phone } */
+  update: (data) => request('PATCH', '/users', data),
+
+  /** Lấy danh sách tất cả user có phân trang (cần ADMIN) */
+  getAll: (page = 0, size = 10) => request('GET', `/users?page=${page}&size=${size}`),
 };
 
 // ─────────────────────────────────────────────────────
@@ -327,6 +330,9 @@ const reservations = {
 //  TRANSACTIONS
 // ─────────────────────────────────────────────────────
 const transactions = {
+  /** [ADMIN] Lấy tất cả giao dịch có phân trang */
+  getAll: (page = 0, size = 10) => request('GET', `/transactions?page=${page}&size=${size}`),
+
   /** Lịch sử giao dịch theo đơn hàng */
   getByOrder: (orderId) => request('GET', `/transactions/order/${orderId}`),
 

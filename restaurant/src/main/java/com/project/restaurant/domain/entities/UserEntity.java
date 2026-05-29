@@ -55,7 +55,7 @@ public class UserEntity {
     private String googleId;
 
     // [Google Login] URL ảnh đại diện lấy từ Google profile
-    @Column(name = "avatar_url")
+    @Column(name = "avatar_url", columnDefinition = "TEXT")
     private String avatarUrl;
 
     @OneToMany(mappedBy = "user")

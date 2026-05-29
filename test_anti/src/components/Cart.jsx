@@ -1,7 +1,7 @@
 import React from 'react';
 import './Cart.css';
 
-export default function Cart({ items, onClose, onRemove, onClear, onQtyChange, onOrder, orderLoading, hasOrder, orderLocked, tables, selectedTableId, onTableChange }) {
+export default function Cart({ items, onClose, onClear, onQtyChange, onOrder, orderLoading, hasOrder, orderLocked, tables, selectedTableId, onTableChange }) {
   const total = items.reduce((sum, item) => sum + item.price * item.qty, 0);
 
   return (

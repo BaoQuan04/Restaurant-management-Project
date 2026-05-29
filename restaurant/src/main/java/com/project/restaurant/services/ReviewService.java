@@ -21,7 +21,8 @@ public interface ReviewService {
 
     void delete(UUID reviewId);
 
-    // Trả về danh sách review của user đang đăng nhập (lấy từ SecurityContext)
-    List<ReviewEntity> getMyReviews();
+    List<ReviewEntity> findByProductId(UUID productId);
+
+    List<ReviewEntity> findByUserName(String userName);
 
 }

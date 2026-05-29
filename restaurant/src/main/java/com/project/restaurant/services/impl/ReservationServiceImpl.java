@@ -22,14 +22,12 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import java.util.stream.StreamSupport;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 @Service
 @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
@@ -121,13 +119,9 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     public List<ReservationEntity> findAll() {
-        return reservationRepository.findAll();
-    }
-
-    @Override
-    public Page<ReservationEntity> findAllPaged(int page, int size) {
-        return reservationRepository.findAll(
-                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "startTime")));
+        return StreamSupport.stream(reservationRepository
+                .findAll()
+                .spliterator(), false).collect(Collectors.toList());
     }
 
     @Override

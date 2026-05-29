@@ -3,7 +3,7 @@ package com.project.restaurant.repositories;
 import com.project.restaurant.domain.entities.ReservationEntity;
 import com.project.restaurant.domain.enumEntity.ReservationStatus;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Repository
-public interface ReservationRepository extends JpaRepository<ReservationEntity, UUID> {
+public interface ReservationRepository extends CrudRepository<ReservationEntity, UUID> {
 
         @Query("SELECT COUNT(rt) FROM ReservationTableEntity rt " +
                         "JOIN rt.reservation r " +

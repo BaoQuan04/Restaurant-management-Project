@@ -198,13 +198,14 @@ export default function TestTablePage() {
     loadCategories();
   }, [currentUser, loadReservationAndTable, loadCategories]);
 
+  const activeCategoryId = activeCategory?.id;
   useEffect(() => {
-    if (!activeCategory) return;
+    if (!activeCategoryId) return;
     setLoadingProds(true);
     setMenuItems([]);
-    const fetch = activeCategory.id === 'ALL'
+    const fetch = activeCategoryId === 'ALL'
       ? api.products.getAll()
-      : api.products.getByCategory(activeCategory.id);
+      : api.products.getByCategory(activeCategoryId);
     fetch
       .then(data => setMenuItems((Array.isArray(data) ? data : []).map(p => ({
         id: p.productId, name: p.name, price: p.price,
@@ -214,7 +215,7 @@ export default function TestTablePage() {
       }))))
       .catch(() => setMenuItems([]))
       .finally(() => setLoadingProds(false));
-  }, [activeCategory?.id]);
+  }, [activeCategoryId]);
 
   useEffect(() => {
     if (order?.orderId) loadTx(order.orderId);
@@ -255,20 +256,6 @@ export default function TestTablePage() {
   const canAddToExistingOrder = !!order &&
     (order.orderStatus === 'PENDING' || order.orderStatus === 'PREPARE');
 
-  const addToExistingOrder = async (item) => {
-    if (!order?.orderId) return;
-    setOrderLoading(true); setOrderError('');
-    try {
-      await api.orderItems.addToOrder(order.orderId, item.id, {
-        quantity: 1,
-        priceInPurchase: item.price,
-      });
-      const refreshed = await api.orders.getById(order.orderId);
-      setOrder(refreshed);
-    } catch (err) {
-      setOrderError(err.message || 'Thêm món vào đơn thất bại');
-    } finally { setOrderLoading(false); }
-  };
 
   // ── Tạo đơn hoặc thêm món vào đơn hiện có ───────────
   const handleThanhToan = async () => {

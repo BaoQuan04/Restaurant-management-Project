@@ -4,7 +4,13 @@ import AdminIcon from './AdminIcon';
 import './AdminManagement.css';
 
 function isAdminUser(user) {
-  return Array.isArray(user?.roles) && user.roles.map(role => String(role).toUpperCase()).includes('ADMIN');
+  if (!user) return false;
+  const username = typeof user === 'string' ? user : (user.username ?? '');
+  const roles = typeof user === 'string' ? [] : (user.roles ?? []);
+  const rolesUpper = roles.map(r => String(r).toUpperCase());
+  if (rolesUpper.some(r => r.includes('ADMIN'))) return true;
+  if (username.toLowerCase() === 'admin') return true;
+  return false;
 }
 
 const ITEMS_PER_PAGE = 8;
@@ -18,21 +24,17 @@ export default function AdminStorageManagement({ currentUser }) {
   const [form, setForm] = useState({ ingredientId: '', name: '', quantity: '' });
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const isAdmin = isAdminUser(currentUser);
 
-  const loadData = async (currentPage = page) => {
+  const loadData = async () => {
     setLoading(true);
     setError('');
     try {
-      const response = await api.ingredients.getAll(currentPage - 1, ITEMS_PER_PAGE);
-      setItems(Array.isArray(response?.content) ? response.content : Array.isArray(response) ? response : []);
-      setTotalPages(response?.totalPages ?? 1);
-      setTotalElements(response?.totalElements ?? 0);
+      const response = await api.ingredients.getAll();
+      setItems(Array.isArray(response) ? response : []);
     } catch (err) {
       setError(err.message || 'Không tải được dữ liệu kho.');
     } finally {
@@ -41,23 +43,28 @@ export default function AdminStorageManagement({ currentUser }) {
   };
 
   useEffect(() => {
-    if (isAdmin) loadData(page);
-  }, [isAdmin, page]);
+    if (isAdmin) loadData();
+  }, [isAdmin]);
 
-  // Client-side search filter on current page
   const filteredItems = useMemo(() => {
     return items.filter(item => !search.trim() || item.name?.toLowerCase().includes(search.trim().toLowerCase()));
   }, [items, search]);
 
-  const pageNumbers = useMemo(() => {
-    const maxBtns = 5;
-    const half = Math.floor(maxBtns / 2);
-    const start = Math.max(1, Math.min(page - half, totalPages - maxBtns + 1));
-    const end = Math.min(totalPages, start + maxBtns - 1);
-    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
-  }, [page, totalPages]);
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / ITEMS_PER_PAGE));
 
-  useEffect(() => { setPage(1); }, [search]);
+  const pagedItems = useMemo(() => {
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * ITEMS_PER_PAGE;
+    return filteredItems.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredItems, page, totalPages]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   const resetForm = () => setForm({ ingredientId: '', name: '', quantity: '' });
 
@@ -71,7 +78,7 @@ export default function AdminStorageManagement({ currentUser }) {
         await api.ingredients.create(payload);
       }
       resetForm();
-      await loadData(page);
+      await loadData();
     } catch (err) {
       setError(err.message || 'Lưu nguyên liệu thất bại.');
     }
@@ -89,7 +96,7 @@ export default function AdminStorageManagement({ currentUser }) {
     if (!window.confirm('Xóa nguyên liệu này khỏi kho?')) return;
     try {
       await api.ingredients.delete(id);
-      await loadData(page);
+      await loadData();
     } catch (err) {
       setError(err.message || 'Xóa nguyên liệu thất bại.');
     }
@@ -108,19 +115,19 @@ export default function AdminStorageManagement({ currentUser }) {
 
   return (
     <main className="adm-page adm-storage-page">
-      {/* <section className="adm-header">
+      <section className="adm-header">
         <div>
           <h1>Quản lý kho</h1>
           <p>Quản lý nguyên liệu và số lượng tồn kho.</p>
         </div>
-      </section> */}
+      </section>
 
       {error && <div className="adm-alert">{error}</div>}
 
       <section className="adm-storage-summary">
         <aside className="adm-stat">
           <span>Tổng nguyên liệu</span>
-          <strong>{totalElements}</strong>
+          <strong>{items.length}</strong>
         </aside>
         <form className="adm-storage-form" onSubmit={saveIngredient}>
           <h2>{form.ingredientId ? 'Cập nhật nguyên liệu' : 'Nhập nguyên liệu'}</h2>
@@ -178,7 +185,7 @@ export default function AdminStorageManagement({ currentUser }) {
                 </tr>
               </thead>
               <tbody>
-                {filteredItems.map(item => {
+                {pagedItems.map(item => {
                   const status = getIngredientStatus(item.quantity);
                   return (
                     <tr key={item.ingredientId}>
@@ -213,12 +220,12 @@ export default function AdminStorageManagement({ currentUser }) {
                 )}
               </tbody>
             </table>
-            {totalPages > 1 && (
+            {filteredItems.length > 0 && (
               <div className="adm-pagination">
                 <button type="button" onClick={() => setPage(prev => Math.max(1, prev - 1))} disabled={page === 1}>
                   ‹
                 </button>
-                {pageNumbers.map(pageNumber => (
+                {Array.from({ length: Math.min(totalPages, 3) }, (_, index) => index + 1).map(pageNumber => (
                   <button
                     type="button"
                     key={pageNumber}

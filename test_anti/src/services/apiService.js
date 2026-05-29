@@ -53,7 +53,7 @@ async function request(method, path, body) {
   let json;
   try {
     json = await res.json();
-  } catch (err) {
+  } catch {
     // Nếu không parse được JSON nhưng response OK (hoặc 302 proxy chuyển về 200) thì bỏ qua
     if (!res.ok && res.status !== 302 && res.status !== 200) {
       throw new Error(`HTTP ${res.status}`);
@@ -95,20 +95,6 @@ const auth = {
     localStorage.removeItem('jwt_token');
     return request('POST', '/auth/logout', { token });
   },
-
-  // [Google Login] Gửi idToken lên POST /auth/google, lưu JWT nội bộ vào localStorage
-  async loginWithGoogle(idToken) {
-    const res = await fetch(`${BASE}/auth/google`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken }),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.message || 'Đăng nhập Google thất bại');
-    const token = json.result?.token ?? json.token;
-    if (token) localStorage.setItem('jwt_token', token);
-    return json.result ?? json;
-  },
 };
 
 // ─────────────────────────────────────────────────────
@@ -138,42 +124,14 @@ const categories = {
 //  PRODUCTS
 // ─────────────────────────────────────────────────────
 const products = {
-  /**
-   * Lấy tất cả sản phẩm — backward compat, trả về mảng thẳng.
-   * BE giờ trả Page object { content, totalPages, ... }
-   * → hàm này tự extract .content để code cũ (admin, homepage...) không bị ảnh hưởng.
-   */
-  getAll: async () => {
-    const data = await request('GET', '/products'); // gọi với default size=1000
-    return data?.content ?? data;                  // nếu BE đã cũ (trả array) thì vẫn hoạt động
-  },
-
-  /**
-   * Lấy sản phẩm có phân trang — dùng cho trang Menu chính.
-   * Trả về Page object đầy đủ: { content, totalPages, totalElements, number, size }
-   * @param {number} page  trang (0-indexed: trang 1 trên UI → gửi 0)
-   * @param {number} size  số sản phẩm mỗi trang
-   */
-  getAllPaged: (page = 0, size = 12) =>
-    request('GET', `/products?page=${page}&size=${size}`),
+  /** Lấy tất cả sản phẩm */
+  getAll: () => request('GET', '/products'),
 
   /** Lấy 1 sản phẩm theo ID */
   getById: (id) => request('GET', `/products/${id}`),
 
-  /**
-   * Lấy sản phẩm theo category — backward compat, trả về mảng thẳng.
-   */
-  getByCategory: async (categoryId) => {
-    const data = await request('GET', `/products/category/${categoryId}`);
-    return data?.content ?? data;
-  },
-
-  /**
-   * Lấy sản phẩm theo category có phân trang.
-   * Trả về Page object: { content, totalPages, ... }
-   */
-  getByCategoryPaged: (categoryId, page = 0, size = 12) =>
-    request('GET', `/products/category/${categoryId}?page=${page}&size=${size}`),
+  /** Lấy sản phẩm theo category */
+  getByCategory: (categoryId) => request('GET', `/products/category/${categoryId}`),
 
   /**
    * Tạo sản phẩm trong 1 category.
@@ -196,22 +154,33 @@ const products = {
 //  REVIEWS
 // ─────────────────────────────────────────────────────
 const reviews = {
-  /** Lấy tất cả reviews (public) */
+  /** Lấy tất cả reviews */
   getAll: () => request('GET', '/reviews'),
 
-  /** Lấy review theo ID (public) */
+  /** Lấy review theo ID */
   getById: (id) => request('GET', `/reviews/${id}`),
 
-  /** Lấy danh sách review của user đang đăng nhập — GET /reviews/my */
-  getMy: () => request('GET', '/reviews/my'),
+  /** Lấy reviews của 1 món ăn */
+  getByProduct: (productId) => request('GET', `/reviews/product/${productId}`),
+
+  /** Lấy reviews của người dùng hiện tại */
+  getMyReviews: () => request('GET', '/reviews/my'),
 
   /**
-   * Tạo review về quán (không gắn product).
-   * @param {{ title, comment, rating, imageUrl? }} data
+   * Tạo review mới (cho món ăn hoặc chung cho nhà hàng).
+   * @param {string|null} productId
+   * @param {{ title, comment, rating, imageUrl }} data
    */
-  create: (data) => request('POST', '/reviews', data),
+  create: (productId, data) =>
+    request('POST', '/reviews', {
+      ...data,
+      product: productId ? { productId } : null,
+    }),
 
-  /** Cập nhật một phần (title / comment / rating / imageUrl) */
+  /** Cập nhật toàn bộ */
+  update: (id, data) => request('PUT', `/reviews/${id}`, data),
+
+  /** Cập nhật một phần */
   patch: (id, data) => request('PATCH', `/reviews/${id}`, data),
 
   /** Xoá */
@@ -222,14 +191,8 @@ const reviews = {
 //  INGREDIENTS
 // ─────────────────────────────────────────────────────
 const ingredients = {
-  /** [ADMIN] Lấy nguyên liệu có phân trang */
-  getAll: (page = 0, size = 10) => request('GET', `/ingredients?page=${page}&size=${size}`),
-
-  /** Lấy toàn bộ danh sách (không phân trang, dùng trong form thêm sản phẩm) */
-  getAllFlat: async () => {
-    const data = await request('GET', '/ingredients?page=0&size=10000');
-    return data?.content ?? data;
-  },
+  /** Lấy tất cả nguyên liệu */
+  getAll: () => request('GET', '/ingredients'),
 
   /** Lấy nguyên liệu theo ID */
   getById: (id) => request('GET', `/ingredients/${id}`),
@@ -251,25 +214,50 @@ const ingredients = {
 //  ORDERS
 // ─────────────────────────────────────────────────────
 const orders = {
-  /** [ADMIN] Lấy tất cả orders có phân trang, hỗ trợ lọc */
-  getAll: (page = 0, size = 10, status = '', keyword = '') => {
-    let url = `/orders?page=${page}&size=${size}`;
-    if (status && status !== 'ALL') url += `&status=${status}`;
-    if (keyword) url += `&keyword=${encodeURIComponent(keyword)}`;
-    return request('GET', url);
-  },
+  /** Lấy tất cả orders */
+  getAll: () => request('GET', '/orders'),
 
   /** Lấy order theo ID */
   getById: (id) => request('GET', `/orders/${id}`),
 
-  /** Lấy orders của user hiện tại */
-  getMy: () => request('GET', '/orders/my'),
-
   /** Tạo order mới */
   create: (data) => request('POST', '/orders', data),
+};
 
-  /** Đổi trạng thái order: PENDING→PREPARE, PREPARE→PAID, *→CANCELLED */
-  changeStatus: (id, status) => request('PATCH', `/orders/${id}/changeStatus`, { orderStatus: status }),
+// ─────────────────────────────────────────────────────
+//  RESERVATIONS
+// ─────────────────────────────────────────────────────
+const reservations = {
+  /** Lấy tất cả đặt bàn (ADMIN) */
+  getAll: () => request('GET', '/reservations'),
+
+  /** Lấy danh sách đặt bàn của user đang đăng nhập */
+  getMyReservations: () => request('GET', '/reservations/my'),
+
+  /** Lấy các đặt bàn theo bàn và ngày */
+  getByTableAndDate: (tableId, date) =>
+    request('GET', `/reservations/table/${tableId}?date=${date}`),
+
+  /** Tạo đặt bàn mới */
+  create: (data) => request('POST', '/reservations', data),
+
+  /** Đổi trạng thái đặt bàn (ADMIN): CONFIRMED | CANCELLED | COMPLETED | ARRIVED */
+  changeStatus: (id, status) =>
+    request('PATCH', `/reservations/${id}/status`, { status }),
+
+  /** Người dùng tự hủy đặt bàn của mình */
+  cancel: (id) => request('PATCH', `/reservations/${id}/cancel`),
+};
+
+// ─────────────────────────────────────────────────────
+//  TABLES (customer-facing)
+// ─────────────────────────────────────────────────────
+const tables = {
+  /** Lấy tất cả tables */
+  getAll: () => request('GET', '/tables'),
+
+  /** Lấy table theo ID */
+  getById: (id) => request('GET', `/tables/${id}`),
 };
 
 // ─────────────────────────────────────────────────────
@@ -293,90 +281,12 @@ const users = {
   /** Lấy thông tin cá nhân của user đang đăng nhập */
   getMyInfo: () => request('GET', '/users/myInfo'),
 
-  /** Cập nhật thông tin cá nhân: { displayName, email, phone } */
-  update: (data) => request('PATCH', '/users', data),
-
-  /** Lấy danh sách tất cả user có phân trang (cần ADMIN) */
-  getAll: (page = 0, size = 10) => request('GET', `/users?page=${page}&size=${size}`),
-};
-
-// ─────────────────────────────────────────────────────
-//  TABLES
-// ─────────────────────────────────────────────────────
-const tables = {
-  getAll: () => request('GET', '/tables'),
-};
-
-// ─────────────────────────────────────────────────────
-//  RESERVATIONS
-// ─────────────────────────────────────────────────────
-const reservations = {
-  /** Lấy tất cả reservations của user hiện tại */
-  getMyReservations: () => request('GET', '/reservations/my'),
-
-  /** [ADMIN] Lấy tất cả reservations có phân trang */
-  getAll: (page = 0, size = 10) => request('GET', `/reservations?page=${page}&size=${size}`),
-
-  /** Lấy 1 reservation theo ID */
-  getById: (id) => request('GET', `/reservations/${id}`),
-
-  /** Lấy reservations theo tên bàn và ngày (CUSTOMER/ADMIN) */
-  getByTableAndDate: (tableName, date) =>
-    request('GET', `/reservations/table?tableName=${encodeURIComponent(tableName)}&date=${date}`),
-
-  /** Tạo reservation mới */
-  create: (data) => request('POST', '/reservations', data),
-
-  /** Đổi trạng thái reservation: ARRIVED, CANCELLED, COMPLETED… */
-  changeStatus: (id, status) => request('PATCH', `/reservations/${id}`, { reservationStatus: status }),
-
-  /** Hủy reservation – shorthand cho changeStatus CANCELLED */
-  cancel: (id) => request('PATCH', `/reservations/${id}`, { reservationStatus: 'CANCELLED' }),
-
-  /** Cập nhật reservation */
-  update: (id, data) => request('PUT', `/reservations/${id}`, data),
-};
-
-// ─────────────────────────────────────────────────────
-//  TRANSACTIONS
-// ─────────────────────────────────────────────────────
-const transactions = {
-  /** [ADMIN] Lấy tất cả giao dịch có phân trang */
-  getAll: (page = 0, size = 10) => request('GET', `/transactions?page=${page}&size=${size}`),
-
-  /** Lịch sử giao dịch theo đơn hàng */
-  getByOrder: (orderId) => request('GET', `/transactions/order/${orderId}`),
-
-  /** Lịch sử giao dịch của user đang đăng nhập */
-  getMy: () => request('GET', '/transactions/my'),
-};
-
-// ─────────────────────────────────────────────────────
-//  ORDER ITEMS
-// ─────────────────────────────────────────────────────
-const orderItems = {
-  /**
-   * Thêm 1 món vào order đã tồn tại.
-   * @param {string} orderId
-   * @param {string} productId
-   * @param {{ quantity, priceInPurchase, note? }} data
-   */
-  addToOrder: (orderId, productId, data) =>
-    request('POST', `/orderItem/order/${orderId}/product/${productId}`, data),
-};
-
-// ─────────────────────────────────────────────────────
-//  PAYMENT
-// ─────────────────────────────────────────────────────
-const payment = {
-  momo: {
-    /** Khởi tạo link thanh toán MoMo; trả về { payUrl, deeplink, qrCodeUrl } */
-    initiate: (orderId) => request('POST', '/payment/momo/initiate', { orderId }),
-  },
+  /** Lấy danh sách tất cả user (cần ADMIN) */
+  getAll: () => request('GET', '/users'),
 };
 
 // ─────────────────────────────────────────────────────
 //  EXPORT
 // ─────────────────────────────────────────────────────
-const api = { auth, categories, products, reviews, ingredients, orders, orderItems, users, reservations, tables, transactions, payment };
+const api = { auth, categories, products, reviews, ingredients, orders, tables, users, reservations };
 export default api;

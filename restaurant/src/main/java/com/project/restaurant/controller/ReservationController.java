@@ -21,7 +21,6 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
 
 @RestController
 @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
@@ -56,18 +55,17 @@ public class ReservationController {
     //===================READ===============================
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/reservations")
-    public ResponseEntity<ApiResponse<Page<ReservationDto>>> getAll(
-            @RequestParam(defaultValue = "0")  int page,
-            @RequestParam(defaultValue = "10") int size
-    ){
-        Page<ReservationDto> dtoPage = reservationService.findAllPaged(page, size)
-                .map(reservationMapper::mapTo);
+    public ResponseEntity<ApiResponse<List<ReservationDto>>> getAll(
 
-        return new ResponseEntity<>(ApiResponse.<Page<ReservationDto>>
+    ){
+
+        List<ReservationEntity> foundReservations = reservationService.findAll();
+
+        return new ResponseEntity<>(ApiResponse.<List<ReservationDto>>
                         builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(dtoPage)
+                .result(foundReservations.stream().map(reservationMapper::mapTo).toList())
                 .build()
                 , HttpStatus.OK);
     }

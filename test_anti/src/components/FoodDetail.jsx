@@ -58,7 +58,7 @@ export default function FoodDetail({ item, reviews = [], onBack, onAddToCart, ca
       <div className="detail-topbar">
         <div className="detail-topbar-inner">
           <nav className="breadcrumb">
-            <button className="breadcrumb-link" onClick={onBack}>Menu</button>
+            <button className="breadcrumb-link" onClick={onBack}>Thực đơn</button>
             <span className="breadcrumb-sep">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <polyline points="9 18 15 12 9 6" />
@@ -93,10 +93,10 @@ export default function FoodDetail({ item, reviews = [], onBack, onAddToCart, ca
             <div className="detail-info-header">
               <span className="detail-status-badge">
                 <span className="status-dot" />
-                Active
+                Còn bán
               </span>
               <div className="detail-rating-pill">
-                <span className="rating-label">Rating</span>
+                <span className="rating-label">Đánh giá</span>
                 <div className="rating-value-row">
                   <span className="rating-number">{avgRating}</span>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="#f4a023" stroke="#f4a023" strokeWidth="1.5">
@@ -107,9 +107,9 @@ export default function FoodDetail({ item, reviews = [], onBack, onAddToCart, ca
             </div>
 
             <h1 className="detail-name">{item.name}</h1>
-            <p className="detail-price">{(item.price / 1000).toFixed(2).replace('.', '.')} USD</p>
+            <p className="detail-price">{Number(item.price || 0).toLocaleString('vi-VN')} VND</p>
 
-            <div className="detail-section-label">DESCRIPTION</div>
+            <div className="detail-section-label">MÔ TẢ</div>
             <p className="detail-description">{item.description}</p>
 
             {/* Quantity + Add to Cart */}
@@ -136,7 +136,7 @@ export default function FoodDetail({ item, reviews = [], onBack, onAddToCart, ca
                       <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
                       <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
                     </svg>
-                    Add to Cart
+                    Thêm vào giỏ
                   </>
                 )}
               </button>
@@ -149,9 +149,9 @@ export default function FoodDetail({ item, reviews = [], onBack, onAddToCart, ca
           {/* Reviews */}
           <div className="reviews-section">
             <div className="reviews-header">
-              <h2 className="reviews-title">Customer Reviews</h2>
+              <h2 className="reviews-title">Đánh giá của khách hàng</h2>
               <button className="view-all-btn" onClick={() => onViewAllReviews && onViewAllReviews()}>
-                View all {reviewCount > 0 ? reviewCount : ''} reviews
+                Xem tất cả {reviewCount > 0 ? reviewCount : ''} đánh giá
               </button>
             </div>
             {previewReviews.length > 0 ? (
@@ -179,10 +179,10 @@ export default function FoodDetail({ item, reviews = [], onBack, onAddToCart, ca
 
           {/* Rating Summary */}
           <div className="rating-summary-card">
-            <p className="rating-summary-label">AVERAGE RATING</p>
+            <p className="rating-summary-label">ĐIỂM TRUNG BÌNH</p>
             <p className="rating-summary-number">{avgRating}</p>
             <StarDisplay rating={avgRating} size={22} />
-            <p className="rating-summary-sub">Based on {reviewCount.toLocaleString()} reviews</p>
+            <p className="rating-summary-sub">Dựa trên {reviewCount.toLocaleString('vi-VN')} đánh giá</p>
 
             <div className="rating-bars">
               {ratingBreakdown.map(({ star, pct }) => (

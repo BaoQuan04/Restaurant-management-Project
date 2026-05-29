@@ -38,16 +38,8 @@ public class SecurityConfig {
             "/users", "/auth/token", "/auth/introspect", "/auth/logout", "/auth/google"
     };
 
-    // GET endpoints cho phép truy cập không cần JWT (khách chưa đăng nhập vẫn xem được menu)
-    // Lưu ý: pattern "/products/*" khớp 1 cấp path (vd. /products/{id}),
-    //        "/products/category/*" khớp /products/category/{categoryId}
     private final String[] PUBLIC_UNAUTHORIZE_ENDPOINT = {
-            "/products",             // GET /products?page=&size= — danh sách sản phẩm (có phân trang)
-            "/categories",           // GET /categories — danh sách danh mục
-            "/products/category/*",  // GET /products/category/{id} — lọc theo danh mục
-            "/products/*",           // GET /products/{id} — chi tiết sản phẩm
-            "/reviews",              // GET /reviews — danh sách đánh giá (hiển thị ở Homepage)
-            "/reviews/*"             // GET /reviews/{id} — chi tiết đánh giá
+            "/products"
     };
 
     // MoMo IPN callback: MoMo server gọi trực tiếp, không có JWT.

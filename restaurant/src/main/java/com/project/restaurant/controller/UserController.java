@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
 
 @RestController
 @Slf4j
@@ -53,24 +52,25 @@ public class UserController {
     //===================READ=====================
     @PreAuthorize("hasAnyRole('ADMIN')")
     @GetMapping(path = "/users")
-    public ResponseEntity<ApiResponse<Page<UserDto>>> listUsersPaged(
-            @RequestParam(defaultValue = "0")   int page,
-            @RequestParam(defaultValue = "10")  int size
+    public ResponseEntity<ApiResponse<List<UserDto>>> listUsers(
+
     ){
         var authentication = SecurityContextHolder.getContext().getAuthentication();
+
         log.info("Username: {}", authentication.getName());
         authentication.getAuthorities().forEach(grantedAuthority -> log.info(grantedAuthority.getAuthority()));
 
-        Page<UserDto> dtoPage = userService.findAllPaged(page, size).map(userMapper::mapTo);
+        List<UserEntity> users = userService.findAll();
 
         return new ResponseEntity<>(
-                ApiResponse.<Page<UserDto>>builder()
+                ApiResponse.<List<UserDto>>builder()
                         .code(ErrorCode.SUCCESS.getCode())
                         .message(ErrorCode.SUCCESS.getMessage())
-                        .result(dtoPage)
+                        .result(users.stream().map(userMapper::mapTo).toList())
                         .build()
                 , HttpStatus.OK
         );
+
     }
 
     @PreAuthorize("hasAnyRole('ADMIN')")
@@ -117,6 +117,24 @@ public class UserController {
 
         UserEntity userEntity = userMapper.mapFrom(userDto);
         UserEntity savedUser = userService.partialUpdate(userEntity);
+
+        return new ResponseEntity<>(
+                ApiResponse.<UserDto>builder()
+                        .code(ErrorCode.SUCCESS.getCode())
+                        .message(ErrorCode.SUCCESS.getMessage())
+                        .result(userMapper.mapTo(savedUser))
+                        .build()
+                ,HttpStatus.OK);
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    @PatchMapping(path = "/users/{userId}")
+    public ResponseEntity<ApiResponse<UserDto>> partialUpdateByAdmin(
+            @PathVariable UUID userId,
+            @RequestBody UserDto userDto
+    ){
+        UserEntity userEntity = userMapper.mapFrom(userDto);
+        UserEntity savedUser = userService.partialUpdate(userId, userEntity);
 
         return new ResponseEntity<>(
                 ApiResponse.<UserDto>builder()

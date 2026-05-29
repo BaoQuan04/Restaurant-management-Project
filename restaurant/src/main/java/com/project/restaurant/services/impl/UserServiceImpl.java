@@ -14,9 +14,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -74,12 +71,6 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
-    public Page<UserEntity> findAllPaged(int page, int size) {
-        return userRepository.findAll(PageRequest.of(page, size, Sort.by("userName")));
-    }
-
-    @Override
-    @PreAuthorize("hasRole('ADMIN')")
     public UserEntity findOne(UUID userId) {
         return userRepository.findById(userId)
                 .orElseThrow( () ->  new AppException(ErrorCode.USER_NOT_EXISTED) );
@@ -110,6 +101,8 @@ public class UserServiceImpl implements UserService {
                     .ifPresent(user::setEmail);
             Optional.ofNullable(userEntity.getDisplayName()) //displayName
                     .ifPresent(user::setDisplayName);
+            Optional.ofNullable(userEntity.getAvatarUrl()) //avatarUrl
+                    .ifPresent(user::setAvatarUrl);
 
             if(userEntity.getPassword() != null){
                 user.setPassword(passwordEncoder.encode(userEntity.getPassword()));
@@ -118,6 +111,30 @@ public class UserServiceImpl implements UserService {
             return userRepository.save(user);
 
 
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserEntity partialUpdate(UUID userId, UserEntity userEntity) {
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        Optional.ofNullable(userEntity.getUserName())
+                .ifPresent(user::setUserName);
+        Optional.ofNullable(userEntity.getPhone())
+                .ifPresent(user::setPhone);
+        Optional.ofNullable(userEntity.getEmail())
+                .ifPresent(user::setEmail);
+        Optional.ofNullable(userEntity.getDisplayName())
+                .ifPresent(user::setDisplayName);
+        Optional.ofNullable(userEntity.getAvatarUrl())
+                .ifPresent(user::setAvatarUrl);
+
+        if(userEntity.getPassword() != null && !userEntity.getPassword().isEmpty()){
+            user.setPassword(passwordEncoder.encode(userEntity.getPassword()));
+        }
+
+        return userRepository.save(user);
     }
 
     @Override

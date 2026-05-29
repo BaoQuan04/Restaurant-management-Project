@@ -3,10 +3,16 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import LoginPanel from './LoginPanel';
 import './Navbar.css';
 
+// Helpful during dev: ensure the component is actually rendering.
+// Remove later if you don't want console noise.
+console.log('[Navbar] mount');
+
+
 const navLinks = [
   { label: 'Trang chủ', path: '/' },
   { label: 'Thực đơn', path: '/menu' },
   { label: 'Đặt bàn', path: '/reservation' },
+  { label: 'Đánh giá', path: '/reviews' },
   { label: 'Hồ sơ', path: '/profile', authOnly: true },
 ];
 
@@ -50,37 +56,56 @@ function NavIcon({ name }) {
 function normalizeUser(currentUser) {
   if (!currentUser) return { username: '', roles: [] };
   if (typeof currentUser === 'string') return { username: currentUser, roles: [] };
+
   return {
-    username: currentUser.username || currentUser.userName || currentUser.name || currentUser.sub || 'User',
-    roles: Array.isArray(currentUser.roles) ? currentUser.roles : [],
+    username:
+      currentUser.username ||
+      currentUser.userName ||
+      currentUser.name ||
+      currentUser.sub ||
+      'Người dùng',
+    roles: currentUser.roles || [],
   };
 }
 
-export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, tabs }) {
+export default function Navbar({
+  links,
+  tabs,
+  currentUser,
+  onLoginSuccess,
+  onLogout,
+}) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  const { username, roles } = normalizeUser(currentUser);
-  const initials = username.slice(0, 2).toUpperCase();
-  const isAdmin = roles.map(role => String(role).toUpperCase()).includes('ADMIN');
+  const normalized = normalizeUser(currentUser);
+  const username = normalized.username;
+  const initials = username
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(s => s[0].toUpperCase())
+    .join('');
+
+  const isAdmin =
+    !!normalized.roles?.includes('ADMIN') ||
+    !!normalized.roles?.includes('admin') ||
+    username.toLowerCase() === 'admin';
 
   const isActive = (link) => {
-    if (link.path === '/') return location.pathname === '/';
-    if (link.path === '/menu') return location.pathname.startsWith('/menu');
-    if (link.path === '/reservation') return location.pathname.startsWith('/reservation');
-    if (link.path === '/profile') return location.pathname.startsWith('/profile');
-    if (link.path?.startsWith('/admin')) return location.pathname.startsWith('/admin');
-    return false;
+    if (!link?.path) return false;
+    return location.pathname === link.path;
+  };
+
+  const handleOutside = (e) => {
+    if (!dropdownRef.current) return;
+    if (dropdownRef.current.contains(e.target)) return;
+    setDropdownOpen(false);
   };
 
   useEffect(() => {
-    const handleOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setDropdownOpen(false);
-      }
-    };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
@@ -158,7 +183,7 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
                       <>
                         <button className="nb-dd-item nb-dd-admin-title" onClick={() => { navigate('/admin'); setDropdownOpen(false); }}>
                           <NavIcon name="admin" />
-                          Site admin
+                          Quản trị website
                         </button>
                         <hr className="nb-dd-divider" />
                       </>

@@ -16,9 +16,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 
 /**
  * Controller xem lịch sử giao dịch.
@@ -34,26 +31,6 @@ public class TransactionController {
     private final TransactionRepository transactionRepository;
     private final UserRepository userRepository;
     private final Mapper<TransactionEntity, TransactionDto> transactionMapper;
-
-    /**
-     * [ADMIN] Lấy tất cả giao dịch có phân trang.
-     */
-    @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping
-    public ResponseEntity<ApiResponse<Page<TransactionDto>>> getAllTransactions(
-            @RequestParam(defaultValue = "0")  int page,
-            @RequestParam(defaultValue = "10") int size) {
-
-        Page<TransactionDto> dtoPage = transactionRepository
-                .findAll(PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "paymentTime")))
-                .map(transactionMapper::mapTo);
-
-        return new ResponseEntity<>(ApiResponse.<Page<TransactionDto>>builder()
-                .code(ErrorCode.SUCCESS.getCode())
-                .message(ErrorCode.SUCCESS.getMessage())
-                .result(dtoPage)
-                .build(), HttpStatus.OK);
-    }
 
     /**
      * Lấy danh sách giao dịch theo đơn hàng.

@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import api from '../../services/apiService';
+import api from '../../services/adminApiService';
 import AdminIcon from './AdminIcon';
 import './AdminManagement.css';
 
-const ROLE_FILTERS = ['Tất cả', 'Admin', 'Customer'];
-const ITEMS_PER_PAGE = 10;
+const ROLE_FILTERS = ['Tất cả', 'Quản trị viên', 'Khách hàng'];
+const ITEMS_PER_PAGE = 8;
 
 function formatRole(role) {
   const normalized = String(role || 'CUSTOMER').toUpperCase();
-  if (normalized === 'ADMIN') return 'Admin';
-  return 'Customer';
+  if (normalized === 'ADMIN') return 'Quản trị viên';
+  return 'Khách hàng';
 }
 
 function getUserId(user) {
@@ -17,7 +17,7 @@ function getUserId(user) {
 }
 
 function getInitials(name) {
-  return String(name || 'User')
+  return String(name || 'Người dùng')
     .trim()
     .split(/\s+/)
     .slice(-2)
@@ -38,7 +38,7 @@ function normalizeUser(user) {
     originalPassword: user.password || '',
     role: formatRole(user.role),
     backendRole: String(user.role || 'CUSTOMER').toUpperCase(),
-    status: user.validToOrder === false ? 'Inactive' : 'Active',
+    status: user.validToOrder === false ? 'Ngưng hoạt động' : 'Hoạt động',
     initials: getInitials(name),
     avatarUrl: user.avatarUrl || user.imageUrl || '',
   };
@@ -216,23 +216,19 @@ export default function AdminUserManagement() {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('Tất cả');
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editingUser, setEditingUser] = useState(null);
   const [savingUser, setSavingUser] = useState(false);
   const [toastVisible, setToastVisible] = useState(false);
 
-  const loadUsers = async (currentPage = page) => {
+  const loadUsers = async () => {
     setLoading(true);
     setError('');
     try {
-      const response = await api.users.getAll(currentPage - 1, ITEMS_PER_PAGE);
-      const content = response?.content ?? [];
-      setUsers(content.map(normalizeUser));
-      setTotalPages(response?.totalPages ?? 1);
-      setTotalElements(response?.totalElements ?? content.length);
+      const response = await api.users.getAll();
+      const list = Array.isArray(response) ? response : [];
+      setUsers(list.map(normalizeUser));
     } catch (err) {
       setError(err.message || 'Không tải được danh sách người dùng.');
       setUsers([]);
@@ -242,15 +238,14 @@ export default function AdminUserManagement() {
   };
 
   useEffect(() => {
-    loadUsers(page);
-  }, [page]);
+    loadUsers();
+  }, []);
 
   const stats = useMemo(() => ({
-    total: totalElements,
-    admin: users.filter(user => user.role === 'Admin').length,
-  }), [users, totalElements]);
+    total: users.length,
+    admin: users.filter(user => user.role === 'Quản trị viên').length,
+  }), [users]);
 
-  // Client-side filter chỉ trên trang hiện tại (search/role filter)
   const filteredUsers = useMemo(() => {
     const keyword = search.trim().toLowerCase();
     return users.filter(user => {
@@ -262,18 +257,31 @@ export default function AdminUserManagement() {
     });
   }, [roleFilter, search, users]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / ITEMS_PER_PAGE));
+
+  const pagedUsers = useMemo(() => {
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * ITEMS_PER_PAGE;
+    return filteredUsers.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredUsers, page, totalPages]);
+
   const pageNumbers = useMemo(() => {
-    const maxButtons = 5;
-    const half = Math.floor(maxButtons / 2);
-    const start = Math.max(1, Math.min(page - half, totalPages - maxButtons + 1));
+    const maxButtons = 3;
+    const start = Math.max(1, Math.min(page, totalPages - maxButtons + 1));
     const end = Math.min(totalPages, start + maxButtons - 1);
-    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+    return Array.from({ length: end - start + 1 }, (_, index) => start + index);
   }, [page, totalPages]);
 
-  useEffect(() => { setPage(1); }, [roleFilter, search]);
+  useEffect(() => {
+    setPage(1);
+  }, [roleFilter, search]);
 
-  const firstVisible = totalElements === 0 ? 0 : (page - 1) * ITEMS_PER_PAGE + 1;
-  const lastVisible = Math.min(page * ITEMS_PER_PAGE, totalElements);
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  const firstVisible = filteredUsers.length === 0 ? 0 : (page - 1) * ITEMS_PER_PAGE + 1;
+  const lastVisible = Math.min(page * ITEMS_PER_PAGE, filteredUsers.length);
 
   const saveUser = async ({ user, name, phone, password, avatarUrl }) => {
     const nextPassword = password.trim();
@@ -303,18 +311,18 @@ export default function AdminUserManagement() {
 
   return (
     <main className="adm-page adm-user-page">
-      {/* <section className="adm-user-header">
+      <section className="adm-user-header">
         <div>
           <h1>Quản lý người dùng</h1>
           <p>Quản lý danh sách tài khoản và phân quyền hệ thống</p>
         </div>
 
-      </section> */}
+      </section>
 
-      {/* <section className="adm-user-stats">
+      <section className="adm-user-stats">
         <StatCard icon="🧑‍🤝‍🧑" label="Tổng người dùng" value={stats.total.toLocaleString('vi-VN')} />
-        <StatCard icon="🛡️" label="Admin" value={stats.admin.toLocaleString('vi-VN')} />
-      </section> */}
+        <StatCard icon="🛡️" label="Quản trị viên" value={stats.admin.toLocaleString('vi-VN')} />
+      </section>
 
       {error && <div className="adm-alert">{error}</div>}
 
@@ -359,7 +367,7 @@ export default function AdminUserManagement() {
                 <tr>
                   <td colSpan="5" className="adm-empty">Đang tải danh sách người dùng...</td>
                 </tr>
-              ) : filteredUsers.map(user => (
+              ) : pagedUsers.map(user => (
                 <tr key={user.id}>
                   <td>
                     <div className="adm-user-cell">
@@ -393,7 +401,7 @@ export default function AdminUserManagement() {
 
         <footer className="adm-user-table-footer">
           <span>
-            Đang hiển thị {firstVisible}–{lastVisible} trên {totalElements.toLocaleString('vi-VN')} người dùng
+            Đang hiển thị {firstVisible}-{lastVisible} trên {filteredUsers.length.toLocaleString('vi-VN')} người dùng
           </span>
           <div className="adm-pagination adm-user-pagination">
             <button type="button" onClick={() => setPage(prev => Math.max(1, prev - 1))} disabled={page === 1}>‹</button>
@@ -418,7 +426,7 @@ export default function AdminUserManagement() {
         </footer>
       </section>
 
-      {/* <section className="adm-user-security">
+      <section className="adm-user-security">
         <div className="adm-user-security-icon">
           <AdminIcon name="shield" size={22} />
         </div>
@@ -427,7 +435,7 @@ export default function AdminUserManagement() {
           <p>Luôn kiểm tra kỹ quyền hạn trước khi phân vai trò mới...</p>
         </div>
         <a href="#security">Tìm hiểu thêm</a>
-      </section> */}
+      </section>
 
       {editingUser && (
         <UserEditModal

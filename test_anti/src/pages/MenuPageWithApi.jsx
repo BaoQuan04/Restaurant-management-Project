@@ -197,13 +197,11 @@ export default function MenuPageWithApi({ cart }) {
   const { data: categories, loading: catLoading, error: catError, refetch: refetchCats } = useCategories();
 
   const [activeCategoryId, setActiveCategoryId] = useState(null);
-  const [activeCategoryName, setActiveCategoryName] = useState('');
 
   // Chọn category đầu tiên khi load xong
   React.useEffect(() => {
     if (categories && categories.length > 0 && !activeCategoryId) {
       setActiveCategoryId(categories[0].categoryId);
-      setActiveCategoryName(categories[0].name);
     }
   }, [categories, activeCategoryId]);
 
@@ -218,7 +216,7 @@ export default function MenuPageWithApi({ cart }) {
         <ApiCategoryTabs
           categories={categories}
           activeId={activeCategoryId}
-          onChange={(id, name) => { setActiveCategoryId(id); setActiveCategoryName(name); }}
+          onChange={(id) => { setActiveCategoryId(id); }}
         />
       )}
 

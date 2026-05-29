@@ -94,7 +94,7 @@ const users = {
    * BE dùng principal từ JWT để xác định user; truyền payload { displayName, email, phone, password? }
    * Nếu admin muốn sửa user khác → cần endpoint riêng (hiện BE chưa có).
    */
-  update: (userId, data) => request('PATCH', `/users`, data),
+  update: (userId, data) => request('PATCH', `/users/${userId}`, data),
 };
 
 // ─────────────────────────────────────────────────────

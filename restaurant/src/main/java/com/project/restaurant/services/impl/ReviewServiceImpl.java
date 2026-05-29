@@ -24,11 +24,13 @@ import java.util.stream.StreamSupport;
 @Service
 public class ReviewServiceImpl implements ReviewService {
     private final UserRepository userRepository;
-    private ReviewRepository reviewRepository;
+    private final ReviewRepository reviewRepository;
+    private final ProductService productService;
 
-    public ReviewServiceImpl(ReviewRepository reviewRepository, UserRepository userRepository){
+    public ReviewServiceImpl(ReviewRepository reviewRepository, UserRepository userRepository, ProductService productService){
         this.reviewRepository = reviewRepository;
         this.userRepository = userRepository;
+        this.productService = productService;
     }
 
     @Override
@@ -44,13 +46,27 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     @PreAuthorize("hasRole('CUSTOMER')")
     public ReviewEntity createReview(ReviewEntity reviewEntity) {
-        // reviewId do DB tự generate (@GeneratedValue UUID) — không check existsById(null)
+        if(reviewEntity.getReviewId() != null && reviewRepository.existsById(reviewEntity.getReviewId())){
+            throw new AppException(ErrorCode.REVIEW_EXISTED);
+        }
+
+        if (reviewEntity.getRating() == null || reviewEntity.getRating() < 1 || reviewEntity.getRating() > 5) {
+            throw new AppException(ErrorCode.REVIEW_RATING_INVALID);
+        }
+
         var authentication = SecurityContextHolder.getContext().getAuthentication();
 
         String userName = authentication.getName();
         UserEntity user = userRepository.findByUserName(userName);
 
         reviewEntity.setUserEntity(user);
+
+        if (reviewEntity.getProduct() != null && reviewEntity.getProduct().getProductId() != null) {
+            ProductEntity product = productService.findOne(reviewEntity.getProduct().getProductId());
+            reviewEntity.setProduct(product);
+        } else {
+            reviewEntity.setProduct(null);
+        }
 
         return reviewRepository.save(reviewEntity);
     }
@@ -102,11 +118,13 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
-    public List<ReviewEntity> getMyReviews() {
-        // Lấy username từ SecurityContext → tra user → trả về reviews của user đó
-        String userName = SecurityContextHolder.getContext().getAuthentication().getName();
-        UserEntity user = userRepository.findByUserName(userName);
-        return reviewRepository.findByUserEntity(user);
+    public List<ReviewEntity> findByProductId(UUID productId) {
+        return reviewRepository.findByProductProductId(productId);
+    }
+
+    @Override
+    public List<ReviewEntity> findByUserName(String userName) {
+        return reviewRepository.findByUserEntityUserName(userName);
     }
 
 }

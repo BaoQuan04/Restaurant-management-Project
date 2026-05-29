@@ -2,7 +2,6 @@ package com.project.restaurant.services;
 
 import com.project.restaurant.domain.dto.request.OrderStatusChangeRequest;
 import com.project.restaurant.domain.entities.OrderEntity;
-import org.springframework.data.domain.Page;
 
 import java.util.List;
 import java.util.UUID;
@@ -12,9 +11,6 @@ public interface OrderService {
     OrderEntity createOrder(OrderEntity orderEntity);
 
     List<OrderEntity> findAll();
-
-    Page<OrderEntity> findAllPaged(int page, int size);
-    Page<OrderEntity> searchOrders(com.project.restaurant.domain.enumEntity.OrderStatus status, String keyword, int page, int size);
 
     OrderEntity findOne(UUID orderId);
 

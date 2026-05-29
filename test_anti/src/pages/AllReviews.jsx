@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import './AllReviews.css';
 
-const SORT_OPTIONS = ['Newest', 'Highest Rated', 'Lowest Rated', 'Most Helpful'];
+const SORT_OPTIONS = ['Mới nhất', 'Đánh giá cao nhất', 'Đánh giá thấp nhất', 'Hữu ích nhất'];
 const PAGE_SIZE = 4;
 
 function StarDisplay({ rating, size = 16, interactive = false, onRate }) {
@@ -56,7 +56,7 @@ function ReviewCard({ review }) {
             <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/>
             <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>
           </svg>
-          Helpful ({count})
+          Hữu ích ({count})
         </button>
       </div>
     </div>
@@ -76,7 +76,7 @@ function mapReview(r, idx) {
 }
 
 export default function AllReviews({ item, reviews = [], onBack, onBackToDetail }) {
-  const [sortBy, setSortBy] = useState('Newest');
+  const [sortBy, setSortBy] = useState('Mới nhất');
   const [filterStar, setFilterStar] = useState(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -97,8 +97,8 @@ export default function AllReviews({ item, reviews = [], onBack, onBackToDetail 
 
   // Sort + filter
   const sorted = [...mappedReviews].sort((a, b) => {
-    if (sortBy === 'Highest Rated') return b.rating - a.rating;
-    if (sortBy === 'Lowest Rated')  return a.rating - b.rating;
+    if (sortBy === 'Đánh giá cao nhất') return b.rating - a.rating;
+    if (sortBy === 'Đánh giá thấp nhất')  return a.rating - b.rating;
     return 0; // Newest – giữ thứ tự gốc từ API
   });
   const filtered = filterStar ? sorted.filter(r => r.rating === filterStar) : sorted;
@@ -110,16 +110,16 @@ export default function AllReviews({ item, reviews = [], onBack, onBackToDetail 
       <div className="ar-page-header">
         <div className="ar-page-header-inner">
           <div>
-            <h1 className="ar-page-title">Customer Feedback</h1>
-            <p className="ar-page-subtitle">Monitor and respond to what customers are saying about Viet Green</p>
+            <h1 className="ar-page-title">Phản hồi của khách hàng</h1>
+            <p className="ar-page-subtitle">Theo dõi các đánh giá của khách hàng về Viet Green</p>
           </div>
           {/* Breadcrumb nav */}
           <nav className="ar-breadcrumb">
-            <button className="ar-bread-link" onClick={onBack}>Menu</button>
+            <button className="ar-bread-link" onClick={onBack}>Thực đơn</button>
             <span className="ar-bread-sep">›</span>
             <button className="ar-bread-link" onClick={onBackToDetail}>{item?.name ?? 'Chi tiết món'}</button>
             <span className="ar-bread-sep">›</span>
-            <span className="ar-bread-current">All Reviews</span>
+            <span className="ar-bread-current">Tất cả đánh giá</span>
           </nav>
         </div>
       </div>
@@ -129,10 +129,10 @@ export default function AllReviews({ item, reviews = [], onBack, onBackToDetail 
         {/* LEFT: rating summary */}
         <aside className="ar-sidebar">
           <div className="ar-sidebar-card">
-            <p className="ar-avg-label">AVERAGE RATING</p>
+            <p className="ar-avg-label">ĐIỂM TRUNG BÌNH</p>
             <p className="ar-avg-number">{avgRating}</p>
             <StarDisplay rating={avgRating} size={22} />
-            <p className="ar-avg-sub">Based on {reviewCount.toLocaleString()} reviews</p>
+            <p className="ar-avg-sub">Dựa trên {reviewCount.toLocaleString('vi-VN')} đánh giá</p>
 
             <div className="ar-bars">
               {ratingBreakdown.map(({ star, pct }) => (
@@ -152,7 +152,7 @@ export default function AllReviews({ item, reviews = [], onBack, onBackToDetail 
 
             {filterStar && (
               <button className="ar-clear-filter" onClick={() => setFilterStar(null)}>
-                ✕ Clear filter
+                ✕ Xóa bộ lọc
               </button>
             )}
           </div>
@@ -163,9 +163,9 @@ export default function AllReviews({ item, reviews = [], onBack, onBackToDetail 
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
               </svg>
-              Insight
+              Gợi ý
             </p>
-            <p className="ar-insight-text">Positive sentiment is up 12% compared to last month. Most customers praise the "authentic" taste and "fresh ingredients".</p>
+            <p className="ar-insight-text">Phản hồi tích cực tăng 12% so với tháng trước. Khách hàng thường khen hương vị chuẩn Việt và nguyên liệu tươi.</p>
           </div>
         </aside>
 
@@ -174,8 +174,8 @@ export default function AllReviews({ item, reviews = [], onBack, onBackToDetail 
           {/* Toolbar */}
           <div className="ar-toolbar">
             <h2 className="ar-section-title">
-              Recent Feedback
-              {filterStar && <span className="ar-filter-badge">{filterStar}★ only</span>}
+              Phản hồi gần đây
+              {filterStar && <span className="ar-filter-badge">Chỉ {filterStar}★</span>}
             </h2>
             <div className="ar-toolbar-right">
               {/* Filter button */}
@@ -187,7 +187,7 @@ export default function AllReviews({ item, reviews = [], onBack, onBackToDetail 
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
                   </svg>
-                  Filter
+                  Lọc
                 </button>
                 {filterOpen && (
                   <div className="ar-filter-dropdown">
@@ -198,12 +198,12 @@ export default function AllReviews({ item, reviews = [], onBack, onBackToDetail 
                         onClick={() => { setFilterStar(filterStar === s ? null : s); setFilterOpen(false); }}
                       >
                         <StarDisplay rating={s} size={13} />
-                        <span>{s} star{s > 1 ? 's' : ''}</span>
+                        <span>{s} sao</span>
                       </button>
                     ))}
                     {filterStar && (
                       <button className="ar-filter-opt clear" onClick={() => { setFilterStar(null); setFilterOpen(false); }}>
-                        ✕ Clear filter
+                        ✕ Xóa bộ lọc
                       </button>
                     )}
                   </div>
@@ -211,7 +211,7 @@ export default function AllReviews({ item, reviews = [], onBack, onBackToDetail 
               </div>
               {/* Sort */}
               <div className="ar-sort-wrap">
-                <span className="ar-sort-label">Sort by:</span>
+                <span className="ar-sort-label">Sắp xếp:</span>
                 <select
                   className="ar-sort-select"
                   value={sortBy}
@@ -241,12 +241,12 @@ export default function AllReviews({ item, reviews = [], onBack, onBackToDetail 
                     className="ar-load-more-btn"
                     onClick={() => setVisibleCount(c => c + PAGE_SIZE)}
                   >
-                    Load More Reviews
+                    Xem thêm đánh giá
                   </button>
                 </div>
               )}
               {visibleCount >= filtered.length && filtered.length > PAGE_SIZE && (
-                <p className="ar-all-loaded">— All {filtered.length} reviews shown —</p>
+                <p className="ar-all-loaded">— Đã hiển thị tất cả {filtered.length} đánh giá —</p>
               )}
             </>
           )}

@@ -4,6 +4,7 @@ import com.project.restaurant.domain.enumEntity.ProductStatus;
 import com.project.restaurant.domain.enumEntity.ProductUnit;
 import com.project.restaurant.exception.ErrorCode;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -40,7 +41,7 @@ public class ProductDto{
 
     private CategoryDto category;
 
-    @NotNull(message = "PRODUCT_INGREDIENTS_NOT_BLANK")
+    @NotEmpty(message = "PRODUCT_INGREDIENTS_NOT_BLANK")
     private List<ProductIngredientDto> productIngredients;
 
 }

@@ -3,7 +3,6 @@ package com.project.restaurant.services;
 import com.project.restaurant.domain.dto.request.ReservationStatusChangeRequest;
 import com.project.restaurant.domain.entities.ReservationEntity;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -13,8 +12,6 @@ public interface ReservationService {
     ReservationEntity createReservation(ReservationEntity reservationEntity);
 
     List<ReservationEntity> findAll();
-
-    Page<ReservationEntity> findAllPaged(int page, int size);
 
     ReservationEntity findOne(UUID reservationId);
 

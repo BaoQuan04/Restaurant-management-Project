@@ -32,18 +32,17 @@ public class ReviewEntity {
     @Column(name = "image_url")
     private String imageUrl;
 
-    // Số sao đánh giá (1-5). ddl-auto=update tự thêm cột khi restart
     @Column(name = "rating")
     private Integer rating;
 
-//    @ManyToOne
-//    @JoinColumn(name = "product_id", nullable = false)
-//    @JsonBackReference
-//    private ProductEntity product;
+    @ManyToOne
+    @JoinColumn(name = "product_id", nullable = true)
+    @JsonBackReference("product-reviews")
+    private ProductEntity product;
 
     @ManyToOne
     @JoinColumn(name = "user_id", nullable = false)
-    @JsonBackReference
+    @JsonBackReference("user-reviews")
     private UserEntity userEntity;
 
 

@@ -4,17 +4,118 @@
 
 ---
 
+## [2026-05-29 #3] – ProfilePage: gộp tab "Lịch sử đặt món" vào "Lịch sử đặt bàn", hiển thị đơn trong modal Chi tiết
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/ProfilePage.jsx`
+- **Xóa** tab "Lịch sử đặt món" (button `tab-orders` và block render `activeTab === 'orders'`)
+- **Xóa** component `OrderHistoryTab` (không còn dùng)
+- **Sửa** `useEffect` của tab history: fetch song song `api.reservations.getMyReservations()` + `api.orders.getMy()` thay vì chỉ fetch reservations
+- **Thêm** state `orders` + `detailOrders` vào `ProfilePage`
+- **Thêm** `orderMap` useMemo: map `tableId → Order[]` để tìm đơn liên kết với mỗi reservation
+- **Sửa** nút "Chi tiết": gọi `setDetailRes(res)` + `setDetailOrders(linkedOrders)` → truyền orders vào modal
+- **Sửa** `<ReservationDetailModal>`: thêm prop `orders` và reset `detailOrders` khi đóng
+
+#### `src/pages/ProfilePage.jsx` – `ReservationDetailModal`
+- **Thêm** prop `orders = []` thay vì đọc từ `res.orders` (field này luôn rỗng vì API reservation không trả về orders)
+- **Sửa** section "DANH SÁCH MÓN ĐÃ ĐẶT": render theo danh sách `orders` prop:
+  - Mỗi đơn (`prof-detail-order-block`) hiển thị: mã đơn rút gọn `#XXXXXXXX`, badge trạng thái, tổng tiền (căn phải), bảng món (STT / Tên / SL)
+  - Nhiều đơn → nhiều block, phân tách bằng `border-bottom`
+  - Chưa có đơn → "Không có đơn đặt món nào."
+
+#### `src/pages/ProfilePage.css`
+- **Thêm** `.prof-detail-order-block`, `.prof-detail-order-meta`, `.prof-detail-order-id`, `.prof-detail-order-total` cho layout đơn hàng trong modal
+- **Xóa** CSS inline-card cũ: `.prof-res-orders-wrap`, `.prof-res-order-card`, `.prof-res-order-*` (không còn dùng)
+- **Revert** `flex-wrap: wrap` trên `.prof-res-card` (chỉ giữ ở media query mobile)
+
+---
+
+## [2026-05-29 #2] – FoodDetail: xóa reviews, thêm gợi ý món; HomePage: xóa rating; ProfilePage: tab lịch sử đặt món nối với reservation
+
+### Frontend (`test_anti/`)
+
+#### `src/components/FoodDetail.jsx`
+- **Xóa** toàn bộ phần đánh giá (`Customer Reviews`, `Rating Summary Card`, `StarDisplay`, `mapReview`)
+- **Xóa** rating pill trong info header (giá trị luôn là fallback 4.8 vì sản phẩm không có field `rating` từ BE)
+- **Thêm** section **"Gợi ý món"** thay thế phần dưới:
+  - Hiển thị tối đa 4 card dạng sig-card (giống Signature Selection ở HomePage)
+  - Mỗi card: ảnh (padding-top 72%), tên, mô tả (clamp 2 dòng), giá VND, tag "Hết hàng" nếu `OUT_OF_STOCK`
+  - Click vào card → điều hướng đến trang chi tiết món đó
+  - Không hiển thị section nếu `suggestedItems` rỗng
+- **Thay đổi props:** bỏ `reviews`, `onViewAllReviews`; thêm `suggestedItems = []`, `onSuggestedClick`
+
+#### `src/components/FoodDetail.css`
+- **Xóa** toàn bộ CSS của reviews và rating summary (`.reviews-section`, `.review-card`, `.rating-summary-card`, `.rating-bars`, `.bar-*`, v.v.)
+- **Xóa** `.detail-bottom` grid layout (không còn 2 cột)
+- **Thêm** `.suggested-section`, `.suggested-header`, `.suggested-eyebrow`, `.suggested-title`
+- **Thêm** `.suggested-grid` — 4 cột trên desktop, 2 cột trên tablet/mobile
+- **Thêm** các class card `.fd-sig-card`, `.fd-sig-img-wrap`, `.fd-sig-img`, `.fd-sig-tag`, `.fd-sig-body`, `.fd-sig-name`, `.fd-sig-desc`, `.fd-sig-price` — sao chép visual từ `.sig-card` của HomePage
+
+#### `src/App.jsx` — `DetailPageRoute`
+- **Thay** state `reviews` → `suggestedItems`
+- **Xóa** bước fetch `api.reviews.getByProduct(itemId)`
+- **Thêm** logic fetch suggested items:
+  - Gọi song song `api.products.getByCategory(categoryId)` + `api.products.getAll()`
+  - Ưu tiên fill từ cùng category trước (loại trừ món hiện tại)
+  - Nếu chưa đủ 4 → fill thêm từ `getAll()` cho đủ 4 món
+  - `categoryId` lấy từ `p.category?.categoryId` trong response `getById`
+- **Cập nhật** props truyền vào `<FoodDetail>`: bỏ `reviews`, `onViewAllReviews`; thêm `suggestedItems`, `onSuggestedClick={(id) => navigate('/menu/${id}')}`
+
+---
+
+#### `src/pages/HomePage.jsx`
+- **Xóa** phần hiển thị rating (`sig-card-rating` div với icon sao và số điểm) khỏi mỗi sig-card trong "Signature Selection"
+- **Xóa** field `rating: item.rating ?? 4.5` khỏi `mapMenuDish()`
+
+#### `src/pages/HomePage.css`
+- **Xóa** CSS class `.sig-card-rating`
+
+---
+
+#### `src/pages/ProfilePage.jsx`
+- **Thêm** import `useMemo`
+- **Mở rộng** `STATUS_CONFIG`: bổ sung các trạng thái còn thiếu
+  - Reservation: `ARRIVED` (tím), `NO_SHOW` (xám)
+  - Order: `PREPARE` (xanh dương), `AWAITING_PAYMENT` (cam), `PAID` (xanh lá)
+- **Thêm** component `OrderHistoryTab`:
+  - Fetch song song `api.orders.getMy()` + `api.reservations.getMyReservations()`
+  - Build `resMap: { tableId → reservation }` bằng `useMemo` — ưu tiên status COMPLETED > ARRIVED > CONFIRMED > PENDING
+  - Mỗi order card hiển thị:
+    - Tên bàn + badge trạng thái order
+    - Mã đơn rút gọn `#XXXXXXXX`
+    - Preview 2 món đầu (tên × số lượng · giá) + "+X món khác"
+    - Tổng cộng
+    - **Dòng nối màu xanh lá** nếu tìm thấy reservation cùng tableId: ngày giờ đặt bàn · số khách · badge trạng thái reservation
+- **Thêm** tab button "Lịch sử đặt món" (icon túi mua hàng) vào thanh tabs
+- **Thêm** section render `activeTab === 'orders'` gọi `<OrderHistoryTab />`
+
+#### `src/pages/ProfilePage.css`
+- **Thêm** CSS cho order history: `.prof-order-list`, `.prof-order-card` (hover shadow), `.prof-order-header`, `.prof-order-title-row`, `.prof-order-table`, `.prof-order-id`, `.prof-order-items` (nền xám nhạt), `.prof-order-item-row`, `.prof-order-item-name`, `.prof-order-item-qty`, `.prof-order-item-price`, `.prof-order-extra`, `.prof-order-total`, `.prof-order-res-link` (nền xanh lá nhạt, border xanh), `.prof-order-res-text`
+
+---
+
+*Cập nhật lần cuối: 2026-05-29*
+
+---
+
 ## [2026-05-29] – Fix menu không hiển thị khi chưa đăng nhập + kết nối API chỉnh sửa hồ sơ
 
 ### Backend (`restaurant/`)
 
 #### `configuration/SecurityConfig.java`
-- **Fix** `PUBLIC_UNAUTHORIZE_ENDPOINT`: thêm 3 pattern còn thiếu vào danh sách GET public
+- **Fix** `PUBLIC_UNAUTHORIZE_ENDPOINT`: thêm các pattern còn thiếu vào danh sách GET public
   - `"/categories"` — danh sách danh mục
   - `"/products/category/*"` — sản phẩm theo danh mục (có phân trang)
   - `"/products/*"` — chi tiết sản phẩm theo ID
-- **Nguyên nhân gốc:** Chỉ có `/products` (danh sách có phân trang) được khai báo public. Ba endpoint còn lại trả `401` với khách chưa đăng nhập → trang Menu chỉ hiện đúng tab "Tất cả", không hiện được các tab danh mục, không load được sản phẩm khi chọn danh mục, không vào được trang chi tiết món
+  - `"/reviews"` — danh sách đánh giá (hiển thị ở Homepage)
+  - `"/reviews/*"` — chi tiết đánh giá theo ID
+- **Nguyên nhân gốc:** Chỉ có `/products` được khai báo public. Các endpoint còn lại trả `401` với khách chưa đăng nhập → trang Menu chỉ hiện tab "Tất cả", không load được danh mục, sản phẩm theo category, chi tiết món; Homepage không hiện reviews
 - **Thêm** comment giải thích pattern matching của `requestMatchers`
+
+#### `controller/ProductController.java`
+- **Comment out** `@PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")` trên `GET /products/category/{categoryId}`
+- **Nguyên nhân gốc:** `@PreAuthorize` chạy SAU SecurityConfig filter — dù đã `permitAll()` trong SecurityConfig, annotation này vẫn từ chối request không có role, trả về `{"code":1007,"message":"You do not have that permission"}`. Hai GET endpoint kia (`/products`, `/products/{id}`) đã comment out `@PreAuthorize` từ trước nên không bị ảnh hưởng
 
 ---
 
@@ -1763,97 +1864,3 @@ Nhấn vào bàn bất kỳ trong sơ đồ `/admin/reservations` không có ph�
 - **Xóa** nút "Đặt thêm" (chức năng trùng với nút "Đóng" mới)
 
 *Cập nhật lần cuối: 2026-05-27*
-
-### [2026-05-29] Fix Hibernate Validation Bug (@NotBlank -> @NotNull)
-
-**Backend:**
-- **Sửa** annotation từ @NotBlank thành @NotNull cho trường quantity (kiểu Double) trong IngredientDto.java.
-- **Sửa** annotation từ @NotBlank thành @NotNull cho các trường unitName (Enum), status (Enum), price (Long), và productIngredients (List) trong ProductDto.java.
-- **Mô tả lỗi khắc phục:** Khắc phục lỗi HV000030: No validator could be found for constraint 'jakarta.validation.constraints.NotBlank' do việc sử dụng @NotBlank (vốn chỉ dành cho String) cho các kiểu dữ liệu không phải chuỗi như số, Enum, List.
-
-### [2026-05-29] Cải thiện UX phần Thêm hình ảnh món ăn (Admin)
-
-**Frontend:**
-- **Sửa** component DishModal trong AdminMenuManagement.jsx.
-- **Xóa** nút tải ảnh lên từ máy tính (nút "Thay hình ảnh" bằng file local) vì ảnh dạng lob: chỉ lưu được cục bộ trong session và sẽ mất đi khi tải lại trang do BE hiện tại chưa hỗ trợ API upload ảnh.
-- **Thêm** hướng dẫn người dùng nhập trực tiếp URL ảnh (VD: https://lypham.vn/wp-content/uploads/2024/09/cach-lam-tra-dao-cam-sa.jpg) vào ô text input để ảnh có thể lưu và hiển thị vĩnh viễn trên server.
-
-### [2026-05-29] Fix lỗi cập nhật sản phẩm (Method Not Supported)
-
-**Frontend:**
-- **Sửa** gọi API từ pi.products.update (PUT) sang pi.products.patch (PATCH) trong hàm lưu của trang quản lý món ăn (AdminMenuManagement.jsx).
-- **Mô tả lỗi khắc phục:** Khi người dùng lưu chỉnh sửa món ăn (không phải tạo mới), Frontend dùng phương thức PUT nhưng trong Backend, endpoint PUT /products/{productId} đã bị comment out (tắt) và chỉ hỗ trợ PATCH. Điều này gây ra lỗi HttpRequestMethodNotSupportedException: Request method 'PUT' is not supported. Đã đổi Frontend sử dụng PATCH để đồng bộ.
-
-### [2026-05-29] Bổ sung tính năng Sửa & Xóa Danh mục (Category)
-
-**Frontend:**
-- **Thêm** tính năng Sửa tên danh mục: Khi click vào icon ✏️ cạnh tên danh mục, danh mục sẽ biến thành ô input để Admin có thể nhập lại tên mới và bấm lưu (gọi API PATCH /categories/{categoryId}).
-- **Thêm** tính năng Xóa danh mục: Khi click vào icon 🗑️, hiển thị hộp thoại xác nhận và tiến hành xóa (gọi API DELETE /categories/{categoryId}).
-- **Sửa** giao diện component CategoryTabs trong AdminMenuManagement.jsx: 
-  - Chuyển đổi từ utton sang cấu trúc div flex để hiển thị được tên danh mục kèm 2 nút sửa/xóa tương ứng cho mỗi item.
-  - Tích hợp inline-style giúp giữ nguyên trải nghiệm UI cũ nhưng linh hoạt hơn.
-
-### [2026-05-29] Khắc phục lỗi hiển thị menu Sửa/Xóa danh mục
-
-**Frontend:**
-- **Sửa** component CategoryTabs trong AdminMenuManagement.jsx.
-- **Khắc phục lỗi:** Xóa thuộc tính overflow-x: auto (cuộn ngang) và thay bằng lex-wrap: wrap để các danh mục tự động xuống dòng nếu quá dài. Đồng thời, thêm khoảng trống (padding-bottom: 42px) bên dưới thanh danh mục.
-- **Kết quả:** Giờ đây khi đưa chuột vào danh mục, menu Sửa/Xóa sẽ hiện ra ngay lập tức mà không bị che khuất và cũng không bắt buộc người dùng phải cuộn chuột bên trong thanh tab mới thấy được nút. Danh sách món ăn đã được dời xuống một khoảng nhỏ để chừa chỗ hiển thị hoàn hảo.
-
-### [2026-05-29] Cải thiện UI: Chuyển nút Thêm món mới lên Toolbar
-
-**Frontend:**
-- **Sửa** component AdminMenuManagement.jsx.
-- **Thay đổi:** 
-  - Đã xóa thẻ card "Thêm món mới" to và rỗng nằm cuối danh sách món ăn.
-  - Thay vào đó, chuyển thành một nút bấm gọn gàng "Thêm món mới" ➕ và đặt ở góc trên bên phải của phần Quản lý thực đơn (ngang hàng với thanh chứa các danh mục Category).
-- **Tối ưu Layout:** Giới hạn lại kích thước của khu vực danh mục (lex: 1, min-width: 0), đồng thời không cho phép danh mục tràn qua đè lên nút "Thêm món mới" (lex-shrink: 0). Hai thành phần giờ đây có thể cùng hiển thị gọn gàng trên cùng một thanh Toolbar.
-
-### [2026-05-29] Phục hồi thanh cuộn ngang cho Danh mục
-
-**Frontend:**
-- **Sửa** component CategoryTabs trong AdminMenuManagement.jsx.
-- **Thay đổi:** 
-  - Đưa thanh quản lý danh mục (Category) trở về dạng kéo cuộn ngang (overflow-x: auto, lex-wrap: nowrap) theo đúng yêu cầu thay vì dàn trải xuống dòng như trước.
-  - Vẫn giữ nguyên khoảng trống bên dưới (padding-bottom) nên khi hover vào danh mục, menu Sửa/Xóa vẫn sẽ hiện ra bình thường mà không bị che khuất bởi mép của thanh cuộn.
-
-### [2026-05-29] Điều chỉnh giao diện Menu Category (Chuyển nút chức năng lên trên)
-
-**Frontend:**
-- **Sửa** component CategoryTabs trong AdminMenuManagement.jsx.
-- **Thay đổi:** 
-  - **Chuyển nút lên trên:** Menu chứa nút Sửa/Xóa bây giờ sẽ bay nổi lên phía trên (ottom: 100%) thay vì ở dưới khi hover vào, giúp tránh chiếm mất khoảng không gian bên dưới danh mục.
-  - **Kéo thanh cuộn lại gần:** Bỏ khoảng padding trống dư thừa ở dưới, giúp thanh scroll cuộn ngang (nếu có) bám sát ngay dưới phần danh mục như nguyên bản.
-  - **Giới hạn chiều dài:** Đặt max-width: 850px cho khung danh mục để nó hiển thị ngắn lại (vừa phải tới khoảng mục Người dùng bên trên) và luôn chừa một khoảng an toàn rõ ràng, không bao giờ lan quá dài về phía nút Thêm món mới bên phải.
-
-### [2026-05-29] Thực hiện phân trang Server-Side cho User và Transaction
-
-**Backend:**
-- **Nâng cấp** UserRepository từ CrudRepository lên JpaRepository để hỗ trợ Pageable.
-- **Thêm** phương thức indAllPaged(int page, int size) vào UserService và UserServiceImpl.
-- **Cập nhật** endpoint GET /users để nhận ?page=&size= và trả về Page<UserDto> thay vì List<UserDto>.
-- **Thêm** endpoint mới GET /transactions cho ADMIN, trả về Page<TransactionDto> phân trang, sắp xếp theo paymentTime mới nhất.
-
-**Frontend:**
-- **Cập nhật** AdminUserManagement.jsx chuyển từ client-side pagination sang server-side pagination (gọi API với ?page=&size=). State 	otalPages và 	otalElements lấy từ response.
-- **Thêm** trang mới AdminTransactionManagement.jsx: Giao diện bảng quản lý giao dịch cho Admin với phân trang server-side, tìm kiếm trang hiện tại, thống kê nhanh (tổng GD, GD thành công, tổng thu).
-- **Cập nhật** piService.js: Bổ sung pi.users.getAll(page, size) và pi.transactions.getAll(page, size).
-- **Thêm** route /admin/transactions vào App.jsx và nav link "Giao dịch" vào AdminShell.jsx.
-
-### [2026-05-29] Hiển thị Username trong Quản lý Giao dịch
-
-**Backend:**
-- **Thêm trường userName** vào TransactionDto.java.
-- **Cập nhật** TransactionMapper.java thêm annotation @Mapping(source = "user.userName", target = "userName") để map username từ entity sang dto.
-
-**Frontend:**
-- **Cập nhật** AdminTransactionManagement.jsx:
-  - Thêm tính năng tìm kiếm (search) theo userName.
-  - Thêm cột **Người dùng** vào bảng hiển thị giao dịch.
-
-### [2026-05-29] Khôi phục Client-Side Pagination để hỗ trợ Tìm kiếm
-
-**Frontend:**
-- **Sửa** AdminUserManagement.jsx và AdminTransactionManagement.jsx: 
-  - Khôi phục lại logic **phân trang ở phía client** (Client-side pagination). API sẽ fetch tất cả (hoặc số lượng lớn 10000 bản ghi) một lần.
-  - Điều này giải quyết triệt để lỗi "tìm kiếm bị phân trang che mất", giúp ô Search có thể lọc và tìm ra kết quả trên **toàn bộ dữ liệu** thay vì chỉ trên 10 dòng của trang hiện tại.

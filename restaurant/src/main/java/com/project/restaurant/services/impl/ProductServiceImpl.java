@@ -10,6 +10,8 @@ import com.project.restaurant.repositories.ProductRepository;
 import com.project.restaurant.services.CategoryService;
 import com.project.restaurant.services.IngredientService;
 import com.project.restaurant.services.ProductService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
@@ -74,27 +76,8 @@ public class ProductServiceImpl implements ProductService {
     @PreAuthorize("hasRole('ADMIN')")
     public ProductEntity fullUpdate(ProductEntity productEntity) {
 
-        if(!productRepository.existsById(productEntity.getProductId())){
+        if(!productRepository.existsByName(productEntity.getName())){
             throw new AppException(ErrorCode.PRODUCT_NOT_EXISTED);
-        }
-
-        if(productEntity.getCategory() != null && productEntity.getCategory().getCategoryId() != null){
-            CategoryEntity category = categoryService.findById(productEntity.getCategory().getCategoryId());
-            productEntity.setCategory(category);
-        } else {
-            throw new AppException(ErrorCode.CATEGORY_NOT_EXISTED);
-        }
-
-        List<ProductIngredientEntity> ingredients = productEntity.getProductIngredients();
-        if(ingredients != null){
-            for(ProductIngredientEntity item : ingredients){
-                if(!ingredientService.isExists(item.getIngredient().getIngredientId())){
-                    throw new AppException(ErrorCode.INGREDIENT_NOT_EXISTED);
-                }
-                item.setProduct(productEntity);
-            }
-        } else {
-            throw new AppException(ErrorCode.PRODUCT_INGREDIENTS_NOT_BLANK);
         }
 
         return productRepository.save(productEntity);
@@ -174,5 +157,28 @@ public class ProductServiceImpl implements ProductService {
         }
 
         return productRepository.findByCategory_CategoryId(categoryId);
+    }
+
+    /**
+     * Phân trang toàn bộ sản phẩm.
+     * PageRequest.of(page, size) → Spring sinh SQL: SELECT ... LIMIT size OFFSET (page * size)
+     * Ví dụ: page=0, size=12 → lấy 12 món đầu tiên
+     *        page=1, size=12 → bỏ qua 12 món đầu, lấy 12 món tiếp theo
+     */
+    @Override
+    public Page<ProductEntity> findAllPaged(int page, int size) {
+        return productRepository.findAll(PageRequest.of(page, size));
+    }
+
+    /**
+     * Phân trang sản phẩm theo category.
+     * Kết hợp WHERE category_id = ? với LIMIT/OFFSET — Spring tự xử lý.
+     */
+    @Override
+    public Page<ProductEntity> findByCategoryPaged(UUID categoryId, int page, int size) {
+        if (!categoryService.isExists(categoryId)) {
+            throw new AppException(ErrorCode.CATEGORY_NOT_EXISTED);
+        }
+        return productRepository.findByCategory_CategoryId(categoryId, PageRequest.of(page, size));
     }
 }

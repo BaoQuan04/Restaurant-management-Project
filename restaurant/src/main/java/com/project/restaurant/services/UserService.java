@@ -19,7 +19,6 @@ public interface UserService {
     UserEntity partialUpdate(UserEntity userEntity);
 
     UserEntity partialUpdate(UUID userId, UserEntity userEntity);
-
     void delete(UUID userId);
 
     UserEntity getMyInfo();

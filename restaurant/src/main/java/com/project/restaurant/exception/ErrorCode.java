@@ -64,7 +64,6 @@ public enum ErrorCode {
     REVIEW_NOT_EXISTED(5002, "Review not existed", HttpStatus.NOT_FOUND),
     REVIEW_TITLE_INVALID(5003, "Review Title must not be blank and maximum 100 characters", HttpStatus.BAD_REQUEST),
     REVIEW_COMMENT_INVALID(5004, "Review Comment must not be blank and maximum 1000 characters", HttpStatus.BAD_REQUEST),
-    REVIEW_RATING_INVALID(5005, "Review Rating must be between 1 and 5", HttpStatus.BAD_REQUEST),
 
     //=========================ORDER_ITEM======================================
     ORDER_ITEM_EXISTED(6001, "OrderItem Existed", HttpStatus.BAD_REQUEST),

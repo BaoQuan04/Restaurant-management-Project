@@ -281,7 +281,7 @@ const users = {
   /** Lấy thông tin cá nhân của user đang đăng nhập */
   getMyInfo: () => request('GET', '/users/myInfo'),
 
-  /** Cập nhật thông tin cá nhân */
+  /** Cập nhật thông tin cá nhân: { displayName, email, phone } */
   update: (data) => request('PATCH', '/users', data),
 
   /** Lấy danh sách tất cả user (cần ADMIN) */

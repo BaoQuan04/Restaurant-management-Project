@@ -1,9 +1,9 @@
 package com.project.restaurant.domain.dto;
 
 
-import com.project.restaurant.domain.entities.ProductEntity;
 import com.project.restaurant.exception.ErrorCode;
-import jakarta.persistence.*;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -31,12 +31,10 @@ public class ReviewDto {
 
     private String imageUrl;
 
-    @jakarta.validation.constraints.NotNull(message = "REVIEW_RATING_INVALID")
-    @jakarta.validation.constraints.Min(value = 1, message = "REVIEW_RATING_INVALID")
-    @jakarta.validation.constraints.Max(value = 5, message = "REVIEW_RATING_INVALID")
+    // Số sao (1-5); nullable khi patch chỉ update title/comment
+    @Min(value = 1, message = "REVIEW_RATING_INVALID")
+    @Max(value = 5, message = "REVIEW_RATING_INVALID")
     private Integer rating;
-
-    private ProductDto product;
 
     private UserDto userDto;
 

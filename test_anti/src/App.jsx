@@ -258,11 +258,23 @@ function DetailPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
   const { itemId } = useParams();
   const navigate = useNavigate();
   const [item, setItem] = useState(null);
-  const [reviews, setReviews] = useState([]);
+  const [suggestedItems, setSuggestedItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setTimeout(() => setLoading(true), 0);
+    setLoading(true);
+    setSuggestedItems([]);
+
+    const mapProduct = p => ({
+      id: p.productId,
+      name: p.name,
+      price: p.price,
+      image: p.imageUrl,
+      description: p.description,
+      status: p.status,
+    });
+
+    let categoryId = null;
     api.products.getById(itemId)
       .then(p => {
         setItem({
@@ -275,10 +287,31 @@ function DetailPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
           unit: p.unit,
           status: p.status,
         });
-        // Fetch reviews cùng lúc
-        return api.reviews.getByProduct(itemId);
+        categoryId = p.category?.categoryId;
+        return Promise.all([
+          categoryId ? api.products.getByCategory(categoryId) : Promise.resolve([]),
+          api.products.getAll(),
+        ]);
       })
-      .then(data => setReviews(Array.isArray(data) ? data : []))
+      .then(([catItems, allItems]) => {
+        const seen = new Set([itemId]);
+        const result = [];
+        for (const p of (Array.isArray(catItems) ? catItems : [])) {
+          if (!seen.has(p.productId) && result.length < 4) {
+            seen.add(p.productId);
+            result.push(mapProduct(p));
+          }
+        }
+        if (result.length < 4) {
+          for (const p of (Array.isArray(allItems) ? allItems : [])) {
+            if (!seen.has(p.productId) && result.length < 4) {
+              seen.add(p.productId);
+              result.push(mapProduct(p));
+            }
+          }
+        }
+        setSuggestedItems(result);
+      })
       .catch(() => { })
       .finally(() => setLoading(false));
   }, [itemId]);
@@ -311,12 +344,12 @@ function DetailPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
       <Navbar currentPage="menu" currentUser={currentUser} onLoginSuccess={onLoginSuccess} onLogout={onLogout} />
       <FoodDetail
         item={item}
-        reviews={reviews}
+        suggestedItems={suggestedItems}
         onBack={() => navigate('/menu')}
         onAddToCart={cart.addToCart}
         cartCount={cart.totalCount}
         onCartClick={() => cart.setCartOpen(true)}
-        onViewAllReviews={() => navigate(`/menu/${itemId}/reviews`)}
+        onSuggestedClick={(id) => navigate(`/menu/${id}`)}
       />
       <CartFloating cart={cart} />
       {cart.cartOpen && <Cart items={cart.cartItems} onClose={() => cart.setCartOpen(false)} onRemove={cart.removeFromCart} onClear={cart.clearCart} onOrder={cart.placeOrder} />}

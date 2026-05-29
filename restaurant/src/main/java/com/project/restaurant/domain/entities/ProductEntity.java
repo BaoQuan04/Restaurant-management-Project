@@ -37,7 +37,7 @@ public class ProductEntity {
     @Column(name = "status", nullable = false)
     private ProductStatus status;
 
-    @Column(name = "image_url", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "image_url",nullable = false)
     private String imageUrl;
 
     @Column(name = "price",nullable = false)
@@ -50,9 +50,9 @@ public class ProductEntity {
     @JoinColumn(name = "category_id")
     private CategoryEntity category;
 
-    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
-    @JsonManagedReference("product-reviews")
-    private List<ReviewEntity> reviews;
+//    @OneToMany(mappedBy = "product")
+//    @JsonManagedReference("products-reivews")
+//    private List<ReviewEntity> reviews;
 
     @OneToMany(mappedBy = "product",cascade = CascadeType.ALL,orphanRemoval = true)
     @JsonManagedReference("product-ingredients")

@@ -52,6 +52,20 @@ public class ReviewController {
 
     //=====================READ==============================
 
+    // Trả về danh sách review của user đang đăng nhập
+    @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
+    @GetMapping(path = "/reviews/my")
+    public ResponseEntity<ApiResponse<List<ReviewDto>>> getMyReviews() {
+        List<ReviewEntity> reviews = reviewService.getMyReviews();
+        return new ResponseEntity<>(ApiResponse.<List<ReviewDto>>
+                builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(reviews.stream().map(reviewMapper::mapTo).toList())
+                .build()
+                , HttpStatus.OK);
+    }
+
     @GetMapping(path = "/reviews")
     public ResponseEntity<ApiResponse<List<ReviewDto>>> listReviews(
     ){
@@ -78,37 +92,6 @@ public class ReviewController {
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
                 .result(reviewMapper.mapTo(reviewEntity))
-                .build()
-                , HttpStatus.OK);
-    }
-
-    @GetMapping(path = "/reviews/product/{productId}")
-    public ResponseEntity<ApiResponse<List<ReviewDto>>> listReviewsByProduct(
-            @PathVariable UUID productId
-    ){
-        List<ReviewEntity> reviews = reviewService.findByProductId(productId);
-
-        return new ResponseEntity<>(ApiResponse.<List<ReviewDto>>
-                        builder()
-                .code(ErrorCode.SUCCESS.getCode())
-                .message(ErrorCode.SUCCESS.getMessage())
-                .result(reviews.stream().map(reviewMapper::mapTo).toList())
-                .build()
-                , HttpStatus.OK);
-    }
-
-    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
-    @GetMapping(path = "/reviews/my")
-    public ResponseEntity<ApiResponse<List<ReviewDto>>> listMyReviews(){
-        var authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-        String userName = authentication.getName();
-        List<ReviewEntity> reviews = reviewService.findByUserName(userName);
-
-        return new ResponseEntity<>(ApiResponse.<List<ReviewDto>>
-                        builder()
-                .code(ErrorCode.SUCCESS.getCode())
-                .message(ErrorCode.SUCCESS.getMessage())
-                .result(reviews.stream().map(reviewMapper::mapTo).toList())
                 .build()
                 , HttpStatus.OK);
     }

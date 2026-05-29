@@ -223,7 +223,17 @@ const reviews = {
 // ─────────────────────────────────────────────────────
 const ingredients = {
   /** Lấy tất cả nguyên liệu */
-  getAll: () => request('GET', '/ingredients'),
+
+  /**getAll: () => request('GET', '/ingredients'),*/
+
+  /** [ADMIN] Lấy nguyên liệu có phân trang */
+  getAll: (page = 0, size = 10) => request('GET', `/ingredients?page=${page}&size=${size}`),
+
+  /** Lấy toàn bộ danh sách (không phân trang, dùng trong form thêm sản phẩm) */
+  getAllFlat: async () => {
+    const data = await request('GET', '/ingredients?page=0&size=10000');
+    return data?.content ?? data;
+  },
 
   /** Lấy nguyên liệu theo ID */
   getById: (id) => request('GET', `/ingredients/${id}`),
@@ -246,7 +256,16 @@ const ingredients = {
 // ─────────────────────────────────────────────────────
 const orders = {
   /** Lấy tất cả orders */
-  getAll: () => request('GET', '/orders'),
+  /** getAll: () => request('GET', '/orders'),*/
+
+  /** [ADMIN] Lấy tất cả orders có phân trang, hỗ trợ lọc */
+  getAll: (page = 0, size = 10, status = '', keyword = '') => {
+    let url = `/orders?page=${page}&size=${size}`;
+    if (status && status !== 'ALL') url += `&status=${status}`;
+    if (keyword) url += `&keyword=${encodeURIComponent(keyword)}`;
+    return request('GET', url);
+  },
+
 
   /** Lấy order theo ID */
   getById: (id) => request('GET', `/orders/${id}`),
@@ -282,8 +301,8 @@ const users = {
   /** Lấy thông tin cá nhân của user đang đăng nhập */
   getMyInfo: () => request('GET', '/users/myInfo'),
 
-  /** Cập nhật thông tin cá nhân: { displayName, email, phone } */
-  update: (data) => request('PATCH', '/users', data),
+  /** Cập nhật thông tin cá nhân: { displayName, email, phone } — userId bị ignore, BE dùng JWT principal */
+  update: (userId, data) => request('PATCH', '/users', data),
 
   /** Lấy danh sách tất cả user (cần ADMIN) */
   getAll: () => request('GET', '/users'),
@@ -304,7 +323,10 @@ const reservations = {
   getMyReservations: () => request('GET', '/reservations/my'),
 
   /** Lấy tất cả reservations (ADMIN) */
-  getAll: () => request('GET', '/reservations'),
+  /**getAll: () => request('GET', '/reservations'),*/
+
+  /** [ADMIN] Lấy tất cả reservations có phân trang */
+  getAll: (page = 0, size = 10) => request('GET', `/reservations?page=${page}&size=${size}`),
 
   /** Lấy 1 reservation theo ID */
   getById: (id) => request('GET', `/reservations/${id}`),
@@ -330,6 +352,9 @@ const reservations = {
 //  TRANSACTIONS
 // ─────────────────────────────────────────────────────
 const transactions = {
+  /** [ADMIN] Toàn bộ giao dịch, có phân trang */
+  getAll: (page = 0, size = 10) => request('GET', `/transactions?page=${page}&size=${size}`),
+
   /** Lịch sử giao dịch theo đơn hàng */
   getByOrder: (orderId) => request('GET', `/transactions/order/${orderId}`),
 

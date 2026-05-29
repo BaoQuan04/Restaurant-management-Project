@@ -15,10 +15,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
 
 @Service
 @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
@@ -154,9 +155,24 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @PreAuthorize("hasAnyRole('ADMIN')")
     public List<OrderEntity> findAll() {
-        return StreamSupport.stream(orderRepository
-                .findAll()
-                .spliterator(), false).collect(Collectors.toList());
+        return orderRepository.findAll();
+    }
+
+    @Override
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    public Page<OrderEntity> findAllPaged(int page, int size) {
+        return orderRepository.findAll(
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "orderId")));
+    }
+
+    @Override
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    public Page<OrderEntity> searchOrders(OrderStatus status, String keyword, int page, int size) {
+        return orderRepository.searchOrders(
+                status, 
+                keyword, 
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "orderId"))
+        );
     }
 
     @Override

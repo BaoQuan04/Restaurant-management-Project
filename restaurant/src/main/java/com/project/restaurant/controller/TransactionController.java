@@ -8,6 +8,9 @@ import com.project.restaurant.mapper.Mapper;
 import com.project.restaurant.repositories.TransactionRepository;
 import com.project.restaurant.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,6 +34,26 @@ public class TransactionController {
     private final TransactionRepository transactionRepository;
     private final UserRepository userRepository;
     private final Mapper<TransactionEntity, TransactionDto> transactionMapper;
+
+    /**
+     * [ADMIN] Lấy toàn bộ giao dịch, phân trang, sắp xếp theo thời gian mới nhất.
+     */
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping
+    public ResponseEntity<ApiResponse<Page<TransactionDto>>> getAllTransactions(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        Page<TransactionEntity> txPage = transactionRepository.findAll(
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "paymentTime")));
+        Page<TransactionDto> result = txPage.map(transactionMapper::mapTo);
+
+        return new ResponseEntity<>(ApiResponse.<Page<TransactionDto>>builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(result)
+                .build(), HttpStatus.OK);
+    }
 
     /**
      * Lấy danh sách giao dịch theo đơn hàng.

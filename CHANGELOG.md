@@ -1,353 +1,6 @@
 # 📋 CHANGELOG – Lịch Sử Chỉnh Sửa Dự Án Restaurant
 
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
-
----
-
-## [2026-05-29 #3] – ProfilePage: gộp tab "Lịch sử đặt món" vào "Lịch sử đặt bàn", hiển thị đơn trong modal Chi tiết
-
-### Frontend (`test_anti/`)
-
-#### `src/pages/ProfilePage.jsx`
-- **Xóa** tab "Lịch sử đặt món" (button `tab-orders` và block render `activeTab === 'orders'`)
-- **Xóa** component `OrderHistoryTab` (không còn dùng)
-- **Sửa** `useEffect` của tab history: fetch song song `api.reservations.getMyReservations()` + `api.orders.getMy()` thay vì chỉ fetch reservations
-- **Thêm** state `orders` + `detailOrders` vào `ProfilePage`
-- **Thêm** `orderMap` useMemo: map `tableId → Order[]` để tìm đơn liên kết với mỗi reservation
-- **Sửa** nút "Chi tiết": gọi `setDetailRes(res)` + `setDetailOrders(linkedOrders)` → truyền orders vào modal
-- **Sửa** `<ReservationDetailModal>`: thêm prop `orders` và reset `detailOrders` khi đóng
-
-#### `src/pages/ProfilePage.jsx` – `ReservationDetailModal`
-- **Thêm** prop `orders = []` thay vì đọc từ `res.orders` (field này luôn rỗng vì API reservation không trả về orders)
-- **Sửa** section "DANH SÁCH MÓN ĐÃ ĐẶT": render theo danh sách `orders` prop:
-  - Mỗi đơn (`prof-detail-order-block`) hiển thị: mã đơn rút gọn `#XXXXXXXX`, badge trạng thái, tổng tiền (căn phải), bảng món (STT / Tên / SL)
-  - Nhiều đơn → nhiều block, phân tách bằng `border-bottom`
-  - Chưa có đơn → "Không có đơn đặt món nào."
-
-#### `src/pages/ProfilePage.css`
-- **Thêm** `.prof-detail-order-block`, `.prof-detail-order-meta`, `.prof-detail-order-id`, `.prof-detail-order-total` cho layout đơn hàng trong modal
-- **Xóa** CSS inline-card cũ: `.prof-res-orders-wrap`, `.prof-res-order-card`, `.prof-res-order-*` (không còn dùng)
-- **Revert** `flex-wrap: wrap` trên `.prof-res-card` (chỉ giữ ở media query mobile)
-
----
-
-## [2026-05-29 #2] – FoodDetail: xóa reviews, thêm gợi ý món; HomePage: xóa rating; ProfilePage: tab lịch sử đặt món nối với reservation
-
-### Frontend (`test_anti/`)
-
-#### `src/components/FoodDetail.jsx`
-- **Xóa** toàn bộ phần đánh giá (`Customer Reviews`, `Rating Summary Card`, `StarDisplay`, `mapReview`)
-- **Xóa** rating pill trong info header (giá trị luôn là fallback 4.8 vì sản phẩm không có field `rating` từ BE)
-- **Thêm** section **"Gợi ý món"** thay thế phần dưới:
-  - Hiển thị tối đa 4 card dạng sig-card (giống Signature Selection ở HomePage)
-  - Mỗi card: ảnh (padding-top 72%), tên, mô tả (clamp 2 dòng), giá VND, tag "Hết hàng" nếu `OUT_OF_STOCK`
-  - Click vào card → điều hướng đến trang chi tiết món đó
-  - Không hiển thị section nếu `suggestedItems` rỗng
-- **Thay đổi props:** bỏ `reviews`, `onViewAllReviews`; thêm `suggestedItems = []`, `onSuggestedClick`
-
-#### `src/components/FoodDetail.css`
-- **Xóa** toàn bộ CSS của reviews và rating summary (`.reviews-section`, `.review-card`, `.rating-summary-card`, `.rating-bars`, `.bar-*`, v.v.)
-- **Xóa** `.detail-bottom` grid layout (không còn 2 cột)
-- **Thêm** `.suggested-section`, `.suggested-header`, `.suggested-eyebrow`, `.suggested-title`
-- **Thêm** `.suggested-grid` — 4 cột trên desktop, 2 cột trên tablet/mobile
-- **Thêm** các class card `.fd-sig-card`, `.fd-sig-img-wrap`, `.fd-sig-img`, `.fd-sig-tag`, `.fd-sig-body`, `.fd-sig-name`, `.fd-sig-desc`, `.fd-sig-price` — sao chép visual từ `.sig-card` của HomePage
-
-#### `src/App.jsx` — `DetailPageRoute`
-- **Thay** state `reviews` → `suggestedItems`
-- **Xóa** bước fetch `api.reviews.getByProduct(itemId)`
-- **Thêm** logic fetch suggested items:
-  - Gọi song song `api.products.getByCategory(categoryId)` + `api.products.getAll()`
-  - Ưu tiên fill từ cùng category trước (loại trừ món hiện tại)
-  - Nếu chưa đủ 4 → fill thêm từ `getAll()` cho đủ 4 món
-  - `categoryId` lấy từ `p.category?.categoryId` trong response `getById`
-- **Cập nhật** props truyền vào `<FoodDetail>`: bỏ `reviews`, `onViewAllReviews`; thêm `suggestedItems`, `onSuggestedClick={(id) => navigate('/menu/${id}')}`
-
----
-
-#### `src/pages/HomePage.jsx`
-- **Xóa** phần hiển thị rating (`sig-card-rating` div với icon sao và số điểm) khỏi mỗi sig-card trong "Signature Selection"
-- **Xóa** field `rating: item.rating ?? 4.5` khỏi `mapMenuDish()`
-
-#### `src/pages/HomePage.css`
-- **Xóa** CSS class `.sig-card-rating`
-
----
-
-#### `src/pages/ProfilePage.jsx`
-- **Thêm** import `useMemo`
-- **Mở rộng** `STATUS_CONFIG`: bổ sung các trạng thái còn thiếu
-  - Reservation: `ARRIVED` (tím), `NO_SHOW` (xám)
-  - Order: `PREPARE` (xanh dương), `AWAITING_PAYMENT` (cam), `PAID` (xanh lá)
-- **Thêm** component `OrderHistoryTab`:
-  - Fetch song song `api.orders.getMy()` + `api.reservations.getMyReservations()`
-  - Build `resMap: { tableId → reservation }` bằng `useMemo` — ưu tiên status COMPLETED > ARRIVED > CONFIRMED > PENDING
-  - Mỗi order card hiển thị:
-    - Tên bàn + badge trạng thái order
-    - Mã đơn rút gọn `#XXXXXXXX`
-    - Preview 2 món đầu (tên × số lượng · giá) + "+X món khác"
-    - Tổng cộng
-    - **Dòng nối màu xanh lá** nếu tìm thấy reservation cùng tableId: ngày giờ đặt bàn · số khách · badge trạng thái reservation
-- **Thêm** tab button "Lịch sử đặt món" (icon túi mua hàng) vào thanh tabs
-- **Thêm** section render `activeTab === 'orders'` gọi `<OrderHistoryTab />`
-
-#### `src/pages/ProfilePage.css`
-- **Thêm** CSS cho order history: `.prof-order-list`, `.prof-order-card` (hover shadow), `.prof-order-header`, `.prof-order-title-row`, `.prof-order-table`, `.prof-order-id`, `.prof-order-items` (nền xám nhạt), `.prof-order-item-row`, `.prof-order-item-name`, `.prof-order-item-qty`, `.prof-order-item-price`, `.prof-order-extra`, `.prof-order-total`, `.prof-order-res-link` (nền xanh lá nhạt, border xanh), `.prof-order-res-text`
-
----
-
-*Cập nhật lần cuối: 2026-05-29*
-
----
-
-## [2026-05-29] – Fix menu không hiển thị khi chưa đăng nhập + kết nối API chỉnh sửa hồ sơ
-
-### Backend (`restaurant/`)
-
-#### `configuration/SecurityConfig.java`
-- **Fix** `PUBLIC_UNAUTHORIZE_ENDPOINT`: thêm các pattern còn thiếu vào danh sách GET public
-  - `"/categories"` — danh sách danh mục
-  - `"/products/category/*"` — sản phẩm theo danh mục (có phân trang)
-  - `"/products/*"` — chi tiết sản phẩm theo ID
-  - `"/reviews"` — danh sách đánh giá (hiển thị ở Homepage)
-  - `"/reviews/*"` — chi tiết đánh giá theo ID
-- **Nguyên nhân gốc:** Chỉ có `/products` được khai báo public. Các endpoint còn lại trả `401` với khách chưa đăng nhập → trang Menu chỉ hiện tab "Tất cả", không load được danh mục, sản phẩm theo category, chi tiết món; Homepage không hiện reviews
-- **Thêm** comment giải thích pattern matching của `requestMatchers`
-
-#### `controller/ProductController.java`
-- **Comment out** `@PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")` trên `GET /products/category/{categoryId}`
-- **Nguyên nhân gốc:** `@PreAuthorize` chạy SAU SecurityConfig filter — dù đã `permitAll()` trong SecurityConfig, annotation này vẫn từ chối request không có role, trả về `{"code":1007,"message":"You do not have that permission"}`. Hai GET endpoint kia (`/products`, `/products/{id}`) đã comment out `@PreAuthorize` từ trước nên không bị ảnh hưởng
-
----
-
-### Frontend (`test_anti/`)
-
-#### `src/services/apiService.js`
-- **Thêm** `users.update(data)` → `PATCH /users` — cập nhật thông tin cá nhân (`displayName`, `email`, `phone`)
-
-#### `src/pages/ProfilePage.jsx` — `EditProfileModal`
-- **Fix** `handleSave`: bỏ comment `// TODO`, gọi `api.users.update({ displayName, email, phone })` thật
-- **Sửa** dùng kết quả trả về từ BE (`updated`) để cập nhật state thay vì dùng local form data
-
----
-
-## [2026-05-28 #4] – Fix ReviewMapper không map userEntity → userDto
-
-### Backend (`restaurant/`)
-
-#### `mapper/ReviewMapper.java`
-- **Fix** thêm `@Mapping(source = "userEntity", target = "userDto")` trên `mapTo()` và `@Mapping(source = "userDto", target = "userEntity")` trên `mapFrom()`
-- **Thêm** `uses = {UserMapper.class}` vào `@Mapper` để MapStruct biết dùng `UserMapper` khi convert `UserEntity ↔ UserDto`
-- **Nguyên nhân gốc:** `ReviewMapper` là MapStruct interface — MapStruct generate implementation lúc compile. File `mapper/Impl/ReviewMapperImpl.java` (viết tay, dùng ModelMapper) không bao giờ được Spring inject vào `ReviewController`. Thiếu `@Mapping` khiến MapStruct bỏ qua field `userEntity` → `userDto` luôn `null` → FE fallback hiển thị "Khách hàng"
-
-#### `mapper/Impl/ReviewMapperImpl.java`
-- **Revert** về code gốc — file này không được dùng (MapStruct generate implementation riêng tại `target/`)
-
----
-
-## [2026-05-28 #3] – HomePage: lấy Reviews từ DB thay vì placeholder
-
-### Frontend (`test_anti/`)
-
-#### `src/pages/HomePage.jsx`
-- **Đổi tên** `reviews` (const tĩnh) → `FALLBACK_REVIEWS` — giữ lại làm dữ liệu dự phòng khi API lỗi hoặc chưa có review nào
-- **Thêm** state `reviews` (khởi tạo từ `FALLBACK_REVIEWS`) + `loadingReviews`
-- **Thêm** `useEffect` fetch `api.reviews.getAll()` khi mount:
-  - Thành công và có data → map `{ reviewId, userDto, rating, comment }` → `{ id, name, rating, text }` rồi set state
-    - `name`: ưu tiên `userDto.displayName`, fallback `userDto.userName`, fallback `'Khách hàng'`
-    - `text`: bọc comment trong dấu ngoặc kép
-  - Lỗi → giữ nguyên `FALLBACK_REVIEWS`, không crash
-- **Thêm** skeleton loading (3 card shimmer) khi `loadingReviews = true`
-- **Sửa** render card: dùng `r.rating` thay `r.stars` (field cũ của placeholder)
-
----
-
-## [2026-05-28 #2] – Fix bug "The given id must not be null" khi tạo Review
-
-### Backend (`restaurant/`)
-
-#### `services/impl/ReviewServiceImpl.java`
-- **Fix** `createReview()`: xóa dòng `if(reviewRepository.existsById(reviewEntity.getReviewId()))` — khi tạo mới, `reviewId` luôn `null` do dùng `@GeneratedValue(UUID)`, gọi `existsById(null)` khiến JPA throw `IllegalArgumentException: The given id must not be null`
-- **Nguyên nhân gốc:** Code cũ kiểm tra trùng ID trước khi save, nhưng ID chưa tồn tại ở thời điểm đó nên check này không có ý nghĩa và gây crash
-
----
-
-## [2026-05-28] – Kết nối tính năng Đánh giá (Review) với API thật
-
-### Tổng quan
-
-Review là đánh giá **về quán nói chung** (không gắn với món ăn cụ thể). Mỗi user có tối đa 1 review. Backend đã có khung CRUD cơ bản nhưng thiếu field `rating`, thiếu query theo user và thiếu endpoint lấy review của người đang đăng nhập. Frontend hoàn toàn dùng local state (mất khi reload). Session này bổ sung toàn bộ phần còn thiếu.
-
----
-
-### Backend (`restaurant/`)
-
-#### `domain/entities/ReviewEntity.java`
-- **Thêm** field `Integer rating` (cột `rating` trong DB)
-  - `ddl-auto=update` sẽ tự thêm cột khi restart, không cần migration thủ công
-
-#### `domain/dto/ReviewDto.java`
-- **Thêm** field `Integer rating` với validation `@Min(1)` / `@Max(5)`, message `REVIEW_RATING_INVALID`
-- **Xóa** import thừa (`ProductEntity`, `jakarta.persistence.*`)
-- **Lưu ý:** `rating` nullable khi PATCH chỉ cập nhật title/comment
-
-#### `repositories/ReviewRepository.java`
-- **Thêm** `findByUserEntity(UserEntity userEntity)` → dùng cho `GET /reviews/my`
-
-#### `services/ReviewService.java`
-- **Thêm** method signature `List<ReviewEntity> getMyReviews()`
-
-#### `services/impl/ReviewServiceImpl.java`
-- **Thêm** `getMyReviews()`: lấy username từ `SecurityContextHolder` → tra `UserRepository` → gọi `findByUserEntity()`
-- **Sửa** `partialUpdate()`: bổ sung update field `rating` (trước chỉ update title/comment/imageUrl)
-
-#### `controller/ReviewController.java`
-- **Thêm** `GET /reviews/my` — yêu cầu JWT, `@PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")`
-  - Trả về `List<ReviewDto>` của user đang đăng nhập
-  - Đặt trước `GET /reviews/{reviewId}` để Spring MVC ưu tiên đường dẫn cụ thể
-
----
-
-### Frontend (`test_anti/`)
-
-#### `src/services/apiService.js`
-- **Sửa** `reviews.create(data)`: đổi từ `POST /reviews/products/{id}/users/{id}` (endpoint không tồn tại) → `POST /reviews` với body `{ title, comment, rating }`
-- **Thêm** `reviews.getMy()` → `GET /reviews/my`
-- **Xóa** `reviews.update()` (PUT — endpoint bị comment out ở BE) và `reviews.getByProduct()` (endpoint không tồn tại)
-
-#### `src/pages/ProfilePage.jsx` – `ReviewTab`
-- **Thêm** `useEffect` khi mount: gọi `api.reviews.getMy()` → load review đầu tiên vào state (nếu có); `catch` bỏ qua 401 (chưa đăng nhập)
-- **Sửa** `handleSubmit`:
-  - Khi tạo mới: gọi `api.reviews.create({ title, comment, rating })`
-  - Khi chỉnh sửa: gọi `api.reviews.patch(review.reviewId, { title, comment, rating })`
-  - Cả hai: dùng kết quả trả về từ BE để cập nhật state (không dùng local form data)
-- **Sửa** `handleDelete`: gọi `api.reviews.delete(review.reviewId)` trước khi xóa state
-- **Thêm** state `loading` / `submitting` / `error`:
-  - `loading`: hiện "Đang tải..." khi mount
-  - `submitting`: disabled nút + đổi label thành "Đang gửi..." / "Đang xóa..."
-  - `error`: hiện inline dưới form khi API thất bại
-- **Sửa** nút Sửa/Xóa: thêm `disabled={submitting}` để tránh double-submit
-
----
-
-*Cập nhật lần cuối: 2026-05-28*
-
----
-
-## [2026-05-28] – Server-side Pagination + About layout fix
-
-### Backend (`restaurant/`)
-
-#### `repositories/ProductRepository.java`
-- **Sửa:** Đổi `CrudRepository` → `JpaRepository` (superset, không mất method nào cũ)
-  - `JpaRepository` cung cấp thêm `findAll(Pageable)` → Spring tự sinh SQL `LIMIT/OFFSET`
-- **Thêm:** Overload `findByCategory_CategoryId(UUID id, Pageable pageable)` bên cạnh method cũ trả `List`
-
-#### `services/ProductService.java`
-- **Thêm:** Method `Page<ProductEntity> findAllPaged(int page, int size)` — lấy toàn bộ sản phẩm theo trang
-- **Thêm:** Method `Page<ProductEntity> findByCategoryPaged(UUID categoryId, int page, int size)` — lọc theo category + phân trang
-
-#### `services/impl/ProductServiceImpl.java`
-- **Thêm:** Implement `findAllPaged` dùng `PageRequest.of(page, size)`
-- **Thêm:** Implement `findByCategoryPaged` dùng `PageRequest.of(page, size)` + kiểm tra category tồn tại
-
-#### `controller/ProductController.java`
-- **Sửa:** `GET /products` — nhận thêm `?page=0&size=12` (default: page=0, size=1000), trả `Page<ProductDto>` thay vì `List<ProductDto>`; code cũ comment lại
-- **Sửa:** `GET /products/category/{categoryId}` — tương tự, trả `ApiResponse<Page<ProductDto>>`; code cũ (trả `List` thẳng không có `ApiResponse` wrapper) comment lại
-- **Lưu ý:** Khi FE gọi không có param → default size=1000, hiệu quả như "lấy tất cả" → backward compat
-
----
-
-### Frontend (`test_anti/`)
-
-#### `src/services/apiService.js`
-- **Sửa:** `products.getAll()` — giữ nguyên signature, nhưng nội bộ extract `data?.content ?? data` để backward compat với code cũ (admin, homepage) khi BE đã đổi sang trả `Page` object
-- **Sửa:** `products.getByCategory(categoryId)` — tương tự, tự extract `.content`
-- **Thêm:** `products.getAllPaged(page, size)` — gọi `GET /products?page=&size=`, trả về Page object đầy đủ `{ content, totalPages, totalElements, ... }`
-- **Thêm:** `products.getByCategoryPaged(categoryId, page, size)` — gọi `GET /products/category/{id}?page=&size=`
-
-#### `src/App.jsx` — `MenuPageRoute`
-- **Thêm:** State `totalPages` (nhận từ BE, thay cho tính toán ở FE)
-- **Sửa:** Fetch products dùng `getAllPaged` / `getByCategoryPaged`, extract `data.content` và `data.totalPages`
-- **Sửa:** Thêm `page` vào dependency array của fetch useEffect — đổi trang URL → tự động fetch trang mới từ BE
-- **Comment out:** 3 dòng client-side pagination cũ (`totalPages` tính từ length, `startIndex`, `pagedItems = slice(...)`)
-- **Fix bug:** Chuyển khai báo `ITEMS_PER_PAGE` và `page` lên **trước** `useEffect` — tránh TDZ ReferenceError khi dependency array `[..., page]` được evaluate ngay lúc `useEffect()` gọi
-
-#### `src/pages/HomePage.css`
-- **Thêm:** CSS cho `.about-inner` — `display: grid; grid-template-columns: 1fr 1fr; gap: 64px` — khớp layout với `.story-inner` (side-by-side thay vì stack dọc)
-- **Sửa:** `.about-image` height 400px → 420px (đồng nhất với `story-image`)
-- **Sửa:** `.about-image-badge` vị trí từ `bottom-left` → `bottom-right` cho phù hợp layout 2 cột
-
----
-
-## [2026-05-28] – UI/UX: Menu, ProfilePage, HomePage
-
-### Frontend (`test_anti/`)
-
-#### `src/App.jsx` + `src/App.css`
-- **Thêm:** URL-based pagination cho trang Menu — dùng `useSearchParams` để đồng bộ số trang vào URL (`/menu?page=2`)
-- **Thêm:** Skeleton loading (shimmer) cho lưới sản phẩm — hiển thị 12 skeleton cards ngay lập tức thay vì text "Đang tải..."
-- **Cải thiện:** Style pagination — nút pill-shape, màu xanh theme, nút `‹ ›` tách biệt với class `pg-arrow`
-- **Xoá:** Duplicate `@media (max-width: 480px)` block cho `.floating-cart-btn`
-- **Thêm:** Responsive cho pagination ở màn ≤ 480px (nút nhỏ hơn, gap hẹp hơn)
-
-#### `src/pages/ProfilePage.jsx` + `ProfilePage.css`
-- **Thêm:** Tab **Đánh giá** (icon ngôi sao) vào ProfilePage
-- **Thêm:** Component `ReviewTab` — UI viết / xem / sửa / xóa đánh giá (local state, chưa nối BE)
-  - Form: chọn sao (1–5), tiêu đề, textarea (đếm ký tự)
-  - Hiển thị đánh giá đã viết với nút **Sửa** và **Xóa** (có confirm dialog)
-- **Sửa responsive:** `.prof-detail-table-name` giảm font-size 28px → 20px trên mobile
-- **Sửa responsive:** `.prof-detail-meta-row` chuyển thành column trên mobile
-- **Thêm responsive:** `.rev-card-header` wrap, `.rev-actions` căn phải, star size tăng trên cảm ứng
-
-#### `src/pages/HomePage.jsx` + `HomePage.css`
-- **Thêm:** Component `SigCardSkeleton` — skeleton loading cho section "Signature Selection" (4 cards, shimmer animation khớp tỉ lệ ảnh `padding-top: 72%`)
-- **Sửa:** `signatureDishes` khởi tạo `[]` + state `loadingDishes` thay vì dùng fallback tĩnh ngay từ đầu; fallback vẫn được dùng khi API lỗi
-
----
-
-## [2026-03-29] – Thiết lập kết nối FE-BE
-
-### Backend (`restaurant/`)
-
-#### `src/main/resources/application.properties`
-- **Sửa:** `spring.datasource.username` từ `postgres` → `admin` → `postgres` (cuối cùng dùng user PostgreSQL cài sẵn trên máy)
-- **Sửa:** `spring.datasource.password` từ `Admin` → `123`
-- **Sửa:** `spring.datasource.url` thêm `?sslmode=disable` để tránh lỗi JDBC SSL
-- **Thêm:** `spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect` – bắt buộc với Hibernate 7 / Spring Boot 4
-- **Thêm:** comment giải thích credentials
-
-#### `pom.xml`
-- **Xoá:** dependency `nimbus-jose-jwt` version `9.37.3` bị duplicate (giữ lại `9.48`)
-  - Lỗi gốc: `'dependencies.dependency' must be unique` → Maven warning → build fail
-
-#### `docker-compose.yml`
-- **Sửa:** `POSTGRES_PASSWORD` từ `123` → `admin` (thử nghiệm)
-- **Lưu ý:** Cuối cùng không dùng Docker DB nữa – kết nối thẳng vào PostgreSQL cài sẵn trên máy
-
-#### `src/main/java/.../configuration/CorsConfig.java` *(file mới)*
-- **Thêm:** Cấu hình CORS cho phép `http://localhost:5173` (frontend Vite) gọi API
-
----
-
-### Frontend (`test_anti/`)
-
-#### `vite.config.js`
-- **Thêm:** Proxy `/api/*` → `http://localhost:8080` để tránh CORS và đơn giản hoá URL gọi API
-
-#### `src/services/apiService.js` *(file mới)*
-- **Thêm:** API client tập trung với Axios-style fetch wrapper
-- **Bao gồm các nhóm:** `auth`, `categories`, `products`, `reviews`, `ingredients`
-- **Tự động extract** phần `result` từ response `{ code, message, result }`
-- **Đính kèm JWT token** từ `localStorage` vào header `Authorization: Bearer <token>`
-
-#### `src/hooks/useApi.js` *(file mới)*
-- **Thêm:** Custom React hooks dùng `apiService.js`, quản lý `loading` / `error` / `data`
-- **Hooks có sẵn:** `useCategories()`, `useProducts()`, `useProduct(id)`, `useProductsByCategory(id)`, `useReviews()`, `useReviewsByProduct(id)`, `useIngredients()`
-
-#### `src/pages/MenuPageWithApi.jsx` *(file mới)*
-- **Thêm:** Demo page fetch dữ liệu thực từ API (thay thế mock data tĩnh)
-- **Bao gồm:** CategoryTabs động từ API, ProductList fetch theo category, Spinner, ErrorBox
-
 ---
 
 ### Tài liệu
@@ -1864,3 +1517,411 @@ Nhấn vào bàn bất kỳ trong sơ đồ `/admin/reservations` không có ph�
 - **Xóa** nút "Đặt thêm" (chức năng trùng với nút "Đóng" mới)
 
 *Cập nhật lần cuối: 2026-05-27*
+
+---
+
+---
+
+## [2026-05-28] – Server-side Pagination + About layout fix
+
+### Backend (`restaurant/`)
+
+#### `repositories/ProductRepository.java`
+- **Sửa:** Đổi `CrudRepository` → `JpaRepository` (superset, không mất method nào cũ)
+  - `JpaRepository` cung cấp thêm `findAll(Pageable)` → Spring tự sinh SQL `LIMIT/OFFSET`
+- **Thêm:** Overload `findByCategory_CategoryId(UUID id, Pageable pageable)` bên cạnh method cũ trả `List`
+
+#### `services/ProductService.java`
+- **Thêm:** Method `Page<ProductEntity> findAllPaged(int page, int size)` — lấy toàn bộ sản phẩm theo trang
+- **Thêm:** Method `Page<ProductEntity> findByCategoryPaged(UUID categoryId, int page, int size)` — lọc theo category + phân trang
+
+#### `services/impl/ProductServiceImpl.java`
+- **Thêm:** Implement `findAllPaged` dùng `PageRequest.of(page, size)`
+- **Thêm:** Implement `findByCategoryPaged` dùng `PageRequest.of(page, size)` + kiểm tra category tồn tại
+
+#### `controller/ProductController.java`
+- **Sửa:** `GET /products` — nhận thêm `?page=0&size=12` (default: page=0, size=1000), trả `Page<ProductDto>` thay vì `List<ProductDto>`; code cũ comment lại
+- **Sửa:** `GET /products/category/{categoryId}` — tương tự, trả `ApiResponse<Page<ProductDto>>`; code cũ (trả `List` thẳng không có `ApiResponse` wrapper) comment lại
+- **Lưu ý:** Khi FE gọi không có param → default size=1000, hiệu quả như "lấy tất cả" → backward compat
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `src/services/apiService.js`
+- **Sửa:** `products.getAll()` — giữ nguyên signature, nhưng nội bộ extract `data?.content ?? data` để backward compat với code cũ (admin, homepage) khi BE đã đổi sang trả `Page` object
+- **Sửa:** `products.getByCategory(categoryId)` — tương tự, tự extract `.content`
+- **Thêm:** `products.getAllPaged(page, size)` — gọi `GET /products?page=&size=`, trả về Page object đầy đủ `{ content, totalPages, totalElements, ... }`
+- **Thêm:** `products.getByCategoryPaged(categoryId, page, size)` — gọi `GET /products/category/{id}?page=&size=`
+
+#### `src/App.jsx` — `MenuPageRoute`
+- **Thêm:** State `totalPages` (nhận từ BE, thay cho tính toán ở FE)
+- **Sửa:** Fetch products dùng `getAllPaged` / `getByCategoryPaged`, extract `data.content` và `data.totalPages`
+- **Sửa:** Thêm `page` vào dependency array của fetch useEffect — đổi trang URL → tự động fetch trang mới từ BE
+- **Comment out:** 3 dòng client-side pagination cũ (`totalPages` tính từ length, `startIndex`, `pagedItems = slice(...)`)
+- **Fix bug:** Chuyển khai báo `ITEMS_PER_PAGE` và `page` lên **trước** `useEffect` — tránh TDZ ReferenceError khi dependency array `[..., page]` được evaluate ngay lúc `useEffect()` gọi
+
+#### `src/pages/HomePage.css`
+- **Thêm:** CSS cho `.about-inner` — `display: grid; grid-template-columns: 1fr 1fr; gap: 64px` — khớp layout với `.story-inner` (side-by-side thay vì stack dọc)
+- **Sửa:** `.about-image` height 400px → 420px (đồng nhất với `story-image`)
+- **Sửa:** `.about-image-badge` vị trí từ `bottom-left` → `bottom-right` cho phù hợp layout 2 cột
+
+---
+
+## [2026-05-28] – UI/UX: Menu, ProfilePage, HomePage
+
+### Frontend (`test_anti/`)
+
+#### `src/App.jsx` + `src/App.css`
+- **Thêm:** URL-based pagination cho trang Menu — dùng `useSearchParams` để đồng bộ số trang vào URL (`/menu?page=2`)
+- **Thêm:** Skeleton loading (shimmer) cho lưới sản phẩm — hiển thị 12 skeleton cards ngay lập tức thay vì text "Đang tải..."
+- **Cải thiện:** Style pagination — nút pill-shape, màu xanh theme, nút `‹ ›` tách biệt với class `pg-arrow`
+- **Xoá:** Duplicate `@media (max-width: 480px)` block cho `.floating-cart-btn`
+- **Thêm:** Responsive cho pagination ở màn ≤ 480px (nút nhỏ hơn, gap hẹp hơn)
+
+#### `src/pages/ProfilePage.jsx` + `ProfilePage.css`
+- **Thêm:** Tab **Đánh giá** (icon ngôi sao) vào ProfilePage
+- **Thêm:** Component `ReviewTab` — UI viết / xem / sửa / xóa đánh giá (local state, chưa nối BE)
+  - Form: chọn sao (1–5), tiêu đề, textarea (đếm ký tự)
+  - Hiển thị đánh giá đã viết với nút **Sửa** và **Xóa** (có confirm dialog)
+- **Sửa responsive:** `.prof-detail-table-name` giảm font-size 28px → 20px trên mobile
+- **Sửa responsive:** `.prof-detail-meta-row` chuyển thành column trên mobile
+- **Thêm responsive:** `.rev-card-header` wrap, `.rev-actions` căn phải, star size tăng trên cảm ứng
+
+#### `src/pages/HomePage.jsx` + `HomePage.css`
+- **Thêm:** Component `SigCardSkeleton` — skeleton loading cho section "Signature Selection" (4 cards, shimmer animation khớp tỉ lệ ảnh `padding-top: 72%`)
+- **Sửa:** `signatureDishes` khởi tạo `[]` + state `loadingDishes` thay vì dùng fallback tĩnh ngay từ đầu; fallback vẫn được dùng khi API lỗi
+
+---
+
+## [2026-05-28 #2] – Fix bug "The given id must not be null" khi tạo Review
+
+### Backend (`restaurant/`)
+
+#### `services/impl/ReviewServiceImpl.java`
+- **Fix** `createReview()`: xóa dòng `if(reviewRepository.existsById(reviewEntity.getReviewId()))` — khi tạo mới, `reviewId` luôn `null` do dùng `@GeneratedValue(UUID)`, gọi `existsById(null)` khiến JPA throw `IllegalArgumentException: The given id must not be null`
+- **Nguyên nhân gốc:** Code cũ kiểm tra trùng ID trước khi save, nhưng ID chưa tồn tại ở thời điểm đó nên check này không có ý nghĩa và gây crash
+
+---
+
+## [2026-05-28] – Kết nối tính năng Đánh giá (Review) với API thật
+
+### Tổng quan
+
+Review là đánh giá **về quán nói chung** (không gắn với món ăn cụ thể). Mỗi user có tối đa 1 review. Backend đã có khung CRUD cơ bản nhưng thiếu field `rating`, thiếu query theo user và thiếu endpoint lấy review của người đang đăng nhập. Frontend hoàn toàn dùng local state (mất khi reload). Session này bổ sung toàn bộ phần còn thiếu.
+
+---
+
+### Backend (`restaurant/`)
+
+#### `domain/entities/ReviewEntity.java`
+- **Thêm** field `Integer rating` (cột `rating` trong DB)
+  - `ddl-auto=update` sẽ tự thêm cột khi restart, không cần migration thủ công
+
+#### `domain/dto/ReviewDto.java`
+- **Thêm** field `Integer rating` với validation `@Min(1)` / `@Max(5)`, message `REVIEW_RATING_INVALID`
+- **Xóa** import thừa (`ProductEntity`, `jakarta.persistence.*`)
+- **Lưu ý:** `rating` nullable khi PATCH chỉ cập nhật title/comment
+
+#### `repositories/ReviewRepository.java`
+- **Thêm** `findByUserEntity(UserEntity userEntity)` → dùng cho `GET /reviews/my`
+
+#### `services/ReviewService.java`
+- **Thêm** method signature `List<ReviewEntity> getMyReviews()`
+
+#### `services/impl/ReviewServiceImpl.java`
+- **Thêm** `getMyReviews()`: lấy username từ `SecurityContextHolder` → tra `UserRepository` → gọi `findByUserEntity()`
+- **Sửa** `partialUpdate()`: bổ sung update field `rating` (trước chỉ update title/comment/imageUrl)
+
+#### `controller/ReviewController.java`
+- **Thêm** `GET /reviews/my` — yêu cầu JWT, `@PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")`
+  - Trả về `List<ReviewDto>` của user đang đăng nhập
+  - Đặt trước `GET /reviews/{reviewId}` để Spring MVC ưu tiên đường dẫn cụ thể
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `src/services/apiService.js`
+- **Sửa** `reviews.create(data)`: đổi từ `POST /reviews/products/{id}/users/{id}` (endpoint không tồn tại) → `POST /reviews` với body `{ title, comment, rating }`
+- **Thêm** `reviews.getMy()` → `GET /reviews/my`
+- **Xóa** `reviews.update()` (PUT — endpoint bị comment out ở BE) và `reviews.getByProduct()` (endpoint không tồn tại)
+
+#### `src/pages/ProfilePage.jsx` – `ReviewTab`
+- **Thêm** `useEffect` khi mount: gọi `api.reviews.getMy()` → load review đầu tiên vào state (nếu có); `catch` bỏ qua 401 (chưa đăng nhập)
+- **Sửa** `handleSubmit`:
+  - Khi tạo mới: gọi `api.reviews.create({ title, comment, rating })`
+  - Khi chỉnh sửa: gọi `api.reviews.patch(review.reviewId, { title, comment, rating })`
+  - Cả hai: dùng kết quả trả về từ BE để cập nhật state (không dùng local form data)
+- **Sửa** `handleDelete`: gọi `api.reviews.delete(review.reviewId)` trước khi xóa state
+- **Thêm** state `loading` / `submitting` / `error`:
+  - `loading`: hiện "Đang tải..." khi mount
+  - `submitting`: disabled nút + đổi label thành "Đang gửi..." / "Đang xóa..."
+  - `error`: hiện inline dưới form khi API thất bại
+- **Sửa** nút Sửa/Xóa: thêm `disabled={submitting}` để tránh double-submit
+
+---
+
+## [2026-05-28 #3] – HomePage: lấy Reviews từ DB thay vì placeholder
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/HomePage.jsx`
+- **Đổi tên** `reviews` (const tĩnh) → `FALLBACK_REVIEWS` — giữ lại làm dữ liệu dự phòng khi API lỗi hoặc chưa có review nào
+- **Thêm** state `reviews` (khởi tạo từ `FALLBACK_REVIEWS`) + `loadingReviews`
+- **Thêm** `useEffect` fetch `api.reviews.getAll()` khi mount:
+  - Thành công và có data → map `{ reviewId, userDto, rating, comment }` → `{ id, name, rating, text }` rồi set state
+    - `name`: ưu tiên `userDto.displayName`, fallback `userDto.userName`, fallback `'Khách hàng'`
+    - `text`: bọc comment trong dấu ngoặc kép
+  - Lỗi → giữ nguyên `FALLBACK_REVIEWS`, không crash
+- **Thêm** skeleton loading (3 card shimmer) khi `loadingReviews = true`
+- **Sửa** render card: dùng `r.rating` thay `r.stars` (field cũ của placeholder)
+
+---
+
+## [2026-05-28 #4] – Fix ReviewMapper không map userEntity → userDto
+
+### Backend (`restaurant/`)
+
+#### `mapper/ReviewMapper.java`
+- **Fix** thêm `@Mapping(source = "userEntity", target = "userDto")` trên `mapTo()` và `@Mapping(source = "userDto", target = "userEntity")` trên `mapFrom()`
+- **Thêm** `uses = {UserMapper.class}` vào `@Mapper` để MapStruct biết dùng `UserMapper` khi convert `UserEntity ↔ UserDto`
+- **Nguyên nhân gốc:** `ReviewMapper` là MapStruct interface — MapStruct generate implementation lúc compile. File `mapper/Impl/ReviewMapperImpl.java` (viết tay, dùng ModelMapper) không bao giờ được Spring inject vào `ReviewController`. Thiếu `@Mapping` khiến MapStruct bỏ qua field `userEntity` → `userDto` luôn `null` → FE fallback hiển thị "Khách hàng"
+
+#### `mapper/Impl/ReviewMapperImpl.java`
+- **Revert** về code gốc — file này không được dùng (MapStruct generate implementation riêng tại `target/`)
+
+
+*Cập nhật lần cuối: 2026-05-28*
+---
+
+## [2026-05-29] – Fix menu không hiển thị khi chưa đăng nhập + kết nối API chỉnh sửa hồ sơ
+
+### Backend (`restaurant/`)
+
+#### `configuration/SecurityConfig.java`
+- **Fix** `PUBLIC_UNAUTHORIZE_ENDPOINT`: thêm các pattern còn thiếu vào danh sách GET public
+  - `"/categories"` — danh sách danh mục
+  - `"/products/category/*"` — sản phẩm theo danh mục (có phân trang)
+  - `"/products/*"` — chi tiết sản phẩm theo ID
+  - `"/reviews"` — danh sách đánh giá (hiển thị ở Homepage)
+  - `"/reviews/*"` — chi tiết đánh giá theo ID
+- **Nguyên nhân gốc:** Chỉ có `/products` được khai báo public. Các endpoint còn lại trả `401` với khách chưa đăng nhập → trang Menu chỉ hiện tab "Tất cả", không load được danh mục, sản phẩm theo category, chi tiết món; Homepage không hiện reviews
+- **Thêm** comment giải thích pattern matching của `requestMatchers`
+
+#### `controller/ProductController.java`
+- **Comment out** `@PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")` trên `GET /products/category/{categoryId}`
+- **Nguyên nhân gốc:** `@PreAuthorize` chạy SAU SecurityConfig filter — dù đã `permitAll()` trong SecurityConfig, annotation này vẫn từ chối request không có role, trả về `{"code":1007,"message":"You do not have that permission"}`. Hai GET endpoint kia (`/products`, `/products/{id}`) đã comment out `@PreAuthorize` từ trước nên không bị ảnh hưởng
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `src/services/apiService.js`
+- **Thêm** `users.update(data)` → `PATCH /users` — cập nhật thông tin cá nhân (`displayName`, `email`, `phone`)
+
+#### `src/pages/ProfilePage.jsx` — `EditProfileModal`
+- **Fix** `handleSave`: bỏ comment `// TODO`, gọi `api.users.update({ displayName, email, phone })` thật
+- **Sửa** dùng kết quả trả về từ BE (`updated`) để cập nhật state thay vì dùng local form data
+
+---
+
+## [2026-03-29] – Thiết lập kết nối FE-BE
+
+### Backend (`restaurant/`)
+
+#### `src/main/resources/application.properties`
+- **Sửa:** `spring.datasource.username` từ `postgres` → `admin` → `postgres` (cuối cùng dùng user PostgreSQL cài sẵn trên máy)
+- **Sửa:** `spring.datasource.password` từ `Admin` → `123`
+- **Sửa:** `spring.datasource.url` thêm `?sslmode=disable` để tránh lỗi JDBC SSL
+- **Thêm:** `spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect` – bắt buộc với Hibernate 7 / Spring Boot 4
+- **Thêm:** comment giải thích credentials
+
+#### `pom.xml`
+- **Xoá:** dependency `nimbus-jose-jwt` version `9.37.3` bị duplicate (giữ lại `9.48`)
+  - Lỗi gốc: `'dependencies.dependency' must be unique` → Maven warning → build fail
+
+#### `docker-compose.yml`
+- **Sửa:** `POSTGRES_PASSWORD` từ `123` → `admin` (thử nghiệm)
+- **Lưu ý:** Cuối cùng không dùng Docker DB nữa – kết nối thẳng vào PostgreSQL cài sẵn trên máy
+
+#### `src/main/java/.../configuration/CorsConfig.java` *(file mới)*
+- **Thêm:** Cấu hình CORS cho phép `http://localhost:5173` (frontend Vite) gọi API
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `vite.config.js`
+- **Thêm:** Proxy `/api/*` → `http://localhost:8080` để tránh CORS và đơn giản hoá URL gọi API
+
+#### `src/services/apiService.js` *(file mới)*
+- **Thêm:** API client tập trung với Axios-style fetch wrapper
+- **Bao gồm các nhóm:** `auth`, `categories`, `products`, `reviews`, `ingredients`
+- **Tự động extract** phần `result` từ response `{ code, message, result }`
+- **Đính kèm JWT token** từ `localStorage` vào header `Authorization: Bearer <token>`
+
+#### `src/hooks/useApi.js` *(file mới)*
+- **Thêm:** Custom React hooks dùng `apiService.js`, quản lý `loading` / `error` / `data`
+- **Hooks có sẵn:** `useCategories()`, `useProducts()`, `useProduct(id)`, `useProductsByCategory(id)`, `useReviews()`, `useReviewsByProduct(id)`, `useIngredients()`
+
+#### `src/pages/MenuPageWithApi.jsx` *(file mới)*
+- **Thêm:** Demo page fetch dữ liệu thực từ API (thay thế mock data tĩnh)
+- **Bao gồm:** CategoryTabs động từ API, ProductList fetch theo category, Spinner, ErrorBox
+
+## [2026-05-29 #6] – Fix Admin Panel: routing thiếu, crash giao dịch, danh sách user rỗng
+
+### Frontend (`test_anti/`)
+
+#### `src/App.jsx`
+- **Thêm** import `AdminTransactionManagement` từ `./pages/AdminPage/AdminTransactionManagement`
+- **Thêm** route `/admin/transactions` → `<AdminTransactionManagement />` bọc trong `<AdminShell>` — tab "Giao dịch" trong thanh nav admin trước đây dẫn đến 404
+- **Dời** route `/admin/orders` vào đúng khối admin (trước đó đặt lạc trước comment `{/* Admin routes */}`, thụt lề sai)
+
+#### `src/services/apiService.js`
+- **Thêm** `transactions.getAll(page, size)` → `GET /transactions?page=&size=` — giải quyết lỗi crash `TypeError: api.transactions.getAll is not a function` khi mở `/admin/transactions`
+- **Sửa** `users.update(data)` → `users.update(userId, data)` — signature cũ chỉ nhận 1 tham số, khiến component gọi `update(user.id, payload)` sẽ gửi `user.id` (string) lên BE thay vì payload thực
+
+#### `src/pages/AdminPage/AdminUserManagement.jsx`
+- **Sửa** `loadUsers`: đổi `api.users.getAll(page, size)` → `api.users.getAll()` — BE endpoint `GET /users` trả về plain `List<UserDto>` (không có phân trang server-side), các tham số page/size bị ignore hoàn toàn
+- **Sửa** parse response: đổi `response?.content ?? []` → `Array.isArray(response) ? response : (response?.content ?? [])` — khi BE trả về array thẳng thì `response.content` là `undefined`, dẫn đến danh sách user luôn rỗng dù API thành công
+
+**Nguyên nhân gốc lỗi danh sách user rỗng:** Component giả định BE trả về `Page<UserDto>` (có field `.content`) nhưng `GET /users` trả về `List<UserDto>` thẳng. `response?.content` luôn `undefined` → `content = []` → không hiển thị user nào dù API call thành công.
+
+**Lưu ý:** `transactions.getAll` phụ thuộc vào endpoint `GET /transactions` chưa tồn tại trên BE. Trang "Giao dịch" Admin sẽ hiện thông báo lỗi thay vì crash — khi BE bổ sung endpoint đó thì hoạt động tự động.
+
+---
+
+
+
+## [2026-05-29 #2] – FoodDetail: xóa reviews, thêm gợi ý món; HomePage: xóa rating; ProfilePage: tab lịch sử đặt món nối với reservation
+
+### Frontend (`test_anti/`)
+
+#### `src/components/FoodDetail.jsx`
+- **Xóa** toàn bộ phần đánh giá (`Customer Reviews`, `Rating Summary Card`, `StarDisplay`, `mapReview`)
+- **Xóa** rating pill trong info header (giá trị luôn là fallback 4.8 vì sản phẩm không có field `rating` từ BE)
+- **Thêm** section **"Gợi ý món"** thay thế phần dưới:
+  - Hiển thị tối đa 4 card dạng sig-card (giống Signature Selection ở HomePage)
+  - Mỗi card: ảnh (padding-top 72%), tên, mô tả (clamp 2 dòng), giá VND, tag "Hết hàng" nếu `OUT_OF_STOCK`
+  - Click vào card → điều hướng đến trang chi tiết món đó
+  - Không hiển thị section nếu `suggestedItems` rỗng
+- **Thay đổi props:** bỏ `reviews`, `onViewAllReviews`; thêm `suggestedItems = []`, `onSuggestedClick`
+
+#### `src/components/FoodDetail.css`
+- **Xóa** toàn bộ CSS của reviews và rating summary (`.reviews-section`, `.review-card`, `.rating-summary-card`, `.rating-bars`, `.bar-*`, v.v.)
+- **Xóa** `.detail-bottom` grid layout (không còn 2 cột)
+- **Thêm** `.suggested-section`, `.suggested-header`, `.suggested-eyebrow`, `.suggested-title`
+- **Thêm** `.suggested-grid` — 4 cột trên desktop, 2 cột trên tablet/mobile
+- **Thêm** các class card `.fd-sig-card`, `.fd-sig-img-wrap`, `.fd-sig-img`, `.fd-sig-tag`, `.fd-sig-body`, `.fd-sig-name`, `.fd-sig-desc`, `.fd-sig-price` — sao chép visual từ `.sig-card` của HomePage
+
+#### `src/App.jsx` — `DetailPageRoute`
+- **Thay** state `reviews` → `suggestedItems`
+- **Xóa** bước fetch `api.reviews.getByProduct(itemId)`
+- **Thêm** logic fetch suggested items:
+  - Gọi song song `api.products.getByCategory(categoryId)` + `api.products.getAll()`
+  - Ưu tiên fill từ cùng category trước (loại trừ món hiện tại)
+  - Nếu chưa đủ 4 → fill thêm từ `getAll()` cho đủ 4 món
+  - `categoryId` lấy từ `p.category?.categoryId` trong response `getById`
+- **Cập nhật** props truyền vào `<FoodDetail>`: bỏ `reviews`, `onViewAllReviews`; thêm `suggestedItems`, `onSuggestedClick={(id) => navigate('/menu/${id}')}`
+
+---
+
+#### `src/pages/HomePage.jsx`
+- **Xóa** phần hiển thị rating (`sig-card-rating` div với icon sao và số điểm) khỏi mỗi sig-card trong "Signature Selection"
+- **Xóa** field `rating: item.rating ?? 4.5` khỏi `mapMenuDish()`
+
+#### `src/pages/HomePage.css`
+- **Xóa** CSS class `.sig-card-rating`
+
+---
+
+#### `src/pages/ProfilePage.jsx`
+- **Thêm** import `useMemo`
+- **Mở rộng** `STATUS_CONFIG`: bổ sung các trạng thái còn thiếu
+  - Reservation: `ARRIVED` (tím), `NO_SHOW` (xám)
+  - Order: `PREPARE` (xanh dương), `AWAITING_PAYMENT` (cam), `PAID` (xanh lá)
+- **Thêm** component `OrderHistoryTab`:
+  - Fetch song song `api.orders.getMy()` + `api.reservations.getMyReservations()`
+  - Build `resMap: { tableId → reservation }` bằng `useMemo` — ưu tiên status COMPLETED > ARRIVED > CONFIRMED > PENDING
+  - Mỗi order card hiển thị:
+    - Tên bàn + badge trạng thái order
+    - Mã đơn rút gọn `#XXXXXXXX`
+    - Preview 2 món đầu (tên × số lượng · giá) + "+X món khác"
+    - Tổng cộng
+    - **Dòng nối màu xanh lá** nếu tìm thấy reservation cùng tableId: ngày giờ đặt bàn · số khách · badge trạng thái reservation
+- **Thêm** tab button "Lịch sử đặt món" (icon túi mua hàng) vào thanh tabs
+- **Thêm** section render `activeTab === 'orders'` gọi `<OrderHistoryTab />`
+
+#### `src/pages/ProfilePage.css`
+- **Thêm** CSS cho order history: `.prof-order-list`, `.prof-order-card` (hover shadow), `.prof-order-header`, `.prof-order-title-row`, `.prof-order-table`, `.prof-order-id`, `.prof-order-items` (nền xám nhạt), `.prof-order-item-row`, `.prof-order-item-name`, `.prof-order-item-qty`, `.prof-order-item-price`, `.prof-order-extra`, `.prof-order-total`, `.prof-order-res-link` (nền xanh lá nhạt, border xanh), `.prof-order-res-text`
+
+## [2026-05-29 #3] – ProfilePage: gộp tab "Lịch sử đặt món" vào "Lịch sử đặt bàn", hiển thị đơn trong modal Chi tiết
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/ProfilePage.jsx`
+- **Xóa** tab "Lịch sử đặt món" (button `tab-orders` và block render `activeTab === 'orders'`)
+- **Xóa** component `OrderHistoryTab` (không còn dùng)
+- **Sửa** `useEffect` của tab history: fetch song song `api.reservations.getMyReservations()` + `api.orders.getMy()` thay vì chỉ fetch reservations
+- **Thêm** state `orders` + `detailOrders` vào `ProfilePage`
+- **Thêm** `orderMap` useMemo: map `tableId → Order[]` để tìm đơn liên kết với mỗi reservation
+- **Sửa** nút "Chi tiết": gọi `setDetailRes(res)` + `setDetailOrders(linkedOrders)` → truyền orders vào modal
+- **Sửa** `<ReservationDetailModal>`: thêm prop `orders` và reset `detailOrders` khi đóng
+
+#### `src/pages/ProfilePage.jsx` – `ReservationDetailModal`
+- **Thêm** prop `orders = []` thay vì đọc từ `res.orders` (field này luôn rỗng vì API reservation không trả về orders)
+- **Sửa** section "DANH SÁCH MÓN ĐÃ ĐẶT": render theo danh sách `orders` prop:
+  - Mỗi đơn (`prof-detail-order-block`) hiển thị: mã đơn rút gọn `#XXXXXXXX`, badge trạng thái, tổng tiền (căn phải), bảng món (STT / Tên / SL)
+  - Nhiều đơn → nhiều block, phân tách bằng `border-bottom`
+  - Chưa có đơn → "Không có đơn đặt món nào."
+
+#### `src/pages/ProfilePage.css`
+- **Thêm** `.prof-detail-order-block`, `.prof-detail-order-meta`, `.prof-detail-order-id`, `.prof-detail-order-total` cho layout đơn hàng trong modal
+- **Xóa** CSS inline-card cũ: `.prof-res-orders-wrap`, `.prof-res-order-card`, `.prof-res-order-*` (không còn dùng)
+- **Revert** `flex-wrap: wrap` trên `.prof-res-card` (chỉ giữ ở media query mobile)
+
+---
+
+## [2026-05-29 #4] – Fix lỗi compile: ReservationRepository & ReservationService
+
+### Backend (`restaurant/`)
+
+#### `repositories/ReservationRepository.java`
+- **Giữ nguyên** `extends CrudRepository<ReservationEntity, UUID>` (không đổi sang JpaRepository)
+
+#### `services/ReservationService.java`
+- **Thêm** method signature `Page<ReservationEntity> findAllPaged(int page, int size)` vào interface
+- **Thêm** import `org.springframework.data.domain.Page`
+- **Nguyên nhân:** `ReservationServiceImpl` đã có implement `findAllPaged` với `@Override` nhưng method này chưa khai báo trong interface → lỗi "method does not override or implement a method from a supertype"
+
+#### `services/impl/ReservationServiceImpl.java`
+- **Sửa** `findAll()`: đổi `return reservationRepository.findAll()` → wrap bằng `StreamSupport.stream(...).collect(Collectors.toList())` vì `CrudRepository.findAll()` trả `Iterable<T>`, không phải `List<T>`
+- **Sửa** `findAllPaged()`: thay `reservationRepository.findAll(PageRequest)` (không tồn tại trong `CrudRepository`) bằng in-memory pagination dùng `StreamSupport` + sort theo `startTime` DESC + `PageImpl`
+- **Thêm** import: `PageImpl`, `ArrayList`, `Comparator`, `Collectors`
+
+---
+
+---
+
+## [2026-05-29 #5] – Fix lỗi validation: @NotBlank dùng sai kiểu dữ liệu
+
+### Backend (`restaurant/`)
+
+#### `domain/dto/IngredientDto.java`
+- **Sửa** `@NotBlank` → `@NotNull` trên field `Double quantity`
+- **Thêm** import `jakarta.validation.constraints.NotNull`
+- **Xóa** import thừa `jakarta.persistence.*` (không dùng trong DTO)
+
+#### `domain/dto/ProductDto.java`
+- **Sửa** `@NotBlank` → `@NotNull` trên `ProductUnit unitName` (enum)
+- **Sửa** `@NotBlank` → `@NotNull` trên `ProductStatus status` (enum)
+- **Sửa** `@NotBlank` → `@NotNull` trên `Long price`
+- **Sửa** `@NotBlank` → `@NotEmpty` trên `List<ProductIngredientDto> productIngredients`
+- **Thêm** import `jakarta.validation.constraints.NotEmpty`, `jakarta.validation.constraints.NotNull`
+
+**Nguyên nhân:** `@NotBlank` chỉ hợp lệ cho kiểu `String` (kiểm tra không null và không toàn khoảng trắng). Dùng trên `Double`, `Long`, enum, hoặc `List` sẽ gây lỗi runtime `HV000030: No validator could be found for constraint 'jakarta.validation.constraints.NotBlank'`. Các field không phải String phải dùng `@NotNull` (kiểm tra khác null) hoặc `@NotEmpty` (kiểm tra collection không rỗng).
+
+---
+
+*Cập nhật lần cuối: 2026-05-29*

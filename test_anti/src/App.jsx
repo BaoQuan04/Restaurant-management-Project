@@ -15,6 +15,8 @@ import AdminReservationManagement from './pages/AdminPage/AdminReservationManage
 import AdminMenuManagement from './pages/AdminPage/AdminMenuManagement';
 import AdminStorageManagement from './pages/AdminPage/AdminStorageManagement';
 import AdminUserManagement from './pages/AdminPage/AdminUserManagement';
+import AdminTransactionManagement from './pages/AdminPage/AdminTransactionManagement';
+import AdminOrderManagement from './pages/AdminPage/AdminOrderManagement';
 import api from './services/apiService';
 import './App.css';
 import './index.css';
@@ -562,7 +564,6 @@ export default function App() {
         <Route path="/reservation" element={<ReservationPageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
         <Route path="/profile" element={<ProfilePageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
         <Route path="/table/:tableName" element={<TestTablePage />} />
-
         {/* Admin routes — AdminShell nhận currentUser object để kiểm tra role */}
         <Route path="/admin" element={<Navigate to="/admin/reservations" replace />} />
         <Route path="/admin/reservations" element={
@@ -583,6 +584,16 @@ export default function App() {
         <Route path="/admin/users" element={
           <AdminShell currentUser={currentUser} onLogout={handleLogout}>
             <AdminUserManagement />
+          </AdminShell>
+        } />
+        <Route path="/admin/transactions" element={
+          <AdminShell currentUser={currentUser} onLogout={handleLogout}>
+            <AdminTransactionManagement />
+          </AdminShell>
+        } />
+        <Route path="/admin/orders" element={
+          <AdminShell currentUser={currentUser} onLogout={handleLogout}>
+            <AdminOrderManagement />
           </AdminShell>
         } />
 

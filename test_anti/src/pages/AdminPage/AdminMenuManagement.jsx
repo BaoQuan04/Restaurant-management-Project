@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import api from '../../services/apiService';
 import AdminIcon from './AdminIcon';
 import './AdminManagement.css';
@@ -43,10 +43,22 @@ function CategoryTabs({
   onCategoryNameChange,
   onSubmitAdd,
   onCancelAdd,
+  editingCategoryId,
+  editingCategoryName,
+  onStartEdit,
+  onEditNameChange,
+  onSubmitEdit,
+  onCancelEdit,
+  onDeleteCategory,
 }) {
   return (
-    <div className="adm-category-area">
-      <div className="adm-category-tabs" role="tablist" aria-label="Danh mục món ăn">
+    <div className="adm-category-area" style={{ flex: 1, minWidth: 0, maxWidth: '73%', paddingRight: '20px' }}>
+      <div 
+        className="adm-category-tabs" 
+        role="tablist" 
+        aria-label="Danh mục món ăn"
+        style={{ flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'visible', paddingTop: '45px', marginTop: '-35px', paddingBottom: '4px', gap: '16px' }}
+      >
         <button
           type="button"
           className={activeCategory === 'ALL' ? 'active' : ''}
@@ -54,16 +66,83 @@ function CategoryTabs({
         >
           Tất cả
         </button>
-        {categories.map(category => (
-          <button
-            type="button"
-            key={category.categoryId}
-            className={activeCategory === category.categoryId ? 'active' : ''}
-            onClick={() => onChange(category.categoryId)}
-          >
-            {category.name}
-          </button>
-        ))}
+        {categories.map(category => {
+          if (editingCategoryId === category.categoryId) {
+            return (
+              <form
+                key={category.categoryId}
+                className="adm-category-inline"
+                style={{ margin: 0 }}
+                onSubmit={(e) => { e.preventDefault(); onSubmitEdit(category.categoryId); }}
+                onKeyDown={(e) => { if (e.key === 'Escape') onCancelEdit(); }}
+              >
+                <input
+                  autoFocus
+                  value={editingCategoryName}
+                  onChange={e => onEditNameChange(e.target.value)}
+                  placeholder="Tên danh mục..."
+                />
+                <button type="submit" className="adm-category-action save" title="Lưu"><AdminIcon name="check" /></button>
+                <button type="button" className="adm-category-action cancel" onClick={onCancelEdit} title="Hủy"><AdminIcon name="close" /></button>
+              </form>
+            );
+          }
+          return (
+            <div
+              key={category.categoryId}
+              style={{ position: 'relative', display: 'inline-block' }}
+              onMouseEnter={(e) => { e.currentTarget.querySelector('.adm-category-actions').style.display = 'flex'; }}
+              onMouseLeave={(e) => { e.currentTarget.querySelector('.adm-category-actions').style.display = 'none'; }}
+            >
+              <button
+                type="button"
+                className={activeCategory === category.categoryId ? 'active' : ''}
+                onClick={() => onChange(category.categoryId)}
+              >
+                {category.name}
+              </button>
+
+              <div 
+                className="adm-category-actions"
+                style={{
+                  display: 'none',
+                  position: 'absolute',
+                  bottom: '100%',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  background: '#fff',
+                  border: '1px solid #e2ebe4',
+                  borderRadius: '8px',
+                  padding: '4px',
+                  boxShadow: '0 -4px 12px rgba(0,0,0,0.1)',
+                  zIndex: 100,
+                  gap: '2px',
+                  marginBottom: '0px',
+                  alignItems: 'center'
+                }}
+              >
+                <button 
+                  type="button" 
+                  className="adm-icon-btn small" 
+                  style={{ background: 'transparent', minWidth: '28px', height: '28px', color: '#607368', padding: 0 }}
+                  onClick={(e) => { e.stopPropagation(); onStartEdit(category); }}
+                  title="Sửa danh mục"
+                >
+                  <AdminIcon name="edit" size={14} />
+                </button>
+                <button 
+                  type="button" 
+                  className="adm-icon-btn small" 
+                  style={{ background: 'transparent', minWidth: '28px', height: '28px', color: '#b42318', padding: 0 }}
+                  onClick={(e) => { e.stopPropagation(); onDeleteCategory(category); }}
+                  title="Xóa danh mục"
+                >
+                  <AdminIcon name="trash" size={14} />
+                </button>
+              </div>
+            </div>
+          );
+        })}
         <button
           type="button"
           className="adm-category-plus"
@@ -139,20 +218,12 @@ function FoodCard({ product, onEdit, onDelete }) {
   );
 }
 
-function AddFoodCard({ onClick }) {
-  return (
-    <button type="button" className="adm-add-dish-card" onClick={onClick}>
-      <span><AdminIcon name="plus" size={28} /></span>
-      <strong>Thêm món mới</strong>
-    </button>
-  );
-}
+
 
 function DishModal({ open, dish, categories, storageIngredients, onClose, onSave }) {
   const [form, setForm] = useState(emptyDish);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const fileRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
@@ -197,12 +268,6 @@ function DishModal({ open, dish, categories, storageIngredients, onClose, onSave
     const found = storageIngredients.find(item => item.ingredientId === ingredientId);
     updateIngredient(rowId, 'ingredientId', ingredientId);
     if (found) updateIngredient(rowId, 'name', found.name);
-  };
-
-  const handleFileChange = (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    updateForm('imageUrl', URL.createObjectURL(file));
   };
 
   const handleSave = async () => {
@@ -314,15 +379,18 @@ function DishModal({ open, dish, categories, storageIngredients, onClose, onSave
               <strong>Hình ảnh</strong>
               <span>JPG, PNG, link ảnh web</span>
             </div>
-            <div className="adm-image-preview">
+            <div className="adm-image-preview" style={{ marginBottom: '12px' }}>
               {form.imageUrl ? <img src={normalizeImage(form.imageUrl)} alt={form.name || 'Dish'} /> : <span>Chưa có hình</span>}
             </div>
-            <input ref={fileRef} type="file" accept="image/*" hidden onChange={handleFileChange} />
-            <button className="adm-btn primary" onClick={() => fileRef.current?.click()}>
-              <AdminIcon name="image" />
-              Thay hình ảnh
-            </button>
-            <input value={form.imageUrl} onChange={event => updateForm('imageUrl', event.target.value)} placeholder="/pho_tai.png hoặc https://..." />
+            <input 
+              style={{ width: '100%', padding: '8px', boxSizing: 'border-box' }}
+              value={form.imageUrl} 
+              onChange={event => updateForm('imageUrl', event.target.value)} 
+              placeholder="VD: https://lypham.vn/.../cach-lam-tra-dao-cam-sa.jpg" 
+            />
+            <p style={{ fontSize: '12px', color: '#666', marginTop: '8px', lineHeight: '1.4' }}>
+              * Vui lòng dán trực tiếp đường link ảnh (URL) vào ô trên. Ảnh sẽ được hiển thị vĩnh viễn.
+            </p>
           </aside>
         </div>
 
@@ -346,8 +414,12 @@ export default function AdminMenuManagement({ currentUser }) {
   const [activeCategory, setActiveCategory] = useState('ALL');
   const [categoryName, setCategoryName] = useState('');
   const [addingCategory, setAddingCategory] = useState(false);
+  const [editingCategoryId, setEditingCategoryId] = useState(null);
+  const [editingCategoryName, setEditingCategoryName] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalElements, setTotalElements] = useState(0);
   const [modal, setModal] = useState({ open: false, dish: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -356,16 +428,33 @@ export default function AdminMenuManagement({ currentUser }) {
 
   const isAdmin = isAdminUser(currentUser);
 
-  const loadData = async () => {
+  // Fetch categories and storage ingredients only once (or on demand)
+  const loadInitialData = async () => {
+    try {
+      const [catRes, ingRes] = await Promise.all([
+        api.categories.getAll(),
+        api.ingredients.getAllFlat()
+      ]);
+      setCategories(Array.isArray(catRes) ? catRes : []);
+      setStorageIngredients(Array.isArray(ingRes) ? ingRes : []);
+    } catch (err) {
+      console.error('Failed to load initial data', err);
+    }
+  };
+
+  const loadData = async (currentPage = page, currentCategory = activeCategory) => {
     setLoading(true);
     setError('');
     try {
-      const [catRes, productRes] = await Promise.all([
-        api.categories.getAll(),
-        api.products.getAll(),
-      ]);
-      setCategories(Array.isArray(catRes) ? catRes : []);
-      setProducts(Array.isArray(productRes) ? productRes : []);
+      let productRes;
+      if (currentCategory === 'ALL') {
+        productRes = await api.products.getAllPaged(currentPage - 1, ITEMS_PER_PAGE);
+      } else {
+        productRes = await api.products.getByCategoryPaged(currentCategory, currentPage - 1, ITEMS_PER_PAGE);
+      }
+      setProducts(Array.isArray(productRes?.content) ? productRes.content : Array.isArray(productRes) ? productRes : []);
+      setTotalPages(productRes?.totalPages ?? 1);
+      setTotalElements(productRes?.totalElements ?? 0);
     } catch (err) {
       setError(err.message || 'Không tải được dữ liệu thực đơn.');
     } finally {
@@ -393,8 +482,16 @@ export default function AdminMenuManagement({ currentUser }) {
   };
 
   useEffect(() => {
-    if (isAdmin) loadData();
+    if (isAdmin) {
+      loadInitialData();
+    }
   }, [isAdmin]);
+
+  useEffect(() => {
+    if (isAdmin) {
+      loadData(page, activeCategory);
+    }
+  }, [isAdmin, page, activeCategory]);
 
   useEffect(() => {
     if (!addingCategory) return undefined;
@@ -412,21 +509,12 @@ export default function AdminMenuManagement({ currentUser }) {
     return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [addingCategory]);
 
+  // Client-side search filter only on current page
   const filteredProducts = useMemo(() => {
     return products.filter(product => {
-      const matchesCategory = activeCategory === 'ALL' || product.category?.categoryId === activeCategory;
-      const matchesSearch = !search.trim() || product.name?.toLowerCase().includes(search.trim().toLowerCase());
-      return matchesCategory && matchesSearch;
+      return !search.trim() || product.name?.toLowerCase().includes(search.trim().toLowerCase());
     });
-  }, [activeCategory, products, search]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / ITEMS_PER_PAGE));
-
-  const pagedProducts = useMemo(() => {
-    const safePage = Math.min(page, totalPages);
-    const start = (safePage - 1) * ITEMS_PER_PAGE;
-    return filteredProducts.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredProducts, page, totalPages]);
+  }, [products, search]);
 
   const pageNumbers = useMemo(() => {
     const maxButtons = 5;
@@ -440,10 +528,6 @@ export default function AdminMenuManagement({ currentUser }) {
     setPage(1);
   }, [activeCategory, search]);
 
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
-
   const addCategory = async (event) => {
     event.preventDefault();
     const name = categoryName.trim();
@@ -452,7 +536,7 @@ export default function AdminMenuManagement({ currentUser }) {
       await api.categories.create({ name });
       setCategoryName('');
       setAddingCategory(false);
-      await loadData();
+      await loadInitialData();
     } catch (err) {
       setError(err.message || 'Thêm danh mục thất bại.');
     }
@@ -461,6 +545,43 @@ export default function AdminMenuManagement({ currentUser }) {
   const cancelAddCategory = () => {
     setAddingCategory(false);
     setCategoryName('');
+  };
+
+  const startEditCategory = (category) => {
+    setEditingCategoryId(category.categoryId);
+    setEditingCategoryName(category.name);
+  };
+
+  const cancelEditCategory = () => {
+    setEditingCategoryId(null);
+    setEditingCategoryName('');
+  };
+
+  const submitEditCategory = async (categoryId) => {
+    const name = editingCategoryName.trim();
+    if (!name) return;
+    try {
+      await api.categories.patch(categoryId, { name });
+      setEditingCategoryId(null);
+      setEditingCategoryName('');
+      await loadInitialData();
+    } catch (err) {
+      setError(err.message || 'Sửa danh mục thất bại.');
+    }
+  };
+
+  const deleteCategory = async (category) => {
+    if (!window.confirm(`Bạn có chắc chắn muốn xóa danh mục "${category.name}"?`)) return;
+    try {
+      await api.categories.delete(category.categoryId);
+      if (activeCategory === category.categoryId) {
+        setActiveCategory('ALL');
+      }
+      await loadInitialData();
+      await loadData(page, activeCategory === category.categoryId ? 'ALL' : activeCategory);
+    } catch (err) {
+      setError(err.message || 'Xóa danh mục thất bại (có thể do danh mục còn sản phẩm).');
+    }
   };
 
   const saveProduct = async (form) => {
@@ -476,18 +597,18 @@ export default function AdminMenuManagement({ currentUser }) {
     };
 
     if (form.productId) {
-      await api.products.update(form.productId, { ...payload, category: { categoryId } });
+      await api.products.patch(form.productId, { ...payload, category: { categoryId } });
     } else {
       await api.products.create(categoryId, payload);
     }
-    await loadData();
+    await loadData(page, activeCategory);
   };
 
   const deleteProduct = async (id) => {
     if (!window.confirm('Xóa món này khỏi thực đơn?')) return;
     try {
       await api.products.delete(id);
-      await loadData();
+      await loadData(page, activeCategory);
     } catch (err) {
       setError(err.message || 'Xóa món thất bại.');
     }
@@ -513,7 +634,7 @@ export default function AdminMenuManagement({ currentUser }) {
         <SearchBar value={search} onChange={setSearch} />
       </section>
 
-      <section className="adm-page-toolbar" ref={categoryAreaRef}>
+      <section className="adm-page-toolbar" ref={categoryAreaRef} style={{ alignItems: 'flex-start' }}>
         <CategoryTabs
           categories={categories}
           activeCategory={activeCategory}
@@ -525,7 +646,21 @@ export default function AdminMenuManagement({ currentUser }) {
           onCategoryNameChange={setCategoryName}
           onSubmitAdd={addCategory}
           onCancelAdd={cancelAddCategory}
+          editingCategoryId={editingCategoryId}
+          editingCategoryName={editingCategoryName}
+          onStartEdit={startEditCategory}
+          onEditNameChange={setEditingCategoryName}
+          onSubmitEdit={submitEditCategory}
+          onCancelEdit={cancelEditCategory}
+          onDeleteCategory={deleteCategory}
         />
+        <button 
+          className="adm-btn primary" 
+          onClick={() => openDishModal(null)}
+          style={{ flexShrink: 0, height: '42px', padding: '0 20px', whiteSpace: 'nowrap', marginTop: '2px', boxShadow: '0 4px 12px rgba(46, 125, 50, 0.2)' }}
+        >
+          <AdminIcon name="plus" /> Thêm món mới
+        </button>
       </section>
 
       {error && <div className="adm-alert">{error}</div>}
@@ -535,7 +670,7 @@ export default function AdminMenuManagement({ currentUser }) {
       ) : (
         <>
           <section className="adm-dish-grid">
-            {pagedProducts.map(product => (
+            {filteredProducts.map(product => (
               <FoodCard
                 key={product.productId}
                 product={product}
@@ -544,10 +679,9 @@ export default function AdminMenuManagement({ currentUser }) {
               />
             ))}
 
-            <AddFoodCard onClick={() => openDishModal(null)} />
           </section>
 
-          {filteredProducts.length > 0 && (
+          {totalPages > 1 && (
             <div className="adm-pagination">
               <button type="button" onClick={() => setPage(prev => Math.max(1, prev - 1))} disabled={page === 1}>
                 ‹

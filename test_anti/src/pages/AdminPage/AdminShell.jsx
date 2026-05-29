@@ -53,9 +53,11 @@ export default function AdminShell({ currentUser, onLogout, children }) {
 
         <nav className="admin-shell-nav">
           <NavLink to="/admin/reservations">Đặt bàn</NavLink>
+          <NavLink to="/admin/orders">Đơn hàng</NavLink>
           <NavLink to="/admin/menu">Thực đơn</NavLink>
           <NavLink to="/admin/storage">Nhà kho</NavLink>
           <NavLink to="/admin/users">Người dùng</NavLink>
+          <NavLink to="/admin/transactions">Giao dịch</NavLink>
         </nav>
 
         <div className="admin-shell-actions">

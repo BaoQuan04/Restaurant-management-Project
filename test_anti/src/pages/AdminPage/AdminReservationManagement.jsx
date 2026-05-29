@@ -381,10 +381,11 @@ export default function AdminReservationManagement({ currentUser }) {
     setError('');
     try {
       const [reservationResponse, tableResponse] = await Promise.all([
-        api.reservations.getAll(),
+        api.reservations.getAll(0, 1000), // Load large amount for visual map
         api.tables.getAll(),
       ]);
-      const nextReservations = Array.isArray(reservationResponse) ? reservationResponse : [];
+      const content = reservationResponse?.content ?? reservationResponse;
+      const nextReservations = Array.isArray(content) ? content : [];
       setReservations(nextReservations);
       setTables(Array.isArray(tableResponse) ? tableResponse : []);
       setSelectedReservationId(prev => prev || nextReservations.find(isActiveReservation)?.reservationId || nextReservations[0]?.reservationId || '');

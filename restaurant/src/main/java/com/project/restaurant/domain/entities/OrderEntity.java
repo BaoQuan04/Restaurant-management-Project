@@ -1,0 +1,57 @@
+package com.project.restaurant.domain.entities;
+
+
+import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+import com.project.restaurant.domain.enumEntity.OrderStatus;
+import jakarta.persistence.*;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+import java.util.UUID;
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
+@Entity
+@Table(name = "orders")
+public class OrderEntity {
+
+    @Id
+    @Column(name = "order_id")
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID orderId;
+
+    @Column(name = "total_price")
+    @NotNull(message = "TOTAL_PRICE_INVALID")
+    @Min(0)
+    private Double totalPrice;
+
+    @Column(name = "order_status")
+    @Enumerated(EnumType.STRING)
+    private OrderStatus orderStatus;
+
+    @ManyToOne
+    @JoinColumn(name = "user_id")
+    @JsonBackReference("orders")
+    @NotNull(message = "ORDER_USER_INVALID")
+    private UserEntity user;
+
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
+    @JsonManagedReference("order-items")
+    private List<OrderItemEntity> items;
+
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
+    @JsonManagedReference("order-table")
+    private List<OrderTableEntity> orderTables;
+
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
+    @JsonManagedReference("order-transactions")
+    private List<TransactionEntity> transactions;
+}

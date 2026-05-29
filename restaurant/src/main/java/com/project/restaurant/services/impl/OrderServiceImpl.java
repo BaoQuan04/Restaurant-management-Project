@@ -1,0 +1,410 @@
+package com.project.restaurant.services.impl;
+
+import com.project.restaurant.domain.dto.request.OrderStatusChangeRequest;
+import com.project.restaurant.domain.entities.*;
+import com.project.restaurant.domain.enumEntity.*;
+import com.project.restaurant.exception.AppException;
+import com.project.restaurant.exception.ErrorCode;
+import com.project.restaurant.repositories.*;
+import com.project.restaurant.services.OrderService;
+import jakarta.transaction.Transactional;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
+
+@Service
+@FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
+@RequiredArgsConstructor
+public class OrderServiceImpl implements OrderService {
+
+    OrderRepository orderRepository;
+    UserRepository userRepository;
+    OrderItemRepository orderItemRepository;
+    ProductRepository productRepository;
+    IngredientRepository ingredientRepository;
+    TableRepository tableRepository;
+    ReservationRepository reservationRepository;
+    TransactionRepository transactionRepository;
+
+    @Override
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
+    @Transactional
+    public OrderEntity createOrder(OrderEntity orderEntity) {
+        // Lấy thông tin user từ token
+        var context = SecurityContextHolder.getContext();
+        String userName = context.getAuthentication().getName();
+
+        UserEntity user = userRepository.findByUserName(userName);
+        if (user == null) {
+            throw new AppException(ErrorCode.USER_NOT_EXISTED);
+        }
+
+        if (!user.getValidToOrder()) {
+            throw new AppException(ErrorCode.INVALID_TO_ORDER);
+        }
+
+        // ===========Tính total Price=============================
+        List<OrderItemEntity> orderItems = orderEntity.getItems();
+        if (orderItems == null || orderItems.isEmpty()) {
+            throw new AppException(ErrorCode.ORDER_ITEMS_EMPTY);
+        }
+
+        Double totalPrice = 0.0;
+        Map<UUID, IngredientEntity> ingredientToUpdate = new HashMap<>();
+        for (OrderItemEntity orderItem : orderItems) {
+            ProductEntity product = productRepository.findById(orderItem.getProduct().getProductId())
+                    .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_EXISTED));
+
+            // Trừ nguyên liệu trong kho
+            for (ProductIngredientEntity productIngredient : product.getProductIngredients()) {
+                IngredientEntity ingredient = productIngredient.getIngredient();
+                Double totalRequiredAmount = productIngredient.getRequiredAmount() * orderItem.getQuantity();
+
+                if (totalRequiredAmount > ingredient.getQuantity()) {
+                    throw new AppException(ErrorCode.OUT_OF_INGREDIENT_INVALID);
+                }
+                ingredient.setQuantity(ingredient.getQuantity() - totalRequiredAmount);
+                ingredientToUpdate.put(ingredient.getIngredientId(), ingredient);
+            }
+            orderItem.setPriceInPurchase(product.getPrice());
+            orderItem.setOrder(orderEntity);
+            orderItem.setProduct(product);
+
+            totalPrice = totalPrice + orderItem.getPriceInPurchase() * orderItem.getQuantity();
+        }
+
+        // Logic kiểm tra bàn ăn
+        List<OrderTableEntity> orderTableEntities = orderEntity.getOrderTables();
+        if (orderTableEntities == null || orderTableEntities.isEmpty()) {
+            throw new AppException(ErrorCode.TABLE_NOT_EXISTED);
+        }
+
+        UUID sameTableTypeId = null;
+        Double tableFee = 0.0;
+        HashMap<UUID, TableEntity> tableToUpdate = new HashMap<>();
+
+        for (OrderTableEntity orderTable : orderTableEntities) {
+            TableEntity tableEntity = tableRepository.findById(orderTable.getTable().getTableId())
+                    .orElseThrow(() -> new AppException(ErrorCode.TABLE_NOT_EXISTED));
+
+            if (tableEntity.getTableStatus() == TableStatus.OCCUPIED) {
+                throw new AppException(ErrorCode.TABLE_IS_OCCUPIED);
+            }
+
+            if (sameTableTypeId == null) {
+                sameTableTypeId = tableEntity.getTableType().getTableTypeId();
+                tableFee = tableEntity.getTableType().getAdditionalFee();
+            } else {
+                if (!sameTableTypeId.equals(tableEntity.getTableType().getTableTypeId())) {
+                    throw new AppException(ErrorCode.TABLE_TYPE_MUST_BE_SAME);
+                }
+            }
+
+            tableEntity.setTableStatus(TableStatus.OCCUPIED);
+            tableToUpdate.put(tableEntity.getTableId(), tableEntity);
+
+            orderTable.setOrder(orderEntity);
+            orderTable.setTable(tableEntity);
+        }
+
+        // Lưu dữ liệu bàn và nguyên liệu
+        ingredientRepository.saveAll(ingredientToUpdate.values());
+        tableRepository.saveAll(tableToUpdate.values());
+
+        orderEntity.setOrderStatus(OrderStatus.PENDING);
+        orderEntity.setUser(user);
+        orderEntity.setTotalPrice(totalPrice * tableFee);
+
+        PaymentMethod paymentMethod = resolvePaymentMethod(orderEntity);
+
+        user.setValidToOrder(false);
+        userRepository.save(user);
+        OrderEntity savedOrder = orderRepository.save(orderEntity);
+
+        // Khoi tao transaction
+        TransactionEntity transaction = TransactionEntity.builder()
+                .order(savedOrder)
+                .user(user)
+                .amount(savedOrder.getTotalPrice())
+                .paymentMethod(paymentMethod)
+                .transactionStatus(TransactionStatus.PENDING)
+                .build();
+        transactionRepository.save(transaction);
+
+        return savedOrder;
+    }
+
+    private PaymentMethod resolvePaymentMethod(OrderEntity orderEntity) {
+        if (orderEntity.getTransactions() != null && !orderEntity.getTransactions().isEmpty()) {
+            PaymentMethod pm = orderEntity.getTransactions().get(0).getPaymentMethod();
+            if (pm != null)
+                return pm;
+        }
+        return PaymentMethod.CASH;
+    }
+
+    @Override
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    public List<OrderEntity> findAll() {
+        return StreamSupport.stream(orderRepository
+                .findAll()
+                .spliterator(), false).collect(Collectors.toList());
+    }
+
+    @Override
+    @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
+    public OrderEntity findOne(UUID orderId) {
+        return orderRepository.findById(orderId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_EXISTED));
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
+    public OrderEntity changeStatus(UUID orderId, OrderStatusChangeRequest request) {
+        if (request == null) {
+            throw new AppException(ErrorCode.ORDER_STATUS_INVALID);
+        }
+
+        OrderEntity order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_EXISTED));
+
+        OrderStatus newStatus = request.getOrderStatus();
+        OrderStatus oldStatus = order.getOrderStatus();
+
+        // Lấy transaction PENDING của order này
+        TransactionEntity transaction = transactionRepository
+                .findFirstByOrder_OrderIdOrderByPaymentTimeDesc(orderId)
+                .orElse(null);
+
+        // Trạng thái đã kết thúc hoặc đang chờ MoMo → không cho thay đổi thủ công
+        if (oldStatus == OrderStatus.PAID
+                || oldStatus == OrderStatus.CANCELLED
+                || oldStatus == OrderStatus.AWAITING_PAYMENT) {
+            throw new AppException(ErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+        }
+
+        if (newStatus == OrderStatus.PREPARE && oldStatus == OrderStatus.PENDING) {
+            order.setOrderStatus(OrderStatus.PREPARE);
+            order.getUser().setValidToOrder(false);
+
+        } else if (newStatus == OrderStatus.PAID && oldStatus == OrderStatus.PREPARE) {
+            // Thanh toán MoMo phải đi qua PaymentController
+            if (transaction != null && transaction.getPaymentMethod() == PaymentMethod.MOMO) {
+                throw new AppException(ErrorCode.PAYMENT_METHOD_MOMO_REQUIRED);
+            }
+            handlePaid(order, transaction);
+
+        } else if (newStatus == OrderStatus.CANCELLED) {
+            if (oldStatus == OrderStatus.PREPARE) {
+                throw new AppException(ErrorCode.CANNOT_CANCEL_ORDER);
+            }
+            handleCancelled(order, transaction);
+
+        } else {
+            throw new AppException(ErrorCode.ORDER_STATUS_INVALID);
+        }
+
+        order.setOrderStatus(newStatus);
+        return orderRepository.save(order);
+    }
+
+    @Override
+    @Transactional
+    // @PreAuthorize("hasAnyRole('ADMIN')")
+    public OrderEntity processMomoPaymentSuccess(UUID orderId, String momoTransId) {
+        OrderEntity order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_EXISTED));
+
+        TransactionEntity transaction = transactionRepository
+                .findFirstByOrder_OrderIdOrderByPaymentTimeDesc(orderId)
+                .orElseThrow(() -> new AppException(ErrorCode.TRANSACTION_NOT_EXISTED));
+
+        // Cập nhật transaction với thông tin MoMo
+        transaction.setMomoTransactionId(momoTransId);
+        handlePaid(order, transaction);
+
+        return orderRepository.save(order);
+    }
+
+    @Override
+    @Transactional
+    // @PreAuthorize("hasAnyRole('ADMIN')")
+    public void processMomoPaymentFailed(UUID orderId) {
+        OrderEntity order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_EXISTED));
+
+        // Đánh dấu transaction thất bại
+        transactionRepository
+                .findFirstByOrder_OrderIdOrderByPaymentTimeDesc(orderId)
+                .ifPresent(t -> {
+                    t.setTransactionStatus(TransactionStatus.FAILED);
+                    t.setPaymentTime(LocalDateTime.now());
+                    transactionRepository.save(t);
+                });
+
+        // Tạo transaction mới PENDING để user có thể thử lại
+        UserEntity user = userRepository.findById(order.getUser().getUserID())
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        TransactionEntity retryTransaction = TransactionEntity.builder()
+                .order(order)
+                .user(user)
+                .amount(order.getTotalPrice())
+                .paymentMethod(PaymentMethod.MOMO)
+                .transactionStatus(TransactionStatus.PENDING)
+                .build();
+        transactionRepository.save(retryTransaction);
+
+        order.setOrderStatus(OrderStatus.PENDING);
+        orderRepository.save(order);
+    }
+
+    // ===================== Private helpers =====================
+
+    public void handlePaid(OrderEntity order, TransactionEntity transaction) {
+        UserEntity user = userRepository.findById(order.getUser().getUserID())
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        boolean check = updateReservationCOMPLETEIfPresent(order);
+        if (check)
+            user.setValidToReserve(true);
+
+        order.setOrderStatus(OrderStatus.PAID);
+        freeTables(order);
+        user.setValidToOrder(true);
+        userRepository.save(user);
+
+        // Cập nhật transaction → SUCCESS
+        if (transaction != null) {
+            transaction.setTransactionStatus(TransactionStatus.SUCCESS);
+            transaction.setPaymentTime(LocalDateTime.now());
+            transactionRepository.save(transaction);
+        }
+    }
+
+    private boolean updateReservationCOMPLETEIfPresent(OrderEntity order) {
+        if (order == null) {
+            throw new AppException(ErrorCode.ORDER_NOT_EXISTED);
+        }
+
+        List<TableEntity> tableEntities = order.getOrderTables()
+                .stream()
+                .map(t -> t.getTable())
+                .toList();
+
+        if (tableEntities == null || tableEntities.isEmpty()) {
+            return false;
+        }
+
+        Set<ReservationEntity> reservationToUpdate = new HashSet<>();
+        for (TableEntity table : tableEntities) {
+            if (table.getReservationTableEntities() != null) {
+                table.getReservationTableEntities().stream()
+                        .map(r -> r.getReservation())
+                        .filter(f -> f.getReservationStatus() == ReservationStatus.ARRIVED)
+                        .forEach(r -> {
+                            r.setReservationStatus(ReservationStatus.COMPLETED);
+                            r.setCheckOutTime(LocalDateTime.now());
+                            reservationToUpdate.add(r);
+                        });
+            }
+        }
+
+        if (!reservationToUpdate.isEmpty()) {
+            reservationRepository.saveAll(reservationToUpdate);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void handleCancelled(OrderEntity order, TransactionEntity transaction) {
+        returnIngredients(order);
+        freeTables(order);
+        order.getUser().setValidToOrder(true);
+
+        // Đánh dấu transaction thất bại khi hủy đơn
+        if (transaction != null) {
+            transaction.setTransactionStatus(TransactionStatus.FAILED);
+            transaction.setPaymentTime(LocalDateTime.now());
+            transactionRepository.save(transaction);
+        }
+    }
+
+    private void returnIngredients(OrderEntity order) {
+        if (order == null) {
+            throw new AppException(ErrorCode.ORDER_NOT_EXISTED);
+        }
+
+        HashMap<UUID, IngredientEntity> ingredientsToUpdate = new HashMap<>();
+
+        List<OrderItemEntity> orderItemEntities = order.getItems();
+        if (orderItemEntities == null || orderItemEntities.isEmpty()) {
+            throw new AppException(ErrorCode.ORDER_ITEMS_EMPTY);
+        }
+
+        for (OrderItemEntity orderItem : orderItemEntities) {
+            ProductEntity product = orderItem.getProduct();
+            if (product == null)
+                throw new AppException(ErrorCode.PRODUCT_NOT_EXISTED);
+
+            Long neededQuantity = orderItem.getQuantity();
+
+            if (product.getProductIngredients() == null) {
+                throw new AppException(ErrorCode.PRODUCT_INGREDIENTS_NOT_BLANK);
+            }
+
+            for (ProductIngredientEntity productIngredient : product.getProductIngredients()) {
+                Double requiredAmountIngredient = productIngredient.getRequiredAmount();
+
+                IngredientEntity ingredient = productIngredient.getIngredient();
+                ingredient.setQuantity(ingredient.getQuantity() + requiredAmountIngredient * neededQuantity);
+
+                ingredientsToUpdate.put(ingredient.getIngredientId(), ingredient);
+            }
+        }
+
+        ingredientRepository.saveAll(ingredientsToUpdate.values());
+    }
+
+    private void freeTables(OrderEntity order) {
+        if (order == null) {
+            throw new AppException(ErrorCode.ORDER_NOT_EXISTED);
+        }
+
+        List<OrderTableEntity> orderTableEntities = order.getOrderTables();
+        if (orderTableEntities == null || orderTableEntities.isEmpty()) {
+            throw new AppException(ErrorCode.ORDER_TABLE_LIST_EMPTY);
+        }
+
+        HashMap<UUID, TableEntity> tablesToUpdate = new HashMap<>();
+
+        for (OrderTableEntity orderTable : orderTableEntities) {
+            TableEntity table = orderTable.getTable();
+            if (table == null) {
+                throw new AppException(ErrorCode.TABLE_NOT_EXISTED);
+            }
+            table.setTableStatus(TableStatus.AVAILABLE);
+            tablesToUpdate.put(table.getTableId(), table);
+        }
+
+        tableRepository.saveAll(tablesToUpdate.values());
+    }
+
+    @Override
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
+    public List<OrderEntity> getMyOrders() {
+        var context = SecurityContextHolder.getContext();
+        String userName = context.getAuthentication().getName();
+        return orderRepository.findByUser_UserName(userName);
+    }
+}

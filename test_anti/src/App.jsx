@@ -16,6 +16,7 @@ import AdminMenuManagement from './pages/AdminPage/AdminMenuManagement';
 import AdminStorageManagement from './pages/AdminPage/AdminStorageManagement';
 import AdminUserManagement from './pages/AdminPage/AdminUserManagement';
 import AdminTransactionManagement from './pages/AdminPage/AdminTransactionManagement';
+import AdminOrderManagement from './pages/AdminPage/AdminOrderManagement';
 import api from './services/apiService';
 import './App.css';
 import './index.css';
@@ -554,6 +555,11 @@ export default function App() {
         <Route path="/admin/transactions" element={
           <AdminShell currentUser={currentUser} onLogout={handleLogout}>
             <AdminTransactionManagement />
+          </AdminShell>
+        } />
+        <Route path="/admin/orders" element={
+          <AdminShell currentUser={currentUser} onLogout={handleLogout}>
+            <AdminOrderManagement />
           </AdminShell>
         } />
 

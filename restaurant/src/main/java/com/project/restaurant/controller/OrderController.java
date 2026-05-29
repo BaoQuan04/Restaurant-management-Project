@@ -56,11 +56,42 @@ public class OrderController {
         @PreAuthorize("hasAnyRole('ADMIN')")
         @GetMapping(path = "/orders")
         public ResponseEntity<ApiResponse<Page<OrderDto>>> listOrders(
+                        @RequestParam(required = false) com.project.restaurant.domain.enumEntity.OrderStatus status,
+                        @RequestParam(required = false) String keyword,
                         @RequestParam(defaultValue = "0")  int page,
                         @RequestParam(defaultValue = "10") int size
         ) {
-                Page<OrderDto> dtoPage = orderService.findAllPaged(page, size)
-                                .map(orderMapper::mapTo);
+        Page<OrderDto> dtoPage = orderService.searchOrders(status, keyword, page, size)
+                .map(entity -> {
+                    OrderDto dto = new OrderDto();
+                    dto.setOrderId(entity.getOrderId());
+                    dto.setTotalPrice(entity.getTotalPrice());
+                    dto.setOrderStatus(entity.getOrderStatus());
+                    
+                    if (entity.getUser() != null) {
+                        com.project.restaurant.domain.dto.UserDto userDto = new com.project.restaurant.domain.dto.UserDto();
+                        userDto.setUserName(entity.getUser().getUserName());
+                        dto.setUser(userDto);
+                    }
+                    
+                    if (entity.getOrderTables() != null) {
+                        dto.setOrderTables(entity.getOrderTables().stream().map(ot -> {
+                            com.project.restaurant.domain.dto.OrderTableDto otDto = new com.project.restaurant.domain.dto.OrderTableDto();
+                            if (ot.getTable() != null) {
+                                com.project.restaurant.domain.dto.TableDto tDto = new com.project.restaurant.domain.dto.TableDto();
+                                tDto.setTableId(ot.getTable().getTableId());
+                                tDto.setTableName(ot.getTable().getTableName());
+                                otDto.setTable(tDto);
+                            }
+                            return otDto;
+                        }).toList());
+                    }
+                    
+                    // Skip mapping items and transactions for list view to avoid N+1 queries
+                    dto.setItems(java.util.Collections.emptyList());
+                    dto.setTransactions(java.util.Collections.emptyList());
+                    return dto;
+                });
 
                 return new ResponseEntity<>(ApiResponse.<Page<OrderDto>>builder()
                                 .code(ErrorCode.SUCCESS.getCode())

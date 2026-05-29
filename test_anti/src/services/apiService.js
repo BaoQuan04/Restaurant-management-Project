@@ -222,8 +222,14 @@ const reviews = {
 //  INGREDIENTS
 // ─────────────────────────────────────────────────────
 const ingredients = {
-  /** Lấy tất cả nguyên liệu */
-  getAll: () => request('GET', '/ingredients'),
+  /** [ADMIN] Lấy nguyên liệu có phân trang */
+  getAll: (page = 0, size = 10) => request('GET', `/ingredients?page=${page}&size=${size}`),
+
+  /** Lấy toàn bộ danh sách (không phân trang, dùng trong form thêm sản phẩm) */
+  getAllFlat: async () => {
+    const data = await request('GET', '/ingredients?page=0&size=10000');
+    return data?.content ?? data;
+  },
 
   /** Lấy nguyên liệu theo ID */
   getById: (id) => request('GET', `/ingredients/${id}`),
@@ -245,8 +251,13 @@ const ingredients = {
 //  ORDERS
 // ─────────────────────────────────────────────────────
 const orders = {
-  /** Lấy tất cả orders */
-  getAll: () => request('GET', '/orders'),
+  /** [ADMIN] Lấy tất cả orders có phân trang, hỗ trợ lọc */
+  getAll: (page = 0, size = 10, status = '', keyword = '') => {
+    let url = `/orders?page=${page}&size=${size}`;
+    if (status && status !== 'ALL') url += `&status=${status}`;
+    if (keyword) url += `&keyword=${encodeURIComponent(keyword)}`;
+    return request('GET', url);
+  },
 
   /** Lấy order theo ID */
   getById: (id) => request('GET', `/orders/${id}`),
@@ -303,8 +314,8 @@ const reservations = {
   /** Lấy tất cả reservations của user hiện tại */
   getMyReservations: () => request('GET', '/reservations/my'),
 
-  /** Lấy tất cả reservations (ADMIN) */
-  getAll: () => request('GET', '/reservations'),
+  /** [ADMIN] Lấy tất cả reservations có phân trang */
+  getAll: (page = 0, size = 10) => request('GET', `/reservations?page=${page}&size=${size}`),
 
   /** Lấy 1 reservation theo ID */
   getById: (id) => request('GET', `/reservations/${id}`),

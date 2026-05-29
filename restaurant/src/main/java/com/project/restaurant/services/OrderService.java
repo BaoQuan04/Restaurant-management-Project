@@ -14,6 +14,7 @@ public interface OrderService {
     List<OrderEntity> findAll();
 
     Page<OrderEntity> findAllPaged(int page, int size);
+    Page<OrderEntity> searchOrders(com.project.restaurant.domain.enumEntity.OrderStatus status, String keyword, int page, int size);
 
     OrderEntity findOne(UUID orderId);
 

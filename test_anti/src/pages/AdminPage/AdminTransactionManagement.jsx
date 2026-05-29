@@ -56,16 +56,20 @@ function MethodBadge({ method }) {
 export default function AdminTransactionManagement() {
   const [transactions, setTransactions] = useState([]);
   const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
 
-  const loadTransactions = async () => {
+  const loadTransactions = async (currentPage = page) => {
     setLoading(true);
     setError('');
     try {
-      const response = await api.transactions.getAll(0, 10000);
+      const response = await api.transactions.getAll(currentPage - 1, ITEMS_PER_PAGE);
       setTransactions(response?.content ?? []);
+      setTotalPages(response?.totalPages ?? 1);
+      setTotalElements(response?.totalElements ?? 0);
     } catch (err) {
       setError(err.message || 'Không tải được danh sách giao dịch.');
       setTransactions([]);
@@ -75,8 +79,8 @@ export default function AdminTransactionManagement() {
   };
 
   useEffect(() => {
-    loadTransactions();
-  }, []);
+    loadTransactions(page);
+  }, [page]);
 
   const filteredTransactions = useMemo(() => {
     const kw = search.trim().toLowerCase();
@@ -91,14 +95,8 @@ export default function AdminTransactionManagement() {
     );
   }, [transactions, search]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / ITEMS_PER_PAGE));
-
-  const pagedTransactions = useMemo(() => {
-    const safePage = Math.min(page, totalPages);
-    const start = (safePage - 1) * ITEMS_PER_PAGE;
-    return filteredTransactions.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredTransactions, page, totalPages]);
-
+  // Server-side pagination: pagedTransactions = current page data from backend
+  // filteredTransactions = client-side search filter on current page only
   const pageNumbers = useMemo(() => {
     const maxButtons = 5;
     const half = Math.floor(maxButtons / 2);
@@ -107,16 +105,10 @@ export default function AdminTransactionManagement() {
     return Array.from({ length: end - start + 1 }, (_, i) => start + i);
   }, [page, totalPages]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [search]);
+  useEffect(() => { setPage(1); }, [search]);
 
-  useEffect(() => {
-    if (page > totalPages && totalPages > 0) setPage(totalPages);
-  }, [page, totalPages]);
-
-  const firstVisible = filteredTransactions.length === 0 ? 0 : (page - 1) * ITEMS_PER_PAGE + 1;
-  const lastVisible = Math.min(page * ITEMS_PER_PAGE, filteredTransactions.length);
+  const firstVisible = totalElements === 0 ? 0 : (page - 1) * ITEMS_PER_PAGE + 1;
+  const lastVisible = Math.min(page * ITEMS_PER_PAGE, totalElements);
 
   const successTotal = useMemo(() =>
     transactions
@@ -128,7 +120,7 @@ export default function AdminTransactionManagement() {
   return (
     <main className="adm-page">
       {/* Header */}
-      <section className="adm-menu-hero">
+      {/* <section className="adm-menu-hero">
         <div>
           <h1 style={{ margin: '0 0 6px', fontSize: 28, color: '#14351e' }}>Quản lý giao dịch</h1>
           <p style={{ margin: 0, color: '#6a7d70', fontWeight: 700 }}>Theo dõi lịch sử thanh toán toàn hệ thống</p>
@@ -140,15 +132,14 @@ export default function AdminTransactionManagement() {
         >
           <AdminIcon name="refresh" size={16} /> Làm mới
         </button>
-      </section>
+      </section> */}
 
       {/* Stats */}
-      <section style={{ display: 'flex', gap: 16, marginBottom: 24 }}>
+      {/* <section style={{ display: 'flex', gap: 16, marginBottom: 24 }}>
         {[
-          { icon: '🧾', label: 'Tổng giao dịch', value: filteredTransactions.length },
-          { icon: '✅', label: 'Giao dịch thành công', value: filteredTransactions.filter(tx => String(tx.transactionStatus).toUpperCase() === 'SUCCESS').length },
-          { icon: '💰', label: 'Tổng doanh thu', value: formatMoney(successTotal) },
-          { icon: '🔢', label: 'Tổng toàn hệ thống', value: transactions.length.toLocaleString('vi-VN') + ' GD' },
+          { icon: '🧾', label: 'Tổng giao dịch', value: totalElements.toLocaleString('vi-VN') + ' GD' },
+          { icon: '✅', label: 'Trang hiện tại', value: filteredTransactions.length + ' GD' },
+          { icon: '💰', label: 'Doanh thu trang này', value: formatMoney(successTotal) },
         ].map(stat => (
           <article key={stat.label} className="adm-user-stat-card" style={{ flex: 1 }}>
             <span className="adm-user-stat-icon">{stat.icon}</span>
@@ -158,7 +149,7 @@ export default function AdminTransactionManagement() {
             </div>
           </article>
         ))}
-      </section>
+      </section> */}
 
       {error && <div className="adm-alert">{error}</div>}
 
@@ -198,7 +189,7 @@ export default function AdminTransactionManagement() {
                 <tr>
                   <td colSpan="7" className="adm-empty">Không có giao dịch nào.</td>
                 </tr>
-              ) : pagedTransactions.map(tx => (
+              ) : filteredTransactions.map(tx => (
                 <tr key={tx.transactionId}>
                   <td>
                     <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#4a6258' }}>
@@ -230,7 +221,7 @@ export default function AdminTransactionManagement() {
         {/* Pagination */}
         <footer className="adm-user-table-footer" style={{ marginTop: 16 }}>
           <span style={{ fontSize: 13, color: '#607368' }}>
-            Đang hiển thị {firstVisible}–{lastVisible} trên {filteredTransactions.length.toLocaleString('vi-VN')} giao dịch
+            Đang hiển thị {firstVisible}–{lastVisible} trên {totalElements.toLocaleString('vi-VN')} giao dịch
           </span>
           <div className="adm-pagination">
             <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>‹</button>

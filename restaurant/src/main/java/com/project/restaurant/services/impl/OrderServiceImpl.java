@@ -166,6 +166,16 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    public Page<OrderEntity> searchOrders(OrderStatus status, String keyword, int page, int size) {
+        return orderRepository.searchOrders(
+                status, 
+                keyword, 
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "orderId"))
+        );
+    }
+
+    @Override
     @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
     public OrderEntity findOne(UUID orderId) {
         return orderRepository.findById(orderId)

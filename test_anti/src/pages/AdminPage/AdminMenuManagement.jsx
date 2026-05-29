@@ -418,6 +418,8 @@ export default function AdminMenuManagement({ currentUser }) {
   const [editingCategoryName, setEditingCategoryName] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalElements, setTotalElements] = useState(0);
   const [modal, setModal] = useState({ open: false, dish: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -426,16 +428,33 @@ export default function AdminMenuManagement({ currentUser }) {
 
   const isAdmin = isAdminUser(currentUser);
 
-  const loadData = async () => {
+  // Fetch categories and storage ingredients only once (or on demand)
+  const loadInitialData = async () => {
+    try {
+      const [catRes, ingRes] = await Promise.all([
+        api.categories.getAll(),
+        api.ingredients.getAllFlat()
+      ]);
+      setCategories(Array.isArray(catRes) ? catRes : []);
+      setStorageIngredients(Array.isArray(ingRes) ? ingRes : []);
+    } catch (err) {
+      console.error('Failed to load initial data', err);
+    }
+  };
+
+  const loadData = async (currentPage = page, currentCategory = activeCategory) => {
     setLoading(true);
     setError('');
     try {
-      const [catRes, productRes] = await Promise.all([
-        api.categories.getAll(),
-        api.products.getAll(),
-      ]);
-      setCategories(Array.isArray(catRes) ? catRes : []);
-      setProducts(Array.isArray(productRes) ? productRes : []);
+      let productRes;
+      if (currentCategory === 'ALL') {
+        productRes = await api.products.getAllPaged(currentPage - 1, ITEMS_PER_PAGE);
+      } else {
+        productRes = await api.products.getByCategoryPaged(currentCategory, currentPage - 1, ITEMS_PER_PAGE);
+      }
+      setProducts(Array.isArray(productRes?.content) ? productRes.content : Array.isArray(productRes) ? productRes : []);
+      setTotalPages(productRes?.totalPages ?? 1);
+      setTotalElements(productRes?.totalElements ?? 0);
     } catch (err) {
       setError(err.message || 'Không tải được dữ liệu thực đơn.');
     } finally {
@@ -463,8 +482,16 @@ export default function AdminMenuManagement({ currentUser }) {
   };
 
   useEffect(() => {
-    if (isAdmin) loadData();
+    if (isAdmin) {
+      loadInitialData();
+    }
   }, [isAdmin]);
+
+  useEffect(() => {
+    if (isAdmin) {
+      loadData(page, activeCategory);
+    }
+  }, [isAdmin, page, activeCategory]);
 
   useEffect(() => {
     if (!addingCategory) return undefined;
@@ -482,21 +509,12 @@ export default function AdminMenuManagement({ currentUser }) {
     return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [addingCategory]);
 
+  // Client-side search filter only on current page
   const filteredProducts = useMemo(() => {
     return products.filter(product => {
-      const matchesCategory = activeCategory === 'ALL' || product.category?.categoryId === activeCategory;
-      const matchesSearch = !search.trim() || product.name?.toLowerCase().includes(search.trim().toLowerCase());
-      return matchesCategory && matchesSearch;
+      return !search.trim() || product.name?.toLowerCase().includes(search.trim().toLowerCase());
     });
-  }, [activeCategory, products, search]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / ITEMS_PER_PAGE));
-
-  const pagedProducts = useMemo(() => {
-    const safePage = Math.min(page, totalPages);
-    const start = (safePage - 1) * ITEMS_PER_PAGE;
-    return filteredProducts.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredProducts, page, totalPages]);
+  }, [products, search]);
 
   const pageNumbers = useMemo(() => {
     const maxButtons = 5;
@@ -510,10 +528,6 @@ export default function AdminMenuManagement({ currentUser }) {
     setPage(1);
   }, [activeCategory, search]);
 
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
-
   const addCategory = async (event) => {
     event.preventDefault();
     const name = categoryName.trim();
@@ -522,7 +536,7 @@ export default function AdminMenuManagement({ currentUser }) {
       await api.categories.create({ name });
       setCategoryName('');
       setAddingCategory(false);
-      await loadData();
+      await loadInitialData();
     } catch (err) {
       setError(err.message || 'Thêm danh mục thất bại.');
     }
@@ -550,7 +564,7 @@ export default function AdminMenuManagement({ currentUser }) {
       await api.categories.patch(categoryId, { name });
       setEditingCategoryId(null);
       setEditingCategoryName('');
-      await loadData();
+      await loadInitialData();
     } catch (err) {
       setError(err.message || 'Sửa danh mục thất bại.');
     }
@@ -563,7 +577,8 @@ export default function AdminMenuManagement({ currentUser }) {
       if (activeCategory === category.categoryId) {
         setActiveCategory('ALL');
       }
-      await loadData();
+      await loadInitialData();
+      await loadData(page, activeCategory === category.categoryId ? 'ALL' : activeCategory);
     } catch (err) {
       setError(err.message || 'Xóa danh mục thất bại (có thể do danh mục còn sản phẩm).');
     }
@@ -586,14 +601,14 @@ export default function AdminMenuManagement({ currentUser }) {
     } else {
       await api.products.create(categoryId, payload);
     }
-    await loadData();
+    await loadData(page, activeCategory);
   };
 
   const deleteProduct = async (id) => {
     if (!window.confirm('Xóa món này khỏi thực đơn?')) return;
     try {
       await api.products.delete(id);
-      await loadData();
+      await loadData(page, activeCategory);
     } catch (err) {
       setError(err.message || 'Xóa món thất bại.');
     }
@@ -655,7 +670,7 @@ export default function AdminMenuManagement({ currentUser }) {
       ) : (
         <>
           <section className="adm-dish-grid">
-            {pagedProducts.map(product => (
+            {filteredProducts.map(product => (
               <FoodCard
                 key={product.productId}
                 product={product}
@@ -666,7 +681,7 @@ export default function AdminMenuManagement({ currentUser }) {
 
           </section>
 
-          {filteredProducts.length > 0 && (
+          {totalPages > 1 && (
             <div className="adm-pagination">
               <button type="button" onClick={() => setPage(prev => Math.max(1, prev - 1))} disabled={page === 1}>
                 ‹

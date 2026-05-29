@@ -1,31 +1,7 @@
 import React, { useState } from 'react';
 import './FoodDetail.css';
 
-function StarDisplay({ rating, size = 16 }) {
-  return (
-    <div className="stars" style={{ gap: size * 0.2 }}>
-      {[1, 2, 3, 4, 5].map(s => (
-        <svg key={s} width={size} height={size} viewBox="0 0 24 24" fill={s <= Math.round(rating) ? '#f4a023' : 'none'} stroke="#f4a023" strokeWidth="1.8">
-          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-        </svg>
-      ))}
-    </div>
-  );
-}
-
-/** Map 1 review object từ Backend → format hiển thị */
-function mapReview(r, idx) {
-  return {
-    id: r.id ?? idx,
-    name: r.user?.userName ?? r.user?.displayName ?? `Khách hàng ${idx + 1}`,
-    avatar: (r.user?.userName ?? r.user?.displayName ?? 'K').slice(0, 2).toUpperCase(),
-    rating: r.rating ?? 5,
-    comment: r.comment ?? '',
-    title: r.title ?? '',
-  };
-}
-
-export default function FoodDetail({ item, reviews = [], onBack, onAddToCart, cartCount, onCartClick, onViewAllReviews }) {
+export default function FoodDetail({ item, suggestedItems = [], onBack, onAddToCart, cartCount, onCartClick, onSuggestedClick }) {
   const [qty, setQty] = useState(1);
   const [addedFeedback, setAddedFeedback] = useState(false);
 
@@ -34,23 +10,6 @@ export default function FoodDetail({ item, reviews = [], onBack, onAddToCart, ca
     setAddedFeedback(true);
     setTimeout(() => setAddedFeedback(false), 1800);
   };
-
-  // Tính rating trung bình từ reviews thật, fallback nếu chưa có
-  const mappedReviews = reviews.map(mapReview);
-  const avgRating = mappedReviews.length > 0
-    ? (mappedReviews.reduce((s, r) => s + r.rating, 0) / mappedReviews.length).toFixed(1)
-    : (item.rating ?? 4.8);
-  const reviewCount = mappedReviews.length;
-
-  // Tính rating breakdown
-  const ratingBreakdown = [5, 4, 3, 2, 1].map(star => {
-    const count = mappedReviews.filter(r => Math.round(r.rating) === star).length;
-    const pct = reviewCount > 0 ? Math.round((count / reviewCount) * 100) : 0;
-    return { star, pct };
-  });
-
-  // Hiển thị tối đa 3 reviews preview
-  const previewReviews = mappedReviews.slice(0, 3);
 
   return (
     <div className="detail-page">
@@ -89,21 +48,12 @@ export default function FoodDetail({ item, reviews = [], onBack, onAddToCart, ca
 
           {/* Right: Info */}
           <div className="detail-info">
-            {/* Status + Rating */}
+            {/* Status */}
             <div className="detail-info-header">
               <span className="detail-status-badge">
                 <span className="status-dot" />
                 Active
               </span>
-              <div className="detail-rating-pill">
-                <span className="rating-label">Rating</span>
-                <div className="rating-value-row">
-                  <span className="rating-number">{avgRating}</span>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="#f4a023" stroke="#f4a023" strokeWidth="1.5">
-                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                  </svg>
-                </div>
-              </div>
             </div>
 
             <h1 className="detail-name">{item.name}</h1>
@@ -144,62 +94,36 @@ export default function FoodDetail({ item, reviews = [], onBack, onAddToCart, ca
           </div>
         </div>
 
-        {/* Reviews + Rating Summary */}
-        <div className="detail-bottom">
-          {/* Reviews */}
-          <div className="reviews-section">
-            <div className="reviews-header">
-              <h2 className="reviews-title">Customer Reviews</h2>
-              <button className="view-all-btn" onClick={() => onViewAllReviews && onViewAllReviews()}>
-                View all {reviewCount > 0 ? reviewCount : ''} reviews
-              </button>
+        {/* Suggested dishes */}
+        {suggestedItems.length > 0 && (
+          <div className="suggested-section">
+            <div className="suggested-header">
+              <span className="suggested-eyebrow">Có thể bạn cũng thích</span>
+              <h2 className="suggested-title">Gợi ý món</h2>
             </div>
-            {previewReviews.length > 0 ? (
-              <div className="reviews-list">
-                {previewReviews.map(review => (
-                  <div key={review.id} className="review-card">
-                    <div className="review-top">
-                      <div className="reviewer-info">
-                        <div className="reviewer-avatar">{review.avatar}</div>
-                        <div>
-                          <span className="reviewer-name">{review.name}</span>
-                          {review.title && <p style={{ fontSize: 12, color: '#666', margin: '2px 0 0' }}>{review.title}</p>}
-                        </div>
-                      </div>
-                      <StarDisplay rating={review.rating} size={15} />
-                    </div>
-                    <p className="review-comment">{review.comment}</p>
+            <div className="suggested-grid">
+              {suggestedItems.map(s => (
+                <div
+                  key={s.id}
+                  className="fd-sig-card"
+                  onClick={() => onSuggestedClick && onSuggestedClick(s.id)}
+                >
+                  <div className="fd-sig-img-wrap">
+                    <img src={s.image} alt={s.name} className="fd-sig-img" />
+                    {s.status === 'OUT_OF_STOCK' && (
+                      <span className="fd-sig-tag">Hết hàng</span>
+                    )}
                   </div>
-                ))}
-              </div>
-            ) : (
-              <p style={{ color: '#999', fontSize: 14, padding: '16px 0' }}>Chưa có đánh giá nào cho món này.</p>
-            )}
-          </div>
-
-          {/* Rating Summary */}
-          <div className="rating-summary-card">
-            <p className="rating-summary-label">AVERAGE RATING</p>
-            <p className="rating-summary-number">{avgRating}</p>
-            <StarDisplay rating={avgRating} size={22} />
-            <p className="rating-summary-sub">Based on {reviewCount.toLocaleString()} reviews</p>
-
-            <div className="rating-bars">
-              {ratingBreakdown.map(({ star, pct }) => (
-                <div key={star} className="rating-bar-row">
-                  <span className="bar-label">{star}</span>
-                  <div className="bar-track">
-                    <div
-                      className="bar-fill"
-                      style={{ width: `${pct}%`, opacity: pct > 10 ? 1 : 0.6 }}
-                    />
+                  <div className="fd-sig-body">
+                    <h3 className="fd-sig-name">{s.name}</h3>
+                    <p className="fd-sig-desc">{s.description}</p>
+                    <p className="fd-sig-price">{s.price.toLocaleString('vi-VN')} VND</p>
                   </div>
-                  <span className="bar-pct">{pct}%</span>
                 </div>
               ))}
             </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

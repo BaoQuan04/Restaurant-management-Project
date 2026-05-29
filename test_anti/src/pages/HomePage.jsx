@@ -24,7 +24,6 @@ function mapMenuDish(item) {
     desc: item.description,
     price: item.price,
     image: item.imageUrl ?? item.image,
-    rating: item.rating ?? 4.5,
     tag: item.badge ?? (item.status === 'OUT_OF_STOCK' ? 'OUT OF STOCK' : null),
   };
 }
@@ -255,12 +254,6 @@ export default function HomePage() {
                     {dish.tag && <span className="sig-tag">{dish.tag}</span>}
                   </div>
                   <div className="sig-card-body">
-                    <div className="sig-card-rating">
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="#f4a023" stroke="#f4a023" strokeWidth="1.5">
-                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                      </svg>
-                      <span>{dish.rating}</span>
-                    </div>
                     <h3 className="sig-card-name">{dish.name}</h3>
                     <p className="sig-card-desc">{dish.desc}</p>
                     <p className="sig-card-price">{dish.price.toLocaleString('vi-VN')} VND</p>

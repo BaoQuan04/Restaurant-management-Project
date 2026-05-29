@@ -4,6 +4,132 @@
 
 ---
 
+## [2026-05-29 #3] – ProfilePage: gộp tab "Lịch sử đặt món" vào "Lịch sử đặt bàn", hiển thị đơn trong modal Chi tiết
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/ProfilePage.jsx`
+- **Xóa** tab "Lịch sử đặt món" (button `tab-orders` và block render `activeTab === 'orders'`)
+- **Xóa** component `OrderHistoryTab` (không còn dùng)
+- **Sửa** `useEffect` của tab history: fetch song song `api.reservations.getMyReservations()` + `api.orders.getMy()` thay vì chỉ fetch reservations
+- **Thêm** state `orders` + `detailOrders` vào `ProfilePage`
+- **Thêm** `orderMap` useMemo: map `tableId → Order[]` để tìm đơn liên kết với mỗi reservation
+- **Sửa** nút "Chi tiết": gọi `setDetailRes(res)` + `setDetailOrders(linkedOrders)` → truyền orders vào modal
+- **Sửa** `<ReservationDetailModal>`: thêm prop `orders` và reset `detailOrders` khi đóng
+
+#### `src/pages/ProfilePage.jsx` – `ReservationDetailModal`
+- **Thêm** prop `orders = []` thay vì đọc từ `res.orders` (field này luôn rỗng vì API reservation không trả về orders)
+- **Sửa** section "DANH SÁCH MÓN ĐÃ ĐẶT": render theo danh sách `orders` prop:
+  - Mỗi đơn (`prof-detail-order-block`) hiển thị: mã đơn rút gọn `#XXXXXXXX`, badge trạng thái, tổng tiền (căn phải), bảng món (STT / Tên / SL)
+  - Nhiều đơn → nhiều block, phân tách bằng `border-bottom`
+  - Chưa có đơn → "Không có đơn đặt món nào."
+
+#### `src/pages/ProfilePage.css`
+- **Thêm** `.prof-detail-order-block`, `.prof-detail-order-meta`, `.prof-detail-order-id`, `.prof-detail-order-total` cho layout đơn hàng trong modal
+- **Xóa** CSS inline-card cũ: `.prof-res-orders-wrap`, `.prof-res-order-card`, `.prof-res-order-*` (không còn dùng)
+- **Revert** `flex-wrap: wrap` trên `.prof-res-card` (chỉ giữ ở media query mobile)
+
+---
+
+## [2026-05-29 #2] – FoodDetail: xóa reviews, thêm gợi ý món; HomePage: xóa rating; ProfilePage: tab lịch sử đặt món nối với reservation
+
+### Frontend (`test_anti/`)
+
+#### `src/components/FoodDetail.jsx`
+- **Xóa** toàn bộ phần đánh giá (`Customer Reviews`, `Rating Summary Card`, `StarDisplay`, `mapReview`)
+- **Xóa** rating pill trong info header (giá trị luôn là fallback 4.8 vì sản phẩm không có field `rating` từ BE)
+- **Thêm** section **"Gợi ý món"** thay thế phần dưới:
+  - Hiển thị tối đa 4 card dạng sig-card (giống Signature Selection ở HomePage)
+  - Mỗi card: ảnh (padding-top 72%), tên, mô tả (clamp 2 dòng), giá VND, tag "Hết hàng" nếu `OUT_OF_STOCK`
+  - Click vào card → điều hướng đến trang chi tiết món đó
+  - Không hiển thị section nếu `suggestedItems` rỗng
+- **Thay đổi props:** bỏ `reviews`, `onViewAllReviews`; thêm `suggestedItems = []`, `onSuggestedClick`
+
+#### `src/components/FoodDetail.css`
+- **Xóa** toàn bộ CSS của reviews và rating summary (`.reviews-section`, `.review-card`, `.rating-summary-card`, `.rating-bars`, `.bar-*`, v.v.)
+- **Xóa** `.detail-bottom` grid layout (không còn 2 cột)
+- **Thêm** `.suggested-section`, `.suggested-header`, `.suggested-eyebrow`, `.suggested-title`
+- **Thêm** `.suggested-grid` — 4 cột trên desktop, 2 cột trên tablet/mobile
+- **Thêm** các class card `.fd-sig-card`, `.fd-sig-img-wrap`, `.fd-sig-img`, `.fd-sig-tag`, `.fd-sig-body`, `.fd-sig-name`, `.fd-sig-desc`, `.fd-sig-price` — sao chép visual từ `.sig-card` của HomePage
+
+#### `src/App.jsx` — `DetailPageRoute`
+- **Thay** state `reviews` → `suggestedItems`
+- **Xóa** bước fetch `api.reviews.getByProduct(itemId)`
+- **Thêm** logic fetch suggested items:
+  - Gọi song song `api.products.getByCategory(categoryId)` + `api.products.getAll()`
+  - Ưu tiên fill từ cùng category trước (loại trừ món hiện tại)
+  - Nếu chưa đủ 4 → fill thêm từ `getAll()` cho đủ 4 món
+  - `categoryId` lấy từ `p.category?.categoryId` trong response `getById`
+- **Cập nhật** props truyền vào `<FoodDetail>`: bỏ `reviews`, `onViewAllReviews`; thêm `suggestedItems`, `onSuggestedClick={(id) => navigate('/menu/${id}')}`
+
+---
+
+#### `src/pages/HomePage.jsx`
+- **Xóa** phần hiển thị rating (`sig-card-rating` div với icon sao và số điểm) khỏi mỗi sig-card trong "Signature Selection"
+- **Xóa** field `rating: item.rating ?? 4.5` khỏi `mapMenuDish()`
+
+#### `src/pages/HomePage.css`
+- **Xóa** CSS class `.sig-card-rating`
+
+---
+
+#### `src/pages/ProfilePage.jsx`
+- **Thêm** import `useMemo`
+- **Mở rộng** `STATUS_CONFIG`: bổ sung các trạng thái còn thiếu
+  - Reservation: `ARRIVED` (tím), `NO_SHOW` (xám)
+  - Order: `PREPARE` (xanh dương), `AWAITING_PAYMENT` (cam), `PAID` (xanh lá)
+- **Thêm** component `OrderHistoryTab`:
+  - Fetch song song `api.orders.getMy()` + `api.reservations.getMyReservations()`
+  - Build `resMap: { tableId → reservation }` bằng `useMemo` — ưu tiên status COMPLETED > ARRIVED > CONFIRMED > PENDING
+  - Mỗi order card hiển thị:
+    - Tên bàn + badge trạng thái order
+    - Mã đơn rút gọn `#XXXXXXXX`
+    - Preview 2 món đầu (tên × số lượng · giá) + "+X món khác"
+    - Tổng cộng
+    - **Dòng nối màu xanh lá** nếu tìm thấy reservation cùng tableId: ngày giờ đặt bàn · số khách · badge trạng thái reservation
+- **Thêm** tab button "Lịch sử đặt món" (icon túi mua hàng) vào thanh tabs
+- **Thêm** section render `activeTab === 'orders'` gọi `<OrderHistoryTab />`
+
+#### `src/pages/ProfilePage.css`
+- **Thêm** CSS cho order history: `.prof-order-list`, `.prof-order-card` (hover shadow), `.prof-order-header`, `.prof-order-title-row`, `.prof-order-table`, `.prof-order-id`, `.prof-order-items` (nền xám nhạt), `.prof-order-item-row`, `.prof-order-item-name`, `.prof-order-item-qty`, `.prof-order-item-price`, `.prof-order-extra`, `.prof-order-total`, `.prof-order-res-link` (nền xanh lá nhạt, border xanh), `.prof-order-res-text`
+
+---
+
+*Cập nhật lần cuối: 2026-05-29*
+
+---
+
+## [2026-05-29] – Fix menu không hiển thị khi chưa đăng nhập + kết nối API chỉnh sửa hồ sơ
+
+### Backend (`restaurant/`)
+
+#### `configuration/SecurityConfig.java`
+- **Fix** `PUBLIC_UNAUTHORIZE_ENDPOINT`: thêm các pattern còn thiếu vào danh sách GET public
+  - `"/categories"` — danh sách danh mục
+  - `"/products/category/*"` — sản phẩm theo danh mục (có phân trang)
+  - `"/products/*"` — chi tiết sản phẩm theo ID
+  - `"/reviews"` — danh sách đánh giá (hiển thị ở Homepage)
+  - `"/reviews/*"` — chi tiết đánh giá theo ID
+- **Nguyên nhân gốc:** Chỉ có `/products` được khai báo public. Các endpoint còn lại trả `401` với khách chưa đăng nhập → trang Menu chỉ hiện tab "Tất cả", không load được danh mục, sản phẩm theo category, chi tiết món; Homepage không hiện reviews
+- **Thêm** comment giải thích pattern matching của `requestMatchers`
+
+#### `controller/ProductController.java`
+- **Comment out** `@PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")` trên `GET /products/category/{categoryId}`
+- **Nguyên nhân gốc:** `@PreAuthorize` chạy SAU SecurityConfig filter — dù đã `permitAll()` trong SecurityConfig, annotation này vẫn từ chối request không có role, trả về `{"code":1007,"message":"You do not have that permission"}`. Hai GET endpoint kia (`/products`, `/products/{id}`) đã comment out `@PreAuthorize` từ trước nên không bị ảnh hưởng
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `src/services/apiService.js`
+- **Thêm** `users.update(data)` → `PATCH /users` — cập nhật thông tin cá nhân (`displayName`, `email`, `phone`)
+
+#### `src/pages/ProfilePage.jsx` — `EditProfileModal`
+- **Fix** `handleSave`: bỏ comment `// TODO`, gọi `api.users.update({ displayName, email, phone })` thật
+- **Sửa** dùng kết quả trả về từ BE (`updated`) để cập nhật state thay vì dùng local form data
+
+---
+
 ## [2026-05-28 #4] – Fix ReviewMapper không map userEntity → userDto
 
 ### Backend (`restaurant/`)

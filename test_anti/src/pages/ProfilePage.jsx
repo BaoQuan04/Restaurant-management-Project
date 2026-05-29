@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import './ProfilePage.css';
 import api from '../services/apiService';
 
@@ -15,10 +15,17 @@ function formatTime(dateStr) {
 
 /* ─── Status badge config ─── */
 const STATUS_CONFIG = {
-  COMPLETED:  { label: 'ĐÃ HOÀN THÀNH', color: '#3a8b46', bg: '#e8f5e9' },
-  CONFIRMED:  { label: 'ĐÃ XÁC NHẬN',   color: '#0077cc', bg: '#e3f0fb' },
-  PENDING:    { label: 'CHỜ XÁC NHẬN',   color: '#e07a1c', bg: '#fff3e0' },
-  CANCELLED:  { label: 'ĐÃ HỦY',         color: '#9ca3af', bg: '#f3f4f6' },
+  // Reservation statuses
+  COMPLETED:         { label: 'ĐÃ HOÀN THÀNH',   color: '#3a8b46', bg: '#e8f5e9' },
+  CONFIRMED:         { label: 'ĐÃ XÁC NHẬN',     color: '#0077cc', bg: '#e3f0fb' },
+  ARRIVED:           { label: 'ĐÃ ĐẾN',           color: '#7c3aed', bg: '#f5f3ff' },
+  NO_SHOW:           { label: 'KHÔNG ĐẾN',         color: '#9ca3af', bg: '#f3f4f6' },
+  PENDING:           { label: 'CHỜ XÁC NHẬN',     color: '#e07a1c', bg: '#fff3e0' },
+  CANCELLED:         { label: 'ĐÃ HỦY',           color: '#9ca3af', bg: '#f3f4f6' },
+  // Order statuses
+  PREPARE:           { label: 'ĐANG CHUẨN BỊ',    color: '#0077cc', bg: '#e3f0fb' },
+  AWAITING_PAYMENT:  { label: 'CHỜ THANH TOÁN',   color: '#e07a1c', bg: '#fff3e0' },
+  PAID:              { label: 'ĐÃ THANH TOÁN',    color: '#3a8b46', bg: '#e8f5e9' },
 };
 
 function StatusBadge({ status }) {
@@ -81,9 +88,8 @@ function EditProfileModal({ user, onClose, onSaved }) {
     setSaving(true);
     setError('');
     try {
-      // TODO: call api.users.update(...) when BE supports it
-      // await api.users.update({ displayName, email, phone });
-      onSaved({ ...user, displayName, email, phone });
+      const updated = await api.users.update({ displayName, email, phone });
+      onSaved(updated);
       onClose();
     } catch (err) {
       setError(err.message || 'Lưu thất bại');
@@ -141,7 +147,7 @@ function EditProfileModal({ user, onClose, onSaved }) {
 }
 
 /* ─── Reservation Detail Modal ─── */
-function ReservationDetailModal({ res, onClose }) {
+function ReservationDetailModal({ res, orders = [], onClose }) {
   if (!res) return null;
 
   const table     = res.reservationTables?.[0]?.table;
@@ -149,8 +155,6 @@ function ReservationDetailModal({ res, onClose }) {
   const tableStyle = table?.tableType?.tableStyle ?? '';
   const isVip     = tableStyle === 'VIP';
   const isSpecial = tableStyle === 'SPECIAL';
-
-  const orders = res.orders ?? [];
 
   return (
     <div className="prof-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -199,29 +203,56 @@ function ReservationDetailModal({ res, onClose }) {
           </div>
 
           {orders.length === 0 ? (
-            <div className="prof-detail-empty">Không có món nào được đặt.</div>
+            <div className="prof-detail-empty">Không có đơn đặt món nào.</div>
           ) : (
-            <table className="prof-detail-table">
-              <thead>
-                <tr>
-                  <th>STT</th>
-                  <th>TÊN MÓN</th>
-                  <th>SL</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.map((item, idx) => (
-                  <tr key={idx}>
-                    <td>{String(idx + 1).padStart(2, '0')}</td>
-                    <td>
-                      <div className="prof-detail-dish-name">{item.productName ?? item.name}</div>
-                      {item.description && <div className="prof-detail-dish-sub">{item.description}</div>}
-                    </td>
-                    <td className="prof-detail-qty">{String(item.quantity ?? 1).padStart(2, '0')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            orders.map((order) => {
+              const items = order.items ?? order.orderItems ?? [];
+              const orderCfg = STATUS_CONFIG[order.orderStatus] || STATUS_CONFIG.PENDING;
+              return (
+                <div key={order.orderId} className="prof-detail-order-block">
+                  <div className="prof-detail-order-meta">
+                    <span className="prof-detail-order-id">
+                      #{order.orderId?.slice(0, 8).toUpperCase()}
+                    </span>
+                    <span
+                      className="prof-res-badge"
+                      style={{ color: orderCfg.color, background: orderCfg.bg }}
+                    >
+                      {orderCfg.label}
+                    </span>
+                    <span className="prof-detail-order-total">
+                      {(order.totalPrice ?? 0).toLocaleString('vi-VN')} VND
+                    </span>
+                  </div>
+                  {items.length === 0 ? (
+                    <div className="prof-detail-empty" style={{ paddingTop: 6 }}>Chưa có món.</div>
+                  ) : (
+                    <table className="prof-detail-table">
+                      <thead>
+                        <tr>
+                          <th>STT</th>
+                          <th>TÊN MÓN</th>
+                          <th>SL</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {items.map((item, idx) => (
+                          <tr key={idx}>
+                            <td>{String(idx + 1).padStart(2, '0')}</td>
+                            <td>
+                              <div className="prof-detail-dish-name">
+                                {item.product?.name ?? item.productName ?? item.name ?? '—'}
+                              </div>
+                            </td>
+                            <td className="prof-detail-qty">{String(item.quantity ?? 1).padStart(2, '0')}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              );
+            })
           )}
         </div>
 
@@ -441,8 +472,10 @@ export default function ProfilePage() {
   const [loadingUser, setLoadingUser] = useState(true);
   const [loadingRes, setLoadingRes] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const [cancelConfirm, setCancelConfirm] = useState(null); // reservation id
-  const [detailRes, setDetailRes] = useState(null);         // reservation being viewed
+  const [cancelConfirm, setCancelConfirm] = useState(null);
+  const [detailRes, setDetailRes] = useState(null);
+  const [detailOrders, setDetailOrders] = useState([]);
+  const [orders, setOrders] = useState([]);
 
   /* ── Fetch user info ── */
   useEffect(() => {
@@ -453,14 +486,17 @@ export default function ProfilePage() {
       .finally(() => setLoadingUser(false));
   }, []);
 
-  /* ── Fetch reservations when tab switches ── */
+  /* ── Fetch reservations + orders when tab switches ── */
   useEffect(() => {
     if (activeTab !== 'history') return;
     setLoadingRes(true);
-    api.reservations.getMyReservations()
-      .then((data) => setReservations(Array.isArray(data) ? data : []))
-      .catch(() => setReservations([]))
-      .finally(() => setLoadingRes(false));
+    Promise.all([
+      api.reservations.getMyReservations().catch(() => []),
+      api.orders.getMy().catch(() => []),
+    ]).then(([resData, orderData]) => {
+      setReservations(Array.isArray(resData) ? resData : []);
+      setOrders(Array.isArray(orderData) ? orderData : []);
+    }).finally(() => setLoadingRes(false));
   }, [activeTab]);
 
   /* ── Cancel reservation ── */
@@ -476,6 +512,19 @@ export default function ProfilePage() {
       setCancelConfirm(null);
     }
   };
+
+  // Map tableId → list of orders (for linking to reservations)
+  const orderMap = useMemo(() => {
+    const map = {};
+    for (const order of orders) {
+      const tableId = order.orderTables?.[0]?.table?.tableId;
+      if (tableId) {
+        if (!map[tableId]) map[tableId] = [];
+        map[tableId].push(order);
+      }
+    }
+    return map;
+  }, [orders]);
 
   if (loadingUser) {
     return (
@@ -625,9 +674,11 @@ export default function ProfilePage() {
           ) : (
             <div className="prof-res-list">
               {reservations.map((res) => {
+                const tableId   = res.reservationTables?.[0]?.table?.tableId;
                 const tableName = res.reservationTables?.[0]?.table?.tableName ?? '—';
                 const status = res.reservationStatus;
                 const canCancel = status === 'PENDING' || status === 'CONFIRMED';
+                const linkedOrders = tableId ? (orderMap[tableId] ?? []) : [];
                 return (
                 <div key={res.reservationId} className="prof-res-card">
                   <ReservationIcon status={status} />
@@ -649,11 +700,12 @@ export default function ProfilePage() {
                         Hủy bàn
                       </button>
                     )}
-                    <button className="prof-res-btn prof-res-btn-detail" onClick={() => setDetailRes(res)}>Chi tiết</button>
+                    <button className="prof-res-btn prof-res-btn-detail" onClick={() => { setDetailRes(res); setDetailOrders(linkedOrders); }}>Chi tiết</button>
                     {(status === 'COMPLETED' || status === 'CANCELLED') && (
                       <button className="prof-res-btn prof-res-btn-rebook">Đặt lại</button>
                     )}
                   </div>
+
                 </div>
                 );
               })}
@@ -679,7 +731,11 @@ export default function ProfilePage() {
 
       {/* ── Reservation Detail ── */}
       {detailRes && (
-        <ReservationDetailModal res={detailRes} onClose={() => setDetailRes(null)} />
+        <ReservationDetailModal
+          res={detailRes}
+          orders={detailOrders}
+          onClose={() => { setDetailRes(null); setDetailOrders([]); }}
+        />
       )}
 
       {/* ── Cancel Confirm ── */}

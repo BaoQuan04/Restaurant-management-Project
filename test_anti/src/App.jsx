@@ -474,15 +474,21 @@ export default function App() {
   useEffect(() => {
     const token = localStorage.getItem('jwt_token');
     if (token) {
+      console.log('[App] Token exists, fetching getMyInfo...');
       api.users.getMyInfo()
         .then(userObj => {
+          console.log('[App] getMyInfo success:', userObj);
           if (userObj) {
-            setCurrentUser(prev => ({
-              ...prev,
-              username: userObj.displayName || userObj.userName || prev?.username,
-              avatarUrl: userObj.avatarUrl || '',
-              roles: userObj.role ? [userObj.role] : prev?.roles || []
-            }));
+            setCurrentUser(prev => {
+              const updated = {
+                ...prev,
+                username: userObj.displayName || userObj.userName || prev?.username,
+                avatarUrl: userObj.avatarUrl || '',
+                roles: userObj.role ? [userObj.role] : prev?.roles || []
+              };
+              console.log('[App] Updating currentUser state:', updated);
+              return updated;
+            });
           }
         })
         .catch(err => {
@@ -517,17 +523,23 @@ export default function App() {
 
   const handleLoginSuccess = (username) => {
     const initialUser = buildUserFromToken(username);
+    console.log('[App] handleLoginSuccess, initialUser:', initialUser);
     showToast(initialUser);
     
     api.users.getMyInfo()
       .then(userObj => {
+        console.log('[App] handleLoginSuccess getMyInfo success:', userObj);
         if (userObj) {
-          setCurrentUser(prev => ({
-            ...prev,
-            username: userObj.displayName || userObj.userName || prev?.username,
-            avatarUrl: userObj.avatarUrl || '',
-            roles: userObj.role ? [userObj.role] : prev?.roles || []
-          }));
+          setCurrentUser(prev => {
+            const updated = {
+              ...prev,
+              username: userObj.displayName || userObj.userName || prev?.username,
+              avatarUrl: userObj.avatarUrl || '',
+              roles: userObj.role ? [userObj.role] : prev?.roles || []
+            };
+            console.log('[App] handleLoginSuccess updating currentUser state:', updated);
+            return updated;
+          });
         }
       })
       .catch(err => {

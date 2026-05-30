@@ -49,6 +49,10 @@ public class UserDto {
 
     private Boolean validToOrder;
 
+    private Boolean validToReserve;
+
+    private String avatarUrl;
+
     private UserRole role;
 
 }

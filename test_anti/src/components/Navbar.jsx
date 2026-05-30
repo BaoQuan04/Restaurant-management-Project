@@ -81,7 +81,7 @@ export default function Navbar({
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const normalized = normalizeUser(currentUser);
-  console.log('[Navbar] Rendered with currentUser:', currentUser, 'normalized:', normalized);
+  console.log('[Navbar] Rendered avatarUrl:', String(normalized.avatarUrl), 'username:', normalized.username, 'currentUser:', currentUser);
   const username = normalized.username;
   const initials = username
     .split(' ')

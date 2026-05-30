@@ -301,8 +301,7 @@ const users = {
   /** Lấy thông tin cá nhân của user đang đăng nhập */
   getMyInfo: () => request('GET', '/users/myInfo'),
 
-  /** Cập nhật thông tin cá nhân: { displayName, email, phone } — userId bị ignore, BE dùng JWT principal */
-  update: (userId, data) => request('PATCH', '/users', data),
+  update: (data) => request('PATCH', '/users', data),
 
   /** Lấy danh sách tất cả user (cần ADMIN) */
   getAll: () => request('GET', '/users'),

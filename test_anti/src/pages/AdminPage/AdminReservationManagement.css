@@ -117,7 +117,20 @@
   align-items: start;
 }
 
-.admin-res-map-panel,
+@media (max-width: 1280px) {
+  .admin-res-map-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-res-map-panel {
+  background: #ffffff;
+  border: 1px solid #e2ebe4;
+  border-radius: 8px;
+  box-shadow: 0 8px 26px rgba(20, 48, 28, 0.06);
+  overflow-x: auto;
+}
+
 .admin-res-side-panel {
   background: #ffffff;
   border: 1px solid #e2ebe4;
@@ -312,6 +325,56 @@
   box-shadow: 0 0 0 2px #ddefe2;
 }
 
+/* ═══════════════════════════════════════════════════
+   Màu bàn (rmap-seat) trong Admin — ghi đè ReservationPage.css
+   ═══════════════════════════════════════════════════ */
+
+/* Bàn Trống theo loại */
+.admin-res-floor .rmap-seat-normal .rmap-seat-box    { background: #2E7D32; color: #fff; }
+.admin-res-floor .rmap-seat-special .rmap-seat-box   { background: #43A047; color: #fff; }
+.admin-res-floor .rmap-seat-vip .rmap-seat-box       { background: #F59E0B; color: #222; }
+
+/* Bàn Đã đặt trước — màu cam nổi bật, dễ phân biệt */
+.admin-res-floor .rmap-seat-reserved .rmap-seat-box  {
+  background: #F97316;
+  color: #fff;
+  box-shadow: 0 0 0 2px rgba(249,115,22,0.3);
+}
+.admin-res-floor .rmap-seat-reserved .rmap-seat-label { color: #C2410C; font-weight: 700; }
+
+/* Bàn Đang dùng — xám nhạt */
+.admin-res-floor .rmap-seat-occupied .rmap-seat-box  { background: #CBD5E1; color: #64748B; }
+.admin-res-floor .rmap-seat-occupied .rmap-seat-label { color: #94A3B8; }
+
+/* Bàn Không khả dụng — xám đậm hơn */
+.admin-res-floor .rmap-seat-unavailable .rmap-seat-box { background: #94A3B8; color: #fff; }
+
+/* Bàn Đang chọn — xanh đậm + viền vàng */
+.admin-res-floor .rmap-seat-selected-state .rmap-seat-box {
+  background: #166534;
+  color: #fff;
+  outline: 3px solid #F59E0B;
+  outline-offset: 2px;
+}
+.admin-res-floor .rmap-seat-selected-state .rmap-seat-label {
+  color: #166534;
+  font-weight: 700;
+}
+
+/* Hover tất cả */
+.admin-res-floor .rmap-seat-clickable:hover .rmap-seat-box {
+  opacity: 0.85;
+  transform: scale(1.07);
+  transition: transform 0.15s, opacity 0.15s;
+}
+
+/* Cập nhật legend dots cho phù hợp */
+.admin-res-legend i           { background: #2E7D32; }
+.admin-res-legend i.reserved  { background: #F97316; }
+.admin-res-legend i.occupied  { background: #CBD5E1; }
+.admin-res-legend i.unavailable { background: #94A3B8; }
+.admin-res-legend i.selected  { background: #166534; box-shadow: 0 0 0 2px #F59E0B; }
+
 .admin-res-side-panel {
   padding: 18px;
   min-height: 100%;
@@ -431,40 +494,197 @@
   margin-bottom: 18px;
 }
 
-.admin-res-booking-card {
-  position: relative;
-  min-height: 68px;
+/* ─── Card danh sách reservation (phiên bản mới) ─── */
+.admin-res-booking-card2 {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 3px;
-  padding: 12px 46px 12px 14px;
-  border: 0;
-  border-radius: 8px;
-  background: #21833a;
-  color: #ffffff;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1.5px solid #e2ebe4;
+  border-radius: 10px;
+  background: #ffffff;
   cursor: pointer;
-  box-shadow: 0 8px 18px rgba(33, 131, 58, 0.18);
+  text-align: left;
+  width: 100%;
+  transition: border-color 0.18s, box-shadow 0.18s, background 0.18s;
 }
 
-.admin-res-booking-card:nth-child(even) {
-  background: #ffca16;
-  color: #122015;
+.admin-res-booking-card2:hover {
+  border-color: #3a8b46;
+  box-shadow: 0 4px 12px rgba(33,131,58,0.1);
+  background: #f6fbf7;
 }
 
-.admin-res-booking-card.active {
-  outline: 3px solid rgba(33, 131, 58, 0.25);
+.admin-res-booking-card2.active {
+  border-color: #198037;
+  background: #f0faf3;
+  box-shadow: 0 0 0 3px rgba(25,128,55,0.12), 0 4px 12px rgba(33,131,58,0.1);
 }
 
-.admin-res-booking-card span {
-  font-size: 12px;
+.admin-res-bcard-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-res-bcard-id {
+  font-size: 11px;
   font-weight: 800;
+  color: #9ca3af;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 0.5px;
 }
 
-.admin-res-booking-card strong {
+.admin-res-bcard-mid {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-res-bcard-name {
   font-size: 14px;
-  font-weight: 900;
+  font-weight: 700;
+  color: #111827;
+}
+
+.admin-res-bcard-table {
+  font-size: 12px;
+  color: #374151;
+  font-weight: 600;
+  background: #f3f4f6;
+  padding: 2px 8px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+
+.admin-res-bcard-bot {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+/* ─── Modal đổi trạng thái — Info block ─── */
+.admin-res-sc-info {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 14px;
+  background: #f8fafc;
+  border-radius: 8px;
+  border: 1px solid #e2ebe4;
+  margin-bottom: 16px;
+}
+
+.admin-res-sc-info > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.admin-res-sc-info > div:last-child {
+  grid-column: 1 / -1;
+}
+
+.admin-res-sc-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #9ca3af;
+}
+
+.admin-res-sc-info strong {
+  font-size: 13px;
+  color: #1f2937;
+  font-weight: 700;
+}
+
+/* Lưu ý hệ thống */
+.admin-res-sc-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: #92400e;
+  margin-bottom: 16px;
+  line-height: 1.5;
+}
+
+/* Radio options */
+.admin-res-sc-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.admin-res-sc-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.admin-res-sc-option:hover {
+  border-color: #3a8b46;
+  background: #f6fbf7;
+}
+
+.admin-res-sc-option.selected {
+  border-color: #198037;
+  background: #f0faf3;
+}
+
+.admin-res-sc-option.danger {
+  border-color: #fca5a5;
+}
+
+.admin-res-sc-option.danger.selected {
+  border-color: #ef4444;
+  background: #fff5f5;
+}
+
+.admin-res-sc-option input[type='radio'] {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: #198037;
+}
+
+.admin-res-sc-option.danger input[type='radio'] {
+  accent-color: #ef4444;
+}
+
+.admin-res-sc-option > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-res-sc-option strong {
+  font-size: 13px;
+  color: #1f2937;
+  font-weight: 700;
+}
+
+.admin-res-sc-option.danger strong { color: #dc2626; }
+
+.admin-res-sc-option span {
+  font-size: 11.5px;
+  color: #6b7280;
 }
 
 .admin-res-booking-card .admin-res-mini-icon {

@@ -1924,4 +1924,39 @@ Review là đánh giá **về quán nói chung** (không gắn với món ăn c�
 
 ---
 
-*Cập nhật lần cuối: 2026-05-29*
+## [2026-05-30] – Fix layout Guest Experiences (HomePage)
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/HomePage.css`
+- **Sửa** class `.reviews-home-grid`: Chuyển từ `display: grid` sang `display: flex` với `justify-content: center` và `flex-wrap: wrap`.
+- **Thêm** `width` và `min-width` cho `.review-home-card` để đảm bảo card giữ đúng kích thước (chiếm 1/3 layout).
+- **Đổi tên** class thành `.reviews-home-grid-centered` trong cả `HomePage.jsx` và `HomePage.css` để phá cache Vite HMR, buộc trình duyệt nhận cấu trúc flexbox mới.
+- **Cập nhật** media query: Chỉnh sửa lại cách card review co giãn trên màn hình tablet/mobile để luôn cân giữa so với tiêu đề.
+- **Nguyên nhân:** Khi số lượng review hiển thị thực tế ít hơn số cột grid (VD: 2 review trong grid 3 cột), các card review sẽ bị đẩy dồn sang bên trái thay vì hiển thị ở chính giữa màn hình, làm cho tiêu đề "Guest Experiences" ở trên trông như bị lệch khỏi nội dung. Việc dùng flexbox (center) sẽ giải quyết triệt để lỗi này bất kể có bao nhiêu review.
+
+---
+
+## [2026-05-30 #2] – Cập nhật giao diện Thực đơn và thêm Lịch sử đặt món
+
+### Frontend (`test_anti/`)
+
+#### `src/components/FoodCard.jsx` & `.css`
+- **Gỡ bỏ** lớp phủ đen (overlay) cùng 2 nút "Detail" và "Add to cart" khi hover vào ảnh món ăn.
+- **Cập nhật UX:** Bắt sự kiện `onClick` trên toàn bộ thẻ `FoodCard`, cho phép người dùng click trực tiếp vào bất kỳ vị trí nào trên thẻ (hình ảnh, tên món, giá) để chuyển hướng ngay sang trang chi tiết món ăn.
+- **Xóa bỏ** các đoạn CSS thừa của nút bấm overlay và hiệu ứng hover tối màu.
+
+#### `src/components/FoodDetail.jsx`
+- **Sửa** hiển thị tiền tệ: Thay đổi nhãn từ `USD` sang `VND` ở phần giá món ăn (User edit).
+
+#### `src/pages/ProfilePage.jsx` & `.css`
+- **Thêm tính năng:** Tích hợp tab **"Lịch sử đặt món"** (Order History) vào trang Hồ sơ người dùng, nằm giữa "Lịch sử đặt bàn" và "Đánh giá".
+- **Hiển thị giao diện:** 
+  - Call API `api.orders.getMy()` để lấy toàn bộ đơn hàng của người dùng đang đăng nhập.
+  - Vẽ danh sách đơn hàng dạng thẻ (card) thu gọn (mã đơn, ngày giờ, tổng tiền, trạng thái).
+  - Tích hợp hiệu ứng **Accordion** (nhấn mở rộng/thu gọn) để xem chi tiết danh sách từng món ăn trong đơn, số lượng, và đơn giá từng món.
+  - Bổ sung empty state chuyên biệt khi user chưa có đơn đặt món nào.
+
+---
+
+*Cập nhật lần cuối: 2026-05-30*

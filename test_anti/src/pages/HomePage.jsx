@@ -272,7 +272,7 @@ export default function HomePage() {
             <span className="section-eyebrow">What Our Guests Say</span>
             <h2 className="section-title" style={{ marginTop: 8 }}>Guest Experiences</h2>
           </div>
-          <div className="reviews-home-grid">
+          <div className="reviews-home-grid-centered">
             {loadingReviews
               ? Array.from({ length: 3 }).map((_, i) => (
                   <div key={i} className="review-home-card sig-card-skeleton" style={{ minHeight: 160 }}>

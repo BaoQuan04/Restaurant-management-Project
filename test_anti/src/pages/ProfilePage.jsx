@@ -16,16 +16,16 @@ function formatTime(dateStr) {
 /* ─── Status badge config ─── */
 const STATUS_CONFIG = {
   // Reservation statuses
-  COMPLETED:         { label: 'ĐÃ HOÀN THÀNH',   color: '#3a8b46', bg: '#e8f5e9' },
-  CONFIRMED:         { label: 'ĐÃ XÁC NHẬN',     color: '#0077cc', bg: '#e3f0fb' },
-  ARRIVED:           { label: 'ĐÃ ĐẾN',           color: '#7c3aed', bg: '#f5f3ff' },
-  NO_SHOW:           { label: 'KHÔNG ĐẾN',         color: '#9ca3af', bg: '#f3f4f6' },
-  PENDING:           { label: 'CHỜ XÁC NHẬN',     color: '#e07a1c', bg: '#fff3e0' },
-  CANCELLED:         { label: 'ĐÃ HỦY',           color: '#9ca3af', bg: '#f3f4f6' },
+  COMPLETED: { label: 'ĐÃ HOÀN THÀNH', color: '#3a8b46', bg: '#e8f5e9' },
+  CONFIRMED: { label: 'ĐÃ XÁC NHẬN', color: '#0077cc', bg: '#e3f0fb' },
+  ARRIVED: { label: 'ĐÃ ĐẾN', color: '#7c3aed', bg: '#f5f3ff' },
+  NO_SHOW: { label: 'KHÔNG ĐẾN', color: '#9ca3af', bg: '#f3f4f6' },
+  PENDING: { label: 'CHỜ XÁC NHẬN', color: '#e07a1c', bg: '#fff3e0' },
+  CANCELLED: { label: 'ĐÃ HỦY', color: '#9ca3af', bg: '#f3f4f6' },
   // Order statuses
-  PREPARE:           { label: 'ĐANG CHUẨN BỊ',    color: '#0077cc', bg: '#e3f0fb' },
-  AWAITING_PAYMENT:  { label: 'CHỜ THANH TOÁN',   color: '#e07a1c', bg: '#fff3e0' },
-  PAID:              { label: 'ĐÃ THANH TOÁN',    color: '#3a8b46', bg: '#e8f5e9' },
+  PREPARE: { label: 'ĐANG CHUẨN BỊ', color: '#0077cc', bg: '#e3f0fb' },
+  AWAITING_PAYMENT: { label: 'CHỜ THANH TOÁN', color: '#e07a1c', bg: '#fff3e0' },
+  PAID: { label: 'ĐÃ THANH TOÁN', color: '#3a8b46', bg: '#e8f5e9' },
 };
 
 function StatusBadge({ status }) {
@@ -44,31 +44,31 @@ function StatusBadge({ status }) {
 function ReservationIcon({ status }) {
   const bgColor = status === 'COMPLETED' ? '#e8f5e9'
     : status === 'CONFIRMED' ? '#e3f0fb'
-    : status === 'CANCELLED' ? '#f3f4f6'
-    : '#fff3e0';
+      : status === 'CANCELLED' ? '#f3f4f6'
+        : '#fff3e0';
   const iconColor = status === 'COMPLETED' ? '#3a8b46'
     : status === 'CONFIRMED' ? '#0077cc'
-    : '#9ca3af';
+      : '#9ca3af';
 
   return (
     <div className="prof-res-icon" style={{ background: bgColor }}>
       {status === 'CONFIRMED' ? (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={iconColor} strokeWidth="2">
-          <rect x="3" y="4" width="18" height="18" rx="2"/>
-          <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
-          <line x1="3" y1="10" x2="21" y2="10"/>
-          <path d="m9 16 2 2 4-4"/>
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+          <path d="m9 16 2 2 4-4" />
         </svg>
       ) : status === 'CANCELLED' ? (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={iconColor} strokeWidth="2">
-          <circle cx="12" cy="12" r="10"/>
-          <line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
+          <circle cx="12" cy="12" r="10" />
+          <line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" />
         </svg>
       ) : (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={iconColor} strokeWidth="2">
-          <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/>
-          <path d="M7 2v20"/>
-          <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>
+          <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+          <path d="M7 2v20" />
+          <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
         </svg>
       )}
     </div>
@@ -150,10 +150,10 @@ function EditProfileModal({ user, onClose, onSaved }) {
 function ReservationDetailModal({ res, orders = [], onClose }) {
   if (!res) return null;
 
-  const table     = res.reservationTables?.[0]?.table;
+  const table = res.reservationTables?.[0]?.table;
   const tableName = table?.tableName ?? '—';
   const tableStyle = table?.tableType?.tableStyle ?? '';
-  const isVip     = tableStyle === 'VIP';
+  const isVip = tableStyle === 'VIP';
   const isSpecial = tableStyle === 'SPECIAL';
 
   return (
@@ -203,7 +203,7 @@ function ReservationDetailModal({ res, orders = [], onClose }) {
           </div>
 
           {orders.length === 0 ? (
-            <div className="prof-detail-empty">Không có đơn đặt món nào.</div>
+            <div className="prof-detail-empty">Không có đơn gọi món nào.</div>
           ) : (
             orders.map((order) => {
               const items = order.items ?? order.orderItems ?? [];
@@ -283,7 +283,7 @@ function ReviewTab() {
         // Mỗi user chỉ có 1 review về quán; lấy phần tử đầu nếu có
         if (list && list.length > 0) setReview(list[0]);
       })
-      .catch(() => {}) // 401 (chưa đăng nhập) → bỏ qua
+      .catch(() => { }) // 401 (chưa đăng nhập) → bỏ qua
       .finally(() => setLoading(false));
   }, []);
 
@@ -417,16 +417,16 @@ function ReviewTab() {
           <div className="rev-actions">
             <button className="rev-btn-edit" onClick={handleEdit} disabled={submitting}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/>
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z" />
               </svg>
               Sửa
             </button>
             <button className="rev-btn-delete" onClick={() => setDeleteConfirm(true)} disabled={submitting}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>
-                <path d="M10 11v6"/><path d="M14 11v6"/>
-                <path d="M9 6V4h6v2"/>
+                <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14H6L5 6" />
+                <path d="M10 11v6" /><path d="M14 11v6" />
+                <path d="M9 6V4h6v2" />
               </svg>
               Xóa
             </button>
@@ -464,9 +464,106 @@ function ReviewTab() {
   );
 }
 
+/* ─── Order History Tab ─── */
+function OrderHistoryTab() {
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState(null);
+
+  useEffect(() => {
+    api.orders.getMy()
+      .then(data => setOrders(Array.isArray(data) ? data : []))
+      .catch(() => setOrders([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="prof-loading-inline">
+        <div className="prof-spinner-sm" /><span>Đang tải lịch sử gọi món...</span>
+      </div>
+    );
+  }
+
+  if (orders.length === 0) {
+    return (
+      <div className="prof-empty-state">
+        <span>🛒</span>
+        <p>Bạn chưa có đơn gọi món nào.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="prof-order-list">
+      {orders.map(order => {
+        const cfg = STATUS_CONFIG[order.orderStatus] || STATUS_CONFIG.PENDING;
+        const items = order.items ?? order.orderItems ?? [];
+        const isOpen = expanded === order.orderId;
+        const createdAt = order.createdAt || order.orderDate;
+        return (
+          <div key={order.orderId} className="prof-order-card">
+            <div className="prof-order-header" onClick={() => setExpanded(isOpen ? null : order.orderId)}>
+              <div className="prof-order-header-left">
+                <div className="prof-order-icon">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#198037" strokeWidth="2">
+                    <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                  </svg>
+                </div>
+                <div>
+                  <div className="prof-order-id">#{(order.orderId || '').toString().slice(0, 8).toUpperCase()}</div>
+                  {createdAt && (
+                    <div className="prof-order-date">{formatDate(createdAt)} {formatTime(createdAt)}</div>
+                  )}
+                </div>
+              </div>
+              <div className="prof-order-header-right">
+                <span className="prof-res-badge" style={{ color: cfg.color, background: cfg.bg }}>{cfg.label}</span>
+                <span className="prof-order-total">{(order.totalPrice ?? 0).toLocaleString('vi-VN')} VND</span>
+                <span className="prof-order-chevron" style={{ transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.2s' }}>›</span>
+              </div>
+            </div>
+
+            {isOpen && (
+              <div className="prof-order-body">
+                {items.length === 0 ? (
+                  <p className="prof-detail-empty">Không có món nào.</p>
+                ) : (
+                  <table className="prof-detail-table">
+                    <thead>
+                      <tr><th>STT</th><th>TÊN MÓN</th><th>SL</th><th>ĐƠN GIÁ</th></tr>
+                    </thead>
+                    <tbody>
+                      {items.map((item, idx) => (
+                        <tr key={idx}>
+                          <td>{String(idx + 1).padStart(2, '0')}</td>
+                          <td><div className="prof-detail-dish-name">{item.product?.name ?? item.productName ?? item.name ?? '—'}</div></td>
+                          <td className="prof-detail-qty">{String(item.quantity ?? 1).padStart(2, '0')}</td>
+                          <td style={{ color: '#198037', fontWeight: 600 }}>
+                            {((item.price ?? item.unitPrice ?? 0)).toLocaleString('vi-VN')}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                <div className="prof-order-summary">
+                  <span>Tổng cộng:</span>
+                  <strong style={{ color: '#198037' }}>{(order.totalPrice ?? 0).toLocaleString('vi-VN')} VND</strong>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ─── Main ProfilePage ─── */
 export default function ProfilePage() {
-  const [activeTab, setActiveTab] = useState('info'); // 'info' | 'history' | 'reviews'
+  const [activeTab, setActiveTab] = useState('info'); // 'info' | 'history' | 'orders' | 'reviews'
   const [user, setUser] = useState(null);
   const [reservations, setReservations] = useState([]);
   const [loadingUser, setLoadingUser] = useState(true);
@@ -486,7 +583,7 @@ export default function ProfilePage() {
       .finally(() => setLoadingUser(false));
   }, []);
 
-  /* ── Fetch reservations + orders when tab switches ── */
+  /* ── Fetch reservations when tab switches to history ── */
   useEffect(() => {
     if (activeTab !== 'history') return;
     setLoadingRes(true);
@@ -554,8 +651,8 @@ export default function ProfilePage() {
           onClick={() => setActiveTab('info')}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-            <circle cx="12" cy="7" r="4"/>
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
           </svg>
           Thông tin cá nhân
         </button>
@@ -565,10 +662,21 @@ export default function ProfilePage() {
           onClick={() => setActiveTab('history')}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10"/>
-            <polyline points="12 6 12 12 16 14"/>
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
           </svg>
           Lịch sử đặt bàn
+        </button>
+        <button
+          id="tab-orders"
+          className={`prof-tab ${activeTab === 'orders' ? 'active' : ''}`}
+          onClick={() => setActiveTab('orders')}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+          </svg>
+          Lịch sử gọi món
         </button>
         <button
           id="tab-reviews"
@@ -576,7 +684,7 @@ export default function ProfilePage() {
           onClick={() => setActiveTab('reviews')}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
           </svg>
           Đánh giá
         </button>
@@ -598,8 +706,8 @@ export default function ProfilePage() {
               </div>
               <button id="btn-edit-profile" className="prof-btn-edit" onClick={() => setEditOpen(true)}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/>
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z" />
                 </svg>
                 Chỉnh sửa hồ sơ
               </button>
@@ -610,8 +718,8 @@ export default function ProfilePage() {
                 <span className="prof-info-label">EMAIL</span>
                 <div className="prof-info-value">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
-                    <polyline points="22,6 12,13 2,6"/>
+                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                    <polyline points="22,6 12,13 2,6" />
                   </svg>
                   {user.email || <span className="prof-info-placeholder">Chưa cập nhật</span>}
                 </div>
@@ -621,7 +729,7 @@ export default function ProfilePage() {
                 <span className="prof-info-label">SỐ ĐIỆN THOẠI</span>
                 <div className="prof-info-value">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.18 2 2 0 0 1 3.6 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.6a16 16 0 0 0 5.76 5.76l1.59-1.59a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.18 2 2 0 0 1 3.6 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.6a16 16 0 0 0 5.76 5.76l1.59-1.59a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
                   </svg>
                   {user.phone || <span className="prof-info-placeholder">Chưa cập nhật</span>}
                 </div>
@@ -631,9 +739,9 @@ export default function ProfilePage() {
                 <span className="prof-info-label">TÊN ĐĂNG NHẬP</span>
                 <div className="prof-info-value">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="12" cy="12" r="3"/>
-                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-                    <path d="M4.93 4.93a10 10 0 0 0 0 14.14"/>
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                    <path d="M4.93 4.93a10 10 0 0 0 0 14.14" />
                   </svg>
                   {user.userName}
                 </div>
@@ -643,8 +751,8 @@ export default function ProfilePage() {
                 <span className="prof-info-label">MẬT KHẨU</span>
                 <div className="prof-info-value">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                   </svg>
                   <span className="prof-password-dots">••••••••••</span>
                 </div>
@@ -674,43 +782,50 @@ export default function ProfilePage() {
           ) : (
             <div className="prof-res-list">
               {reservations.map((res) => {
-                const tableId   = res.reservationTables?.[0]?.table?.tableId;
+                const tableId = res.reservationTables?.[0]?.table?.tableId;
                 const tableName = res.reservationTables?.[0]?.table?.tableName ?? '—';
                 const status = res.reservationStatus;
                 const canCancel = status === 'PENDING' || status === 'CONFIRMED';
                 const linkedOrders = tableId ? (orderMap[tableId] ?? []) : [];
                 return (
-                <div key={res.reservationId} className="prof-res-card">
-                  <ReservationIcon status={status} />
-                  <div className="prof-res-info">
-                    <div className="prof-res-top">
-                      <span className="prof-res-table">Bàn {tableName}</span>
-                      <StatusBadge status={status} />
+                  <div key={res.reservationId} className="prof-res-card">
+                    <ReservationIcon status={status} />
+                    <div className="prof-res-info">
+                      <div className="prof-res-top">
+                        <span className="prof-res-table">Bàn {tableName}</span>
+                        <StatusBadge status={status} />
+                      </div>
+                      <span className="prof-res-meta">
+                        {res.numberOfGuests} người • {formatDate(res.startTime)} {formatTime(res.startTime)}
+                      </span>
                     </div>
-                    <span className="prof-res-meta">
-                      {res.numberOfGuests} người • {formatDate(res.startTime)} {formatTime(res.startTime)}
-                    </span>
-                  </div>
-                  <div className="prof-res-actions">
-                    {canCancel && (
-                      <button
-                        className="prof-res-btn prof-res-btn-cancel"
-                        onClick={() => setCancelConfirm(res.reservationId)}
-                      >
-                        Hủy bàn
-                      </button>
-                    )}
-                    <button className="prof-res-btn prof-res-btn-detail" onClick={() => { setDetailRes(res); setDetailOrders(linkedOrders); }}>Chi tiết</button>
-                    {(status === 'COMPLETED' || status === 'CANCELLED') && (
-                      <button className="prof-res-btn prof-res-btn-rebook">Đặt lại</button>
-                    )}
-                  </div>
+                    <div className="prof-res-actions">
+                      {canCancel && (
+                        <button
+                          className="prof-res-btn prof-res-btn-cancel"
+                          onClick={() => setCancelConfirm(res.reservationId)}
+                        >
+                          Hủy bàn
+                        </button>
+                      )}
+                      <button className="prof-res-btn prof-res-btn-detail" onClick={() => { setDetailRes(res); setDetailOrders(linkedOrders); }}>Chi tiết</button>
+                      {(status === 'COMPLETED' || status === 'CANCELLED') && (
+                        <button className="prof-res-btn prof-res-btn-rebook">Đặt lại</button>
+                      )}
+                    </div>
 
-                </div>
+                  </div>
                 );
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {activeTab === 'orders' && (
+        <div className="prof-section">
+          <h2 className="prof-section-title">Lịch sử gọi món</h2>
+          <OrderHistoryTab />
         </div>
       )}
 
@@ -799,21 +914,21 @@ function RecentReservationsPreview({ onViewAll }) {
             const tableName = res.reservationTables?.[0]?.table?.tableName ?? '—';
             const status = res.reservationStatus;
             return (
-            <div key={res.reservationId} className="prof-res-card">
-              <ReservationIcon status={status} />
-              <div className="prof-res-info">
-                <div className="prof-res-top">
-                  <span className="prof-res-table">Bàn {tableName}</span>
-                  <StatusBadge status={status} />
+              <div key={res.reservationId} className="prof-res-card">
+                <ReservationIcon status={status} />
+                <div className="prof-res-info">
+                  <div className="prof-res-top">
+                    <span className="prof-res-table">Bàn {tableName}</span>
+                    <StatusBadge status={status} />
+                  </div>
+                  <span className="prof-res-meta">
+                    {res.numberOfGuests} người • {formatDate(res.startTime)} {formatTime(res.startTime)}
+                  </span>
                 </div>
-                <span className="prof-res-meta">
-                  {res.numberOfGuests} người • {formatDate(res.startTime)} {formatTime(res.startTime)}
-                </span>
+                <div className="prof-res-actions">
+                  <button className="prof-res-btn prof-res-btn-detail">Chi tiết</button>
+                </div>
               </div>
-              <div className="prof-res-actions">
-                <button className="prof-res-btn prof-res-btn-detail">Chi tiết</button>
-              </div>
-            </div>
             );
           })}
         </div>

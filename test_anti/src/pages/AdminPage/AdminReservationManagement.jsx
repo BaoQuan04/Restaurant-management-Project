@@ -23,14 +23,22 @@ const HALL_TABS = [
 ];
 
 const STATUS_CONFIG = {
-  PENDING: { label: 'Chờ xác nhận', color: '#e07a1c', bg: '#fff3e0' },
+  PENDING:   { label: 'Chờ xác nhận', color: '#e07a1c', bg: '#fff3e0' },
   CONFIRMED: { label: 'Đã xác nhận', color: '#0077cc', bg: '#e3f0fb' },
-  ARRIVED: { label: 'Đã tới', color: '#7c3aed', bg: '#f3e8ff' },
-  COMPLETED: { label: 'Hoàn thành', color: '#3a8b46', bg: '#e8f5e9' },
-  CANCELLED: { label: 'Đã hủy', color: '#9ca3af', bg: '#f3f4f6' },
-  NO_SHOW: { label: 'Không đến', color: '#dc2626', bg: '#fee2e2' },
-  EXPIRED: { label: 'Hết hạn', color: '#b45309', bg: '#fef3c7' },
+  ARRIVED:   { label: 'Đã tới',       color: '#7c3aed', bg: '#f3e8ff' },
+  COMPLETED: { label: 'Hoàn thành',  color: '#3a8b46', bg: '#e8f5e9' },
+  CANCELLED: { label: 'Đã hủy',      color: '#9ca3af', bg: '#f3f4f6' },
+  NO_SHOW:   { label: 'Không đến',   color: '#dc2626', bg: '#fee2e2' },
+  EXPIRED:   { label: 'Hết hạn',     color: '#b45309', bg: '#fef3c7' },
 };
+
+// Trạng thái admin có thể đặt thủ công (loại bỏ trạng thái hệ thống tự xử lý)
+const MANUAL_STATUSES = [
+  { value: 'PENDING',   label: 'Chờ xác nhận',  desc: 'Đang chờ nhà hàng xác nhận' },
+  { value: 'CONFIRMED', label: 'Xác nhận',       desc: 'Nhà hàng đã xác nhận, khách chưa đến' },
+  { value: 'ARRIVED',   label: 'Khách đã đến',   desc: 'Khách đã có mặt tại bàn' },
+  { value: 'CANCELLED', label: 'Hủy đặt bàn',    desc: 'Hủy toàn bộ lịch đặt bàn này' },
+];
 
 function formatDateTime(dateStr) {
   if (!dateStr) return '';
@@ -185,24 +193,34 @@ function StatusBadge({ status }) {
 
 function AdminFloorSeat({ table, visualStatus, isSelected, onClick }) {
   let seatClass;
-  if (visualStatus === 'reserved') seatClass = 'rmap-seat-reserved';
-  else if (visualStatus === 'occupied' || visualStatus === 'unavailable') seatClass = 'rmap-seat-occupied';
-  else {
+  if (isSelected) {
+    seatClass = 'rmap-seat-selected-state';
+  } else if (visualStatus === 'reserved') {
+    seatClass = 'rmap-seat-reserved';
+  } else if (visualStatus === 'occupied') {
+    seatClass = 'rmap-seat-occupied';
+  } else if (visualStatus === 'unavailable') {
+    seatClass = 'rmap-seat-unavailable';
+  } else {
+    // available — màu theo loại bàn
     const style = table?.tableType?.tableStyle || '';
     if (style === 'VIP') seatClass = 'rmap-seat-vip';
     else if (style === 'SPECIAL') seatClass = 'rmap-seat-special';
     else seatClass = 'rmap-seat-normal';
   }
-  const label = isSelected ? 'Đang chọn'
-    : visualStatus === 'available' ? 'Trống'
-    : visualStatus === 'reserved'  ? 'Đã đặt'
-    : visualStatus === 'occupied'  ? 'Đang dùng'
+
+  const label = isSelected       ? 'Đang chọn'
+    : visualStatus === 'available'  ? 'Trống'
+    : visualStatus === 'reserved'   ? 'Đã đặt'
+    : visualStatus === 'occupied'   ? 'Đang dùng'
+    : visualStatus === 'unavailable'? 'Không khả dụng'
     : 'N/A';
+
   return (
     <div
-      className={`rmap-seat ${seatClass}${isSelected ? ' rmap-seat-selected' : ''} rmap-seat-clickable`}
+      className={`rmap-seat ${seatClass} rmap-seat-clickable`}
       onClick={onClick}
-      title={`${table?.tableName} — ${table?.maxSlot ?? '?'} chỗ`}
+      title={`${table?.tableName} — ${table?.maxSlot ?? '?'} chỗ (${label})`}
     >
       <div className="rmap-seat-box">{table?.tableName}</div>
       <span className="rmap-seat-label">{label}</span>
@@ -211,17 +229,15 @@ function AdminFloorSeat({ table, visualStatus, isSelected, onClick }) {
 }
 
 function StatusChangeModal({ reservation, onClose, onStatusChanged }) {
-  const [selectedStatus, setSelectedStatus] = useState(reservation.reservationStatus);
+  const currentStatus = reservation.reservationStatus;
+  // Chỉ cho phép thay đổi sang các trạng thái admin thủ công,
+  // loại bỏ trạng thái hiện tại, COMPLETED/NO_SHOW/EXPIRED (hệ thống tự xử lý)
+  const availableTargets = MANUAL_STATUSES.filter(s => s.value !== currentStatus);
+  const [selectedStatus, setSelectedStatus] = useState(availableTargets[0]?.value || currentStatus);
   const [isChanging, setIsChanging] = useState(false);
   const [error, setError] = useState('');
-  const availableStatuses = Object.keys(STATUS_CONFIG);
 
   const handleChange = async () => {
-    if (selectedStatus === reservation.reservationStatus) {
-      onClose();
-      return;
-    }
-
     setIsChanging(true);
     setError('');
     try {
@@ -237,46 +253,73 @@ function StatusChangeModal({ reservation, onClose, onStatusChanged }) {
     }
   };
 
+  const selectedMeta = MANUAL_STATUSES.find(s => s.value === selectedStatus);
+  const isCancelAction = selectedStatus === 'CANCELLED';
+
   return (
     <div className="admin-res-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="admin-res-modal">
         <div className="admin-res-modal-header">
           <h3>Cập nhật trạng thái đặt bàn</h3>
-          <button className="admin-res-modal-close" onClick={onClose}>x</button>
+          <button className="admin-res-modal-close" onClick={onClose}>×</button>
         </div>
 
         <div className="admin-res-modal-body">
-          <div className="admin-res-info-group">
-            <label>Mã đặt bàn:</label>
-            <span className="admin-res-info-value">{reservation.reservationId}</span>
+          {/* Thông tin nhanh */}
+          <div className="admin-res-sc-info">
+            <div>
+              <span className="admin-res-sc-label">Khách hàng</span>
+              <strong>{reservation.user?.displayName || 'Chưa có tên'}</strong>
+            </div>
+            <div>
+              <span className="admin-res-sc-label">Thời gian</span>
+              <strong>{formatDateTime(reservation.startTime)}</strong>
+            </div>
+            <div>
+              <span className="admin-res-sc-label">Trạng thái hiện tại</span>
+              <StatusBadge status={currentStatus} />
+            </div>
           </div>
-          <div className="admin-res-info-group">
-            <label>Khách hàng:</label>
-            <span className="admin-res-info-value">{reservation.user?.displayName || 'Chưa có tên'}</span>
+
+          {/* Lưu ý trạng thái hệ thống */}
+          <div className="admin-res-sc-note">
+            <span>ℹ️</span>
+            <span>Các trạng thái <strong>Hoàn thành</strong>, <strong>Không đến</strong> và <strong>Hết hạn</strong> do hệ thống tự động xử lý.</span>
           </div>
-          <div className="admin-res-info-group">
-            <label>Thời gian đặt:</label>
-            <span className="admin-res-info-value">{formatDateTime(reservation.startTime)}</span>
+
+          {/* Chọn trạng thái */}
+          <div className="admin-res-sc-options">
+            {availableTargets.map(({ value, label, desc }) => (
+              <label
+                key={value}
+                className={`admin-res-sc-option${selectedStatus === value ? ' selected' : ''}${value === 'CANCELLED' ? ' danger' : ''}`}
+              >
+                <input
+                  type="radio"
+                  name="newStatus"
+                  value={value}
+                  checked={selectedStatus === value}
+                  onChange={() => setSelectedStatus(value)}
+                />
+                <div>
+                  <strong>{label}</strong>
+                  <span>{desc}</span>
+                </div>
+              </label>
+            ))}
           </div>
-          <div className="admin-res-info-group">
-            <label>Trạng thái hiện tại:</label>
-            <StatusBadge status={reservation.reservationStatus} />
-          </div>
-          <div className="admin-res-form-group">
-            <label>Trạng thái mới:</label>
-            <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="admin-res-select">
-              {availableStatuses.map((status) => (
-                <option key={status} value={status}>{STATUS_CONFIG[status].label}</option>
-              ))}
-            </select>
-          </div>
+
           {error && <div className="admin-res-error">{error}</div>}
         </div>
 
         <div className="admin-res-modal-footer">
           <button className="admin-res-btn admin-res-btn-secondary" onClick={onClose}>Hủy</button>
-          <button className="admin-res-btn admin-res-btn-primary" onClick={handleChange} disabled={isChanging}>
-            {isChanging ? 'Đang cập nhật...' : 'Cập nhật'}
+          <button
+            className={`admin-res-btn ${isCancelAction ? 'admin-res-btn-danger' : 'admin-res-btn-primary'}`}
+            onClick={handleChange}
+            disabled={isChanging || availableTargets.length === 0}
+          >
+            {isChanging ? 'Đang cập nhật...' : isCancelAction ? '✕ Hủy đặt bàn' : 'Cập nhật trạng thái'}
           </button>
         </div>
       </div>
@@ -704,24 +747,34 @@ export default function AdminReservationManagement({ currentUser }) {
               {activeReservations.length === 0 ? (
                 <p className="admin-res-empty">Không có reservation nào sắp tới.</p>
               ) : (
-                (searchTerm ? searchedReservations : activeReservations).slice(0, 5).map(res => (
-                  <button
-                    key={res.reservationId}
-                    className={`admin-res-booking-card ${selectedReservation?.reservationId === res.reservationId ? 'active' : ''}`}
-                    onClick={() => {
-                      setSelectedReservationId(res.reservationId);
-                      setSelectedTableId(getReservationTables(res)[0]?.tableId || '');
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                      <strong style={{ fontSize: 12 }}>{String(res.reservationId).slice(0, 8)}</strong>
-                      <StatusBadge status={res.reservationStatus} />
-                    </div>
-                    <span style={{ fontSize: 11, color: '#6b7280', marginTop: 2 }}>
-                      {res.user?.displayName || 'Khách'} · {formatDateOnly(res.startTime)}
-                    </span>
-                  </button>
-                ))
+                (searchTerm ? searchedReservations : activeReservations).slice(0, 6).map(res => {
+                  const tableNames = getReservationTableNames(res).join(', ') || 'Chưa gán bàn';
+                  const isActive = selectedReservation?.reservationId === res.reservationId;
+                  return (
+                    <button
+                      key={res.reservationId}
+                      className={`admin-res-booking-card2${isActive ? ' active' : ''}`}
+                      onClick={() => {
+                        setSelectedReservationId(res.reservationId);
+                        setSelectedTableId(getReservationTables(res)[0]?.tableId || '');
+                      }}
+                    >
+                      <div className="admin-res-bcard-top">
+                        <span className="admin-res-bcard-id">#{String(res.reservationId).slice(0, 8)}</span>
+                        <StatusBadge status={res.reservationStatus} />
+                      </div>
+                      <div className="admin-res-bcard-mid">
+                        <span className="admin-res-bcard-name">{res.user?.displayName || 'Khách'}</span>
+                        <span className="admin-res-bcard-table">🪑 {tableNames}</span>
+                      </div>
+                      <div className="admin-res-bcard-bot">
+                        <span>📅 {formatDateOnly(res.startTime)}</span>
+                        <span>🕐 {formatTimeOnly(res.startTime)} – {formatTimeOnly(res.endTime)}</span>
+                        <span>👥 {res.numberOfGuests} người</span>
+                      </div>
+                    </button>
+                  );
+                })
               )}
             </div>
 

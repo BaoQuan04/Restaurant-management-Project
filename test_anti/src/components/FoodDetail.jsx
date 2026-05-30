@@ -57,7 +57,7 @@ export default function FoodDetail({ item, suggestedItems = [], onBack, onAddToC
             </div>
 
             <h1 className="detail-name">{item.name}</h1>
-            <p className="detail-price">{(item.price / 1000).toFixed(2).replace('.', '.')} USD</p>
+            <p className="detail-price">{(item.price / 1000).toFixed(2).replace('.', '.')} VND</p>
 
             <div className="detail-section-label">DESCRIPTION</div>
             <p className="detail-description">{item.description}</p>

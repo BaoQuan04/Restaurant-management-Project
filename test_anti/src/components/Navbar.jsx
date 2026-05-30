@@ -54,8 +54,8 @@ function NavIcon({ name }) {
 }
 
 function normalizeUser(currentUser) {
-  if (!currentUser) return { username: '', roles: [] };
-  if (typeof currentUser === 'string') return { username: currentUser, roles: [] };
+  if (!currentUser) return { username: '', roles: [], avatarUrl: '' };
+  if (typeof currentUser === 'string') return { username: currentUser, roles: [], avatarUrl: '' };
 
   return {
     username:
@@ -65,6 +65,7 @@ function normalizeUser(currentUser) {
       currentUser.sub ||
       'Người dùng',
     roles: currentUser.roles || [],
+    avatarUrl: currentUser.avatarUrl || '',
   };
 }
 
@@ -81,7 +82,7 @@ export default function Navbar({
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const normalized = normalizeUser(currentUser);
-  console.log('[Navbar] Rendered avatarUrl:', String(normalized.avatarUrl), 'username:', normalized.username, 'currentUser:', currentUser);
+  console.log('[Navbar] Rendered with currentUser:', currentUser, 'normalized:', normalized);
   const username = normalized.username;
   const initials = username
     .split(' ')

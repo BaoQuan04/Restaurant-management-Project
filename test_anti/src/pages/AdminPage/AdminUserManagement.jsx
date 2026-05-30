@@ -376,7 +376,11 @@ export default function AdminUserManagement() {
                 <tr key={user.id}>
                   <td>
                     <div className="adm-user-cell">
-                      <span className="adm-user-avatar">{user.initials}</span>
+                      {user.avatarUrl ? (
+                        <img src={user.avatarUrl} alt={user.name} className="adm-user-avatar-img" />
+                      ) : (
+                        <span className="adm-user-avatar">{user.initials}</span>
+                      )}
                       <div>
                         <strong>{user.name}</strong>
                         <span>{user.id}</span>

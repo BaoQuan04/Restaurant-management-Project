@@ -434,11 +434,11 @@ function ReviewsPageStandaloneRoute({ cart, currentUser, onLoginSuccess, onLogou
   );
 }
 
-function ProfilePageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
+function ProfilePageRoute({ cart, currentUser, onLoginSuccess, onLogout, onUserUpdate }) {
   return (
     <>
       <Navbar currentPage="profile" currentUser={currentUser} onLoginSuccess={onLoginSuccess} onLogout={onLogout} />
-      <ProfilePage />
+      <ProfilePage onUserUpdate={onUserUpdate} />
       <CartFloating cart={cart} />
       {cart.cartOpen && <Cart items={cart.cartItems} onClose={() => cart.setCartOpen(false)} onRemove={cart.removeFromCart} onClear={cart.clearCart} onOrder={cart.placeOrder} />}
     </>
@@ -471,6 +471,26 @@ export default function App() {
   });
   const [loginToast, setLoginToast] = useState(null); // { username }
 
+  useEffect(() => {
+    const token = localStorage.getItem('jwt_token');
+    if (token) {
+      api.users.getMyInfo()
+        .then(userObj => {
+          if (userObj) {
+            setCurrentUser(prev => ({
+              ...prev,
+              username: userObj.displayName || userObj.userName || prev?.username,
+              avatarUrl: userObj.avatarUrl || '',
+              roles: userObj.role ? [userObj.role] : prev?.roles || []
+            }));
+          }
+        })
+        .catch(err => {
+          console.error('Lỗi khi tải thông tin người dùng lúc khởi chạy:', err);
+        });
+    }
+  }, []);
+
   /** Giải mã roles từ JWT vừa được lưu vào localStorage sau khi đăng nhập */
   function buildUserFromToken(username) {
     const token = localStorage.getItem('jwt_token');
@@ -495,7 +515,25 @@ export default function App() {
     setTimeout(() => setLoginToast(null), 3000);
   };
 
-  const handleLoginSuccess = (username) => showToast(buildUserFromToken(username));
+  const handleLoginSuccess = (username) => {
+    const initialUser = buildUserFromToken(username);
+    showToast(initialUser);
+    
+    api.users.getMyInfo()
+      .then(userObj => {
+        if (userObj) {
+          setCurrentUser(prev => ({
+            ...prev,
+            username: userObj.displayName || userObj.userName || prev?.username,
+            avatarUrl: userObj.avatarUrl || '',
+            roles: userObj.role ? [userObj.role] : prev?.roles || []
+          }));
+        }
+      })
+      .catch(err => {
+        console.error('Lỗi khi tải thông tin chi tiết người dùng sau đăng nhập:', err);
+      });
+  };
 
   const handleLogout = () => {
     api.auth.logout().catch(() => { });
@@ -512,7 +550,24 @@ export default function App() {
         <Route path="/menu/:itemId/reviews" element={<ReviewsPageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
         <Route path="/reservation" element={<ReservationPageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
         <Route path="/reviews" element={<ReviewsPageStandaloneRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
-        <Route path="/profile" element={<ProfilePageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
+        <Route path="/profile" element={
+          <ProfilePageRoute 
+            cart={cart} 
+            currentUser={currentUser} 
+            onLoginSuccess={handleLoginSuccess} 
+            onLogout={handleLogout} 
+            onUserUpdate={(updatedUser) => {
+              setCurrentUser(prev => {
+                if (!prev) return null;
+                return {
+                  ...prev,
+                  username: updatedUser.displayName || updatedUser.userName || prev.username,
+                  avatarUrl: updatedUser.avatarUrl || '',
+                };
+              });
+            }}
+          />
+        } />
         <Route path="/table/:tableName" element={<TestTablePage />} />
         {/* Admin routes — AdminShell nhận currentUser object để kiểm tra role */}
         <Route path="/admin" element={<Navigate to="/admin/reservations" replace />} />

@@ -589,7 +589,7 @@ function ReviewTab() {
 }
 
 /* ─── Main ProfilePage ─── */
-export default function ProfilePage() {
+export default function ProfilePage({ onUserUpdate }) {
   const [activeTab, setActiveTab] = useState('info'); // 'info' | 'history' | 'reviews'
   const [user, setUser] = useState(null);
   const [reservations, setReservations] = useState([]);
@@ -847,7 +847,10 @@ export default function ProfilePage() {
         <EditProfileModal
           user={user}
           onClose={() => setEditOpen(false)}
-          onSaved={(updated) => setUser(updated)}
+          onSaved={(updated) => {
+            setUser(updated);
+            onUserUpdate?.(updated);
+          }}
         />
       )}
 

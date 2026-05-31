@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import './ProfilePage.css';
 import api from '../services/apiService';
 
@@ -473,6 +473,24 @@ export default function ProfilePage() {
   const [loadingRes, setLoadingRes] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [cancelConfirm, setCancelConfirm] = useState(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarFileRef = useRef(null);
+
+  const handleAvatarUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAvatar(true);
+    try {
+      const url = await api.uploads.uploadImage(file);
+      await api.users.update({ avatarUrl: url });
+      setUser(prev => ({ ...prev, avatarUrl: url }));
+    } catch (err) {
+      alert('Upload ảnh đại diện thất bại: ' + err.message);
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = '';
+    }
+  };
   const [detailRes, setDetailRes] = useState(null);
   const [detailOrders, setDetailOrders] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -588,8 +606,27 @@ export default function ProfilePage() {
           <div className="prof-card">
             <div className="prof-card-header">
               <div className="prof-avatar-area">
-                <div className="prof-avatar-big">
-                  {(user.displayName || user.userName || '?').slice(0, 2).toUpperCase()}
+                <div className="prof-avatar-wrap">
+                  <div
+                    className={`prof-avatar-big${uploadingAvatar ? ' prof-avatar-uploading' : ''}`}
+                    title="Nhấn để đổi ảnh đại diện"
+                    onClick={() => !uploadingAvatar && avatarFileRef.current?.click()}
+                  >
+                    {user.avatarUrl
+                      ? <img src={user.avatarUrl} alt="avatar" className="prof-avatar-img" />
+                      : (user.displayName || user.userName || '?').slice(0, 2).toUpperCase()
+                    }
+                    <div className="prof-avatar-overlay">
+                      {uploadingAvatar ? '⏳' : '📷'}
+                    </div>
+                  </div>
+                  <input
+                    ref={avatarFileRef}
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={handleAvatarUpload}
+                  />
                 </div>
                 <div>
                   <h2 className="prof-display-name">{user.displayName || user.userName}</h2>

@@ -873,3 +873,130 @@
   font-weight: 700;
   color: #222;
 }
+
+/* ─── Responsive: Floor Map (mhall-* / rmap-*) ─── */
+@media (max-width: 900px) {
+  .mhall-wrapper {
+    padding: 28px 16px;
+    gap: 12px;
+  }
+  .mhall-row {
+    grid-template-columns: repeat(8, 72px);
+    gap: 10px;
+  }
+  .mhall-row.mhall-row-short {
+    grid-template-columns: repeat(7, 72px);
+  }
+  .rmap-wrapper {
+    padding: 24px 16px;
+  }
+  .rmap-row {
+    grid-template-columns: repeat(7, 72px);
+    gap: 10px;
+  }
+  .rmap-empty {
+    width: 72px;
+    height: 72px;
+  }
+  .rmap-seat-box {
+    width: 52px;
+    height: 52px;
+    font-size: 10px;
+  }
+  .rmap-seat-label {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 768px) {
+  .mhall-wrapper {
+    padding: 20px 12px;
+    gap: 10px;
+    overflow-x: auto;
+  }
+  .mhall-row {
+    grid-template-columns: repeat(8, 60px);
+    gap: 8px;
+  }
+  .mhall-row.mhall-row-short {
+    grid-template-columns: repeat(7, 60px);
+  }
+  .rmap-wrapper {
+    padding: 20px 12px;
+  }
+  .rmap-left {
+    padding-right: 14px;
+    gap: 8px;
+  }
+  .rmap-right {
+    padding-left: 14px;
+    gap: 8px;
+  }
+  .rmap-row {
+    grid-template-columns: repeat(7, 60px);
+    gap: 8px;
+  }
+  .rmap-empty {
+    width: 60px;
+    height: 60px;
+  }
+  .rmap-seat-box {
+    width: 44px;
+    height: 44px;
+    font-size: 9px;
+  }
+  .rmap-seat-label {
+    font-size: 9px;
+  }
+  .rmap-left-cell {
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .mhall-wrapper {
+    padding: 14px 8px;
+    gap: 8px;
+  }
+  .mhall-row {
+    grid-template-columns: repeat(8, 46px);
+    gap: 4px;
+  }
+  .mhall-row.mhall-row-short {
+    grid-template-columns: repeat(7, 46px);
+  }
+  .rmap-wrapper {
+    padding: 14px 8px;
+  }
+  .rmap-left {
+    padding-right: 10px;
+    gap: 6px;
+  }
+  .rmap-right {
+    padding-left: 10px;
+    gap: 6px;
+  }
+  .rmap-row {
+    grid-template-columns: repeat(7, 46px);
+    gap: 4px;
+  }
+  .rmap-empty {
+    width: 46px;
+    height: 46px;
+  }
+  .rmap-seat-box {
+    width: 34px;
+    height: 34px;
+    font-size: 8px;
+    border-radius: 6px;
+  }
+  .rmap-seat-label {
+    font-size: 8px;
+  }
+  .rmap-left-cell {
+    padding: 6px 8px;
+  }
+  .rmap-seat {
+    gap: 3px;
+  }
+}

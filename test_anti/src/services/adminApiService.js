@@ -94,7 +94,7 @@ const users = {
    * BE dùng principal từ JWT để xác định user; truyền payload { displayName, email, phone, password? }
    * Nếu admin muốn sửa user khác → cần endpoint riêng (hiện BE chưa có).
    */
-  update: (userId, data) => request('PATCH', `/users`, data),
+  update: (userId, data) => request('PATCH', `/users/${userId}`, data),
 };
 
 // ─────────────────────────────────────────────────────
@@ -217,6 +217,28 @@ const tableTypes = {
 };
 
 // ─────────────────────────────────────────────────────
+//  UPLOADS
+// ─────────────────────────────────────────────────────
+const uploads = {
+  async uploadImage(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    const token = getToken();
+    const res = await fetch(`${BASE}/upload/image`, {
+      method: 'POST',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.message || 'Upload ảnh thất bại');
+    return json.result ?? json;
+  }
+};
+
+
+// ─────────────────────────────────────────────────────
 //  EXPORT
 // ─────────────────────────────────────────────────────
 const adminApi = {
@@ -228,6 +250,7 @@ const adminApi = {
   categories,
   ingredients,
   orders,
+  uploads,
 };
 
 export default adminApi;

@@ -1277,6 +1277,7 @@
   .admin-res-floor {
     min-height: auto;
     padding: 34px 14px 64px;
+    overflow-x: auto;
   }
 
   .admin-res-table-grid {

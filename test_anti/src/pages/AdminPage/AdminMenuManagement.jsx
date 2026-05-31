@@ -224,6 +224,23 @@ function DishModal({ open, dish, categories, storageIngredients, onClose, onSave
   const [form, setForm] = useState(emptyDish);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const fileInputRef = useRef(null);
+
+  const handleImageFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      const url = await api.uploads.uploadImage(file);
+      updateForm('imageUrl', url);
+    } catch (err) {
+      setError('Upload ảnh thất bại: ' + err.message);
+    } finally {
+      setUploadingImage(false);
+      e.target.value = '';
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -377,20 +394,36 @@ function DishModal({ open, dish, categories, storageIngredients, onClose, onSave
           <aside className="adm-modal-aside">
             <div className="adm-image-head">
               <strong>Hình ảnh</strong>
-              <span>JPG, PNG, link ảnh web</span>
+              <span>JPG, PNG</span>
             </div>
             <div className="adm-image-preview" style={{ marginBottom: '12px' }}>
               {form.imageUrl ? <img src={normalizeImage(form.imageUrl)} alt={form.name || 'Dish'} /> : <span>Chưa có hình</span>}
             </div>
-            <input 
-              style={{ width: '100%', padding: '8px', boxSizing: 'border-box' }}
-              value={form.imageUrl} 
-              onChange={event => updateForm('imageUrl', event.target.value)} 
-              placeholder="VD: https://lypham.vn/.../cach-lam-tra-dao-cam-sa.jpg" 
+
+            {/* Nút upload file → gọi POST /upload/image → tự điền imageUrl */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              style={{ display: 'none' }}
+              onChange={handleImageFileChange}
             />
-            <p style={{ fontSize: '12px', color: '#666', marginTop: '8px', lineHeight: '1.4' }}>
-              * Vui lòng dán trực tiếp đường link ảnh (URL) vào ô trên. Ảnh sẽ được hiển thị vĩnh viễn.
-            </p>
+            <button
+              type="button"
+              className="adm-btn"
+              style={{ width: '100%', marginBottom: '8px' }}
+              disabled={uploadingImage}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {uploadingImage ? 'Đang tải lên...' : '📁 Tải ảnh lên'}
+            </button>
+
+            <input
+              style={{ width: '100%', padding: '8px', boxSizing: 'border-box' }}
+              value={form.imageUrl}
+              onChange={event => updateForm('imageUrl', event.target.value)}
+              placeholder="Hoặc dán link ảnh trực tiếp vào đây"
+            />
           </aside>
         </div>
 

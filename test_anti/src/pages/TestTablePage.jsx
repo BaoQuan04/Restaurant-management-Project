@@ -233,11 +233,11 @@ export default function TestTablePage() {
   };
 
   // ── Cart handlers ─────────────────────────────────────
-  const addToCart = (item) => {
+  const addToCart = (item, qty = 1) => {
     setCartItems(prev => {
       const ex = prev.find(ci => ci.id === item.id);
-      if (ex) return prev.map(ci => ci.id === item.id ? { ...ci, qty: ci.qty + 1 } : ci);
-      return [...prev, { ...item, qty: 1 }];
+      if (ex) return prev.map(ci => ci.id === item.id ? { ...ci, qty: ci.qty + qty } : ci);
+      return [...prev, { ...item, qty }];
     });
   };
   const removeFromCart = (id) => setCartItems(prev => prev.filter(ci => ci.id !== id));
@@ -432,13 +432,15 @@ export default function TestTablePage() {
                   {loadingCats || loadingProds ? (
                     <div className="no-results"><span>⏳</span><p>Đang tải dữ liệu...</p></div>
                   ) : filteredItems.length > 0 ? (
-                    <div className="menu-grid">
+                    <div className="menu-grid tt-no-detail">
                       {filteredItems.map(item => (
                         <FoodCard
                           key={item.id}
                           item={item}
                           onAddToCart={addToCart}
-                          onViewDetail={() => navigate(`/menu/${item.id}`)}
+                          hideDetail
+                          showQty
+                          showAddToCart
                         />
                       ))}
                     </div>
@@ -626,20 +628,20 @@ export default function TestTablePage() {
                             <div className="tt-pay-selector" style={{ marginBottom: 12 }}>
                               <span style={{ fontSize: 11, fontWeight: 700, color: '#666' }}>Phương thức:</span>
                               <button className={`tt-pay-chip${payMethod === 'CASH' ? ' active' : ''}`} onClick={() => setPayMethod('CASH')}>
-                                💵 Tiền mặt
+                                Tiền mặt
                               </button>
                               <button className={`tt-pay-chip${payMethod === 'MOMO' ? ' active momo' : ''}`} onClick={() => setPayMethod('MOMO')}>
-                                💜 MoMo
+                                MoMo
                               </button>
                             </div>
                             <div className="tt-actions">
                               {payMethod === 'CASH' ? (
                                 <button className="tt-btn primary" onClick={() => handleChangeOrderStatus('PAID')} disabled={orderLoading}>
-                                  {orderLoading ? <span className="tt-spin" /> : '✓'} Thanh toán tiền mặt
+                                  {orderLoading ? <span className="tt-spin" /> : null} Thanh toán tiền mặt
                                 </button>
                               ) : (
                                 <button className="tt-btn momo" onClick={handleInitMomo} disabled={momoLoading || orderLoading}>
-                                  {momoLoading ? <span className="tt-spin" /> : '💜'} Tạo link MoMo
+                                  {momoLoading ? <span className="tt-spin" /> : null} Tạo link MoMo
                                 </button>
                               )}
                             </div>
@@ -681,37 +683,6 @@ export default function TestTablePage() {
                           </>
                         )}
 
-                        {txList.length > 0 && (
-                          <div style={{ marginTop: 16 }}>
-                            <div style={{ fontSize: 11, fontWeight: 700, color: '#999', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                              Giao dịch
-                            </div>
-                            {txLoading ? (
-                              <div className="tt-center tt-muted">Đang tải...</div>
-                            ) : (
-                              <table className="tt-table">
-                                <thead>
-                                  <tr>
-                                    <th>Phương thức</th>
-                                    <th>Trạng thái</th>
-                                    <th>Số tiền</th>
-                                    <th>Thời gian</th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {txList.map(tx => (
-                                    <tr key={tx.transactionId}>
-                                      <td><Badge status={tx.paymentMethod} /></td>
-                                      <td><Badge status={tx.transactionStatus} /></td>
-                                      <td>{fmt(tx.amount)}</td>
-                                      <td>{tx.paymentTime ? fmtDate(tx.paymentTime) : '—'}</td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            )}
-                          </div>
-                        )}
 
                       </div>
                     </div>

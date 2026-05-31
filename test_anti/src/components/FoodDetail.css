@@ -104,7 +104,7 @@
   display: flex;
   gap: 32px;
   padding: 28px;
-  align-items: flex-start;
+  align-items: stretch;
 }
 
 .detail-img-wrap {
@@ -145,6 +145,7 @@
   flex-direction: column;
   gap: 14px;
   min-width: 0;
+  justify-content: space-between;
 }
 
 .detail-info-header {
@@ -237,6 +238,7 @@
 }
 
 .detail-description {
+  flex: 1;
   font-size: 14.5px;
   color: var(--text-medium);
   line-height: 1.65;

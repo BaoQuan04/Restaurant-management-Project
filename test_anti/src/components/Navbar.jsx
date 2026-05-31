@@ -48,12 +48,20 @@ function NavIcon({ name }) {
 }
 
 function normalizeUser(currentUser) {
-  if (!currentUser) return { username: '', roles: [] };
-  if (typeof currentUser === 'string') return { username: currentUser, roles: [] };
+  if (!currentUser) return { username: '', roles: [], avatarUrl: '' };
+  if (typeof currentUser === 'string') return { username: currentUser, roles: [], avatarUrl: '' };
   return {
     username: currentUser.username || currentUser.userName || currentUser.name || currentUser.sub || 'User',
     roles: Array.isArray(currentUser.roles) ? currentUser.roles : [],
+    avatarUrl: currentUser.avatarUrl || '',
   };
+}
+
+function Avatar({ avatarUrl, initials, className }) {
+  if (avatarUrl) {
+    return <img src={avatarUrl} alt={initials} className={className + '-img'} />;
+  }
+  return <>{initials}</>;
 }
 
 export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, tabs }) {
@@ -62,7 +70,7 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
-  const { username, roles } = normalizeUser(currentUser);
+  const { username, roles, avatarUrl } = normalizeUser(currentUser);
   const initials = username.slice(0, 2).toUpperCase();
   const isAdmin = roles.map(role => String(role).toUpperCase()).includes('ADMIN');
 
@@ -129,7 +137,7 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
           <div className="nb-auth-wrap" ref={dropdownRef}>
             {currentUser ? (
               <button className="nb-user-btn" onClick={() => setDropdownOpen(prev => !prev)} aria-expanded={dropdownOpen}>
-                <div className="nb-avatar">{initials}</div>
+                <div className="nb-avatar"><Avatar avatarUrl={avatarUrl} initials={initials} className="nb-avatar" /></div>
                 <span className="nb-username">{username}</span>
                 <svg className={`nb-chevron ${dropdownOpen ? 'open' : ''}`} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <polyline points="6 9 12 15 18 9" />
@@ -146,7 +154,7 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
                 {currentUser ? (
                   <div className="nb-dropdown-menu">
                     <div className="nb-dropdown-user">
-                      <div className="nb-dd-avatar">{initials}</div>
+                      <div className="nb-dd-avatar"><Avatar avatarUrl={avatarUrl} initials={initials} className="nb-dd-avatar" /></div>
                       <div>
                         <p className="nb-dd-name">{username}</p>
                         <p className="nb-dd-label">{isAdmin ? 'Admin' : 'Đã đăng nhập'}</p>

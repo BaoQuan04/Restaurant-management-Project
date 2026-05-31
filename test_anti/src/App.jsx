@@ -36,11 +36,11 @@ function useCart() {
       .catch(() => {});
   }, []);
 
-  const addToCart = (item) => {
+  const addToCart = (item, qty = 1) => {
     setCartItems(prev => {
       const existing = prev.find(ci => ci.id === item.id);
-      if (existing) return prev.map(ci => ci.id === item.id ? { ...ci, qty: ci.qty + 1 } : ci);
-      return [...prev, { ...item, qty: 1 }];
+      if (existing) return prev.map(ci => ci.id === item.id ? { ...ci, qty: ci.qty + qty } : ci);
+      return [...prev, { ...item, qty }];
     });
   };
 
@@ -526,6 +526,10 @@ export default function App() {
     if (user.roles.includes('ADMIN')) {
       navigate('/admin/reservations');
     }
+    // Lấy avatarUrl từ DB (không có trong JWT) và merge vào currentUser
+    api.users.getMyInfo()
+      .then(info => setCurrentUser(prev => prev ? { ...prev, avatarUrl: info.avatarUrl || '' } : prev))
+      .catch(() => {});
   };
 
   const handleLogout = () => {
@@ -538,7 +542,13 @@ export default function App() {
     const token = localStorage.getItem('jwt_token');
     if (token) {
       const user = decodeJwtUser(token);
-      if (user) setCurrentUser(user);
+      if (user) {
+        setCurrentUser(user);
+        // Lấy avatarUrl từ DB và merge vào state
+        api.users.getMyInfo()
+          .then(info => setCurrentUser(prev => prev ? { ...prev, avatarUrl: info.avatarUrl || '' } : prev))
+          .catch(() => {});
+      }
     }
     setAuthReady(true);
   }, []);

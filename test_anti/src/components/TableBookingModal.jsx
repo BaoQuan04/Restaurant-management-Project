@@ -3,8 +3,18 @@ import './TableBookingModal.css';
 import api from '../services/apiService';
 
 /* ─── Helpers ─── */
+function localDateStr(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
 function todayStr() {
-  return new Date().toISOString().split('T')[0];
+  return localDateStr(new Date());
+}
+
+function maxDateStr() {
+  const d = new Date();
+  d.setDate(d.getDate() + 7);
+  return localDateStr(d);
 }
 
 function formatDateVN(dateStr) {
@@ -153,6 +163,13 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
 
   if (!table) return null;
 
+  function navigateDay(delta) {
+    const d = new Date(date + 'T00:00:00');
+    d.setDate(d.getDate() + delta);
+    const next = localDateStr(d);
+    if (next >= todayStr() && next <= maxDateStr()) setDate(next);
+  }
+
   // TEST: bỏ lọc giờ đã qua để chọn bất kỳ slot nào khi test
   // REVERT: xóa dòng dưới và bỏ comment đoạn gốc
   const availableTimeSlots = TIME_SLOTS;
@@ -227,13 +244,24 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
               </div>
 
               <div className="tbm-header-center">
-                <button className="tbm-nav-btn" onClick={() => {
-                  // TODO: navigate to previous day
-                }}>‹</button>
-                <span className="tbm-nav-label">Today</span>
-                <button className="tbm-nav-btn" onClick={() => {
-                  // TODO: navigate to next day
-                }}>›</button>
+                <button
+                  className="tbm-nav-btn"
+                  onClick={() => navigateDay(-1)}
+                  disabled={date <= todayStr()}
+                >‹</button>
+                <input
+                  type="date"
+                  className="tbm-nav-date-input"
+                  value={date}
+                  min={todayStr()}
+                  max={maxDateStr()}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+                <button
+                  className="tbm-nav-btn"
+                  onClick={() => navigateDay(1)}
+                  disabled={date >= maxDateStr()}
+                >›</button>
               </div>
             </div>
             <div className="btn-close-container">
@@ -342,29 +370,18 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
 
               {/* Start Time */}
               <div className="tbm-summary-field">
-
                 <div className="tbm-summary-field-body">
                   <span className="tbm-summary-field-label">START TIME</span>
-                  <div className='tbm-summary-field-row'>
-                    <div className="tbm-field-row">
-                      <input
-                        type="date"
-                        className="tbm-input-date"
-                        value={date}
-                        min={todayStr()}
-                        onChange={(e) => setDate(e.target.value)}
-                      />
-                      <select
-                        className="tbm-input-select"
-                        value={availableTimeSlots.includes(time) ? time : (availableTimeSlots[0] ?? time)}
-                        onChange={(e) => setTime(e.target.value)}
-                      >
-                        {availableTimeSlots.map((t) => (
-                          <option key={t} value={t}>{formatTime12(t)}</option>
-                        ))}
-                      </select>
-                    </div>
-
+                  <div className="tbm-summary-field-row">
+                    <select
+                      className="tbm-input-select"
+                      value={availableTimeSlots.includes(time) ? time : (availableTimeSlots[0] ?? time)}
+                      onChange={(e) => setTime(e.target.value)}
+                    >
+                      {availableTimeSlots.map((t) => (
+                        <option key={t} value={t}>{formatTime12(t)}</option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </div>

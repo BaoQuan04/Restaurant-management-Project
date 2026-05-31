@@ -92,6 +92,50 @@
   background: var(--green-accent);
 }
 
+/* Quantity row */
+.fc-qty-row {
+  display: flex;
+  align-items: center;
+  width: 150px;
+  background: #fff;
+  border-radius: 30px;
+  overflow: hidden;
+}
+
+.fc-qty-btn {
+  width: 38px;
+  height: 38px;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--text-dark);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease;
+  flex-shrink: 0;
+}
+
+.fc-qty-btn:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.07);
+}
+
+.fc-qty-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.fc-qty-num {
+  flex: 1;
+  text-align: center;
+  color: var(--text-dark);
+  font-size: 17px;
+  font-weight: 700;
+  user-select: none;
+}
+
 /* Card Info */
 .food-card-info {
   padding: 14px 16px 16px;
@@ -142,4 +186,34 @@
 .badge-new {
   background: #e3f2fd;
   color: #1565c0;
+}
+
+/* Mobile: disable CSS hover, use tap (fc-mobile-active) instead */
+@media (hover: none) {
+  .food-card:hover .food-card-overlay {
+    opacity: 0;
+  }
+  .food-card:hover .food-card-img {
+    transform: none;
+  }
+  .food-card:hover {
+    transform: none;
+    box-shadow: var(--shadow);
+  }
+
+  .food-card.fc-mobile-active .food-card-overlay {
+    opacity: 1;
+  }
+  .food-card.fc-mobile-active .food-card-img {
+    transform: scale(1.05);
+  }
+
+  /* Larger touch targets on mobile */
+  .fc-qty-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .fc-qty-num {
+    font-size: 18px;
+  }
 }

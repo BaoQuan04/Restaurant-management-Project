@@ -45,7 +45,7 @@ const LEGEND = [
 
 /* ─── Map backend DTO → UI object ─── */
 function mapTable(t) {
-  const statusMap = { AVAILABLE: 'available', OCCUPIED: 'occupied', RESERVED: 'reserved' };
+  const statusMap = { AVAILABLE: 'available', OCCUPIED: 'available', RESERVED: 'available' };
   return {
     tableId: t.tableId,
     id:      t.tableName,
@@ -62,11 +62,10 @@ function mapTable(t) {
 /* ─── Seat cell (shared by both zones) ─── */
 function TableSeat({ table, isSelected, onClick }) {
   let typeClass;
-  if      (table.status === 'occupied')                                   typeClass = 'rmap-seat-occupied';
-  else if (table.status === 'reserved' || table.status === 'unavailable') typeClass = 'rmap-seat-reserved';
-  else if (table.style === 'VIP')                                         typeClass = 'rmap-seat-vip';
-  else if (table.style === 'SPECIAL')                                     typeClass = 'rmap-seat-special';
-  else                                                                    typeClass = 'rmap-seat-normal';
+  if      (table.status === 'unavailable') typeClass = 'rmap-seat-occupied';
+  else if (table.style === 'VIP')          typeClass = 'rmap-seat-vip';
+  else if (table.style === 'SPECIAL')      typeClass = 'rmap-seat-special';
+  else                                     typeClass = 'rmap-seat-normal';
 
   return (
     <div
@@ -76,9 +75,9 @@ function TableSeat({ table, isSelected, onClick }) {
     >
       <div className="rmap-seat-box">{table.name}</div>
       <span className="rmap-seat-label">
-        {isSelected             ? 'Selected'
-         : table.status === 'available' ? 'Available'
-         : table.status.charAt(0).toUpperCase() + table.status.slice(1)}
+        {isSelected                        ? 'Selected'
+         : table.status === 'available'    ? 'Available'
+         :                                   'Chưa có sẵn'}
       </span>
     </div>
   );

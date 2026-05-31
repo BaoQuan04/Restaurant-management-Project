@@ -120,14 +120,25 @@
   transition: color 0.15s;
 }
 
-.tbm-nav-btn:hover {
+.tbm-nav-btn:hover:not(:disabled) {
   color: #111827;
 }
 
-.tbm-nav-label {
+.tbm-nav-btn:disabled {
+  color: #d1d5db;
+  cursor: not-allowed;
+}
+
+.tbm-nav-date-input {
   font-size: 13px;
   font-weight: 600;
   color: #374151;
+  border: none;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 0;
 }
 
 .tbm-close-btn {

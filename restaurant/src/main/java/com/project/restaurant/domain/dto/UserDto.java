@@ -51,4 +51,6 @@ public class UserDto {
 
     private UserRole role;
 
+    private String avatarUrl;
+
 }

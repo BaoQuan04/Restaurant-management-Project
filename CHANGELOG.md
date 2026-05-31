@@ -3,6 +3,103 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-05-31 #3] — Ẩn Add to Cart trên menu thường, fix trạng thái bàn, fix timezone TableBookingModal
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/ReservationPage.jsx`
+- **Sửa** `mapTable()`: `OCCUPIED` và `RESERVED` từ backend → map thành `'available'` (trước đây map thành `'occupied'`/`'reserved'` riêng)
+  - Lý do: bàn đang có người hay đã đặt trước vẫn cho phép xem lịch và đặt qua modal — conflict được xử lý bởi timeline
+- **Sửa** `TableSeat`: bỏ logic màu riêng cho `'occupied'`/`'reserved'`; chỉ `'unavailable'` mới hiển thị màu xám disabled
+- **Sửa** label bàn: `'available'` → "Available", `'unavailable'` → "Chưa có sẵn" (thay vì capitalize tên status cũ)
+
+#### `src/components/FoodCard.jsx`
+- **Thêm** prop `showQty` (default `false`) — bộ chỉnh số lượng `[−] qty [+]` chỉ render khi prop được truyền `true`
+- **Thêm** prop `showAddToCart` (default `false`) — nút "Add to Cart" chỉ render khi prop được truyền `true`
+- **Kết quả:** menu thường (`/menu`) không hiện qty row lẫn nút Add to Cart; TestTablePage bật cả hai
+
+#### `src/components/FoodDetail.jsx`
+- **Xóa** toàn bộ khối quantity selector + nút "Add to Cart" khỏi trang chi tiết món
+
+#### `src/components/FoodDetail.css`
+- **Sửa** `.detail-main-card`: `align-items: flex-start` → `stretch` — cột ảnh và cột info cùng chiều cao
+- **Sửa** `.detail-info`: thêm `justify-content: space-between` — nội dung trải đều theo chiều dọc
+- **Sửa** `.detail-description`: thêm `flex: 1` — phần mô tả giãn lấp chỗ trống sau khi xóa Add to Cart
+
+#### `src/components/TableBookingModal.jsx`
+- **Fix bug timezone** nút `‹ ›` chuyển ngày: `toISOString()` trả về UTC khiến ở timezone UTC+7, `navigateDay()` tính ra cùng ngày hoặc lùi 1 ngày
+- **Thêm** helper `localDateStr(d)` — format ngày theo local time (`getFullYear/getMonth/getDate`)
+- **Sửa** `todayStr()`, `maxDateStr()`, `navigateDay()`: dùng `localDateStr()` thay vì `.toISOString().split('T')[0]`
+
+#### `src/pages/TestTablePage.jsx`
+- **Thêm** `showQty` và `showAddToCart` vào `<FoodCard>` — bật lại qty row + nút Add to Cart trong context đặt món tại bàn
+
+---
+
+## [2026-05-31 #2] — Bộ chỉnh số lượng trong FoodCard, dọn dẹp TestTablePage
+
+### Frontend (`test_anti/`)
+
+#### `src/components/FoodCard.jsx`
+- **Thêm** bộ chỉnh số lượng `[−] [qty] [+]` trong overlay:
+  - **Desktop:** hiện khi hover (CSS `:hover` như cũ)
+  - **Mobile:** chạm vào card → overlay hiện (`fc-mobile-active` class); chạm ra ngoài → tự đóng
+  - Sau khi nhấn "Add to Cart" → thêm đúng số lượng đã chọn, reset về 1, đóng overlay mobile
+- **Sửa** `handleAdd`: gọi `onAddToCart(item, qty)` thay vì `onAddToCart(item)`
+- **Thêm** state `qty`, `mobileActive`; ref `cardRef`; effect đóng overlay khi chạm ngoài
+- **Thêm** `isTouchDevice()` check — chỉ toggle mobile overlay trên thiết bị cảm ứng
+
+#### `src/components/FoodCard.css`
+- **Thêm** `.fc-qty-row`: nền trắng `#fff`, width cố định `150px` khớp với nút "Add to Cart", border-radius 30px
+- **Thêm** `.fc-qty-btn`: nút `−`/`+` màu tối, hover mờ nhẹ, kích thước 38px (44px trên mobile)
+- **Thêm** `.fc-qty-num`: số lượng căn giữa, `flex: 1`
+- **Thêm** `@media (hover: none)`: tắt CSS hover desktop, bật `.fc-mobile-active` thay thế; touch target lớn hơn
+
+#### `src/App.jsx`
+- **Sửa** `addToCart(item, qty = 1)`: nhận tham số `qty`, cộng đúng số lượng vào giỏ thay vì luôn +1
+
+#### `src/pages/TestTablePage.jsx`
+- **Sửa** `addToCart(item, qty = 1)`: tương tự App.jsx
+- **Xóa** bảng **GIAO DỊCH** (transaction table) khỏi tab Thông tin bàn
+- **Xóa** icon emoji khỏi các nút trong khu vực thanh toán:
+  - Bỏ `💵` khỏi chip "Tiền mặt"
+  - Bỏ `💜` khỏi chip "MoMo"
+  - Bỏ `✓` khỏi nút "Thanh toán tiền mặt"
+  - Bỏ `💜` khỏi nút "Tạo link MoMo"
+
+---
+
+## [2026-05-31] – Cải thiện UX đặt món và đặt bàn
+
+### Frontend (`test_anti/`)
+
+#### `src/components/FoodCard.jsx`
+- **Sửa** nút "Detail": chỉ render khi prop `onViewDetail` được truyền vào (`{onViewDetail && (...)}`)
+  - Trước đây nút luôn hiển thị dù không có handler
+  - Trang `/menu` giữ nguyên hành vi (truyền `onViewDetail`) — chỉ ẩn trong các context không truyền prop
+
+#### `src/pages/TestTablePage.jsx`
+- **Xóa** prop `onViewDetail` khỏi `<FoodCard>` trong grid thực đơn → nút "Detail" không hiển thị trong lúc đặt món
+- **Thêm** class `tt-no-detail` vào `menu-grid` container làm lớp bảo vệ CSS
+
+#### `src/pages/TestTablePage.css`
+- **Thêm** `.tt-no-detail .detail-btn { display: none !important }` — ẩn nút Detail bằng CSS trong context đặt món
+
+#### `src/components/TableBookingModal.jsx`
+- **Dời** date input từ phần "START TIME" lên khu vực header (cạnh nút điều hướng `‹ ›`)
+- **Implement** nút `‹` và `›` để chuyển ngày −1/+1 ngày (trước đây là TODO)
+- **Giới hạn** chọn ngày trong 7 ngày kể từ hôm nay (`min = today`, `max = today+7`)
+- **Thêm** hàm `maxDateStr()` trả về today + 7 ngày
+- **Disable** nút `‹` khi đang ở ngày hôm nay, disable `›` khi đang ở ngày cuối (today+7)
+- **Bỏ** date input khỏi phần START TIME — chỉ còn dropdown chọn giờ
+
+#### `src/components/TableBookingModal.css`
+- **Thêm** `.tbm-nav-date-input` — style cho date input trong header (transparent, font khớp với label cũ)
+- **Thêm** `.tbm-nav-btn:disabled` — nút xám khi không thể điều hướng
+- **Sửa** `.tbm-nav-btn:hover` → `:hover:not(:disabled)` tránh hover effect trên nút disabled
+
+---
+
 ### Tài liệu
 
 #### `HUONG_DAN_CHAY.md` *(file mới)*
@@ -1925,3 +2022,101 @@ Review là đánh giá **về quán nói chung** (không gắn với món ăn c�
 ---
 
 *Cập nhật lần cuối: 2026-05-29*
+
+---
+
+## [2026-05-30] – Tích hợp Cloudinary upload ảnh: Admin Menu, Profile, Admin User
+
+### Tổng quan
+
+Kết nối toàn bộ luồng upload ảnh lên Cloudinary (`POST /upload/image`) vào 3 điểm trên giao diện:
+1. **Admin Menu Management** – upload ảnh sản phẩm khi tạo/sửa món
+2. **Profile Page** – đổi ảnh đại diện (avatar) của user
+3. **Admin User Management** – admin đổi avatar khi chỉnh sửa tài khoản
+
+---
+
+### Backend (`restaurant/`)
+
+#### `configuration/CloudinaryConfig.java`
+- **Sửa** package: `com.project.restaurant.configuration` (trước đó file nằm nhầm trong thư mục `config/` với package sai → Spring không scan được bean `Cloudinary`)
+
+#### `domain/dto/UserDto.java`
+- **Thêm** field `String avatarUrl` (nullable, không validation) → cho phép `PATCH /users` nhận và trả về URL ảnh đại diện
+
+#### `services/impl/UserServiceImpl.java`
+- **Thêm** vào `partialUpdate()`:
+  ```java
+  Optional.ofNullable(userEntity.getAvatarUrl())
+          .ifPresent(user::setAvatarUrl);
+  ```
+  → `PATCH /users` giờ có thể cập nhật `avatarUrl` cùng với `displayName`, `email`, `phone`
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/AdminPage/AdminMenuManagement.jsx`
+- **Thêm** state `uploadingImage` và `fileInputRef` vào `DishModal`
+- **Thêm** hàm `handleImageFileChange`: gọi `api.uploads.uploadImage(file)` → tự điền URL Cloudinary trả về vào `form.imageUrl`
+- **Cập nhật** phần aside ảnh:
+  - Thêm nút **"📁 Tải ảnh lên"** (hidden `<input type="file">` phía sau)
+  - Giữ ô nhập URL làm fallback
+  - Nút disabled + label "Đang tải lên..." trong khi upload
+
+#### `src/pages/ProfilePage.jsx`
+- **Thêm** import `useRef`
+- **Thêm** state `uploadingAvatar`, ref `avatarFileRef`
+- **Thêm** hàm `handleAvatarUpload`:
+  1. Gọi `api.uploads.uploadImage(file)` → lấy Cloudinary URL
+  2. Gọi `api.users.update({ avatarUrl: url })` → lưu lên BE
+  3. `setUser(prev => ({ ...prev, avatarUrl: url }))` → cập nhật UI ngay
+- **Cập nhật** avatar area:
+  - Hiển thị `<img>` nếu `user.avatarUrl` có giá trị, ngược lại hiện chữ viết tắt
+  - Nút 📷 nhỏ góc dưới phải avatar để trigger upload
+
+#### `src/pages/ProfilePage.css`
+- **Thêm** `.prof-avatar-wrap` – container `position: relative` bọc avatar + nút upload
+- **Thêm** `.prof-avatar-img` – ảnh tròn `object-fit: cover` 100% wrapper
+- **Thêm** `.prof-avatar-upload-btn` – nút tròn nhỏ 20×20px, `position: absolute` góc dưới phải
+
+#### `src/pages/AdminPage/AdminUserManagement.jsx`
+- **Fix bug:** `handleAvatarFile` trước đây dùng `FileReader.readAsDataURL()` → lưu chuỗi **base64** (vài MB) vào `avatarUrl` → backend không lưu được, ảnh không hiển thị
+- **Sửa:** Đổi thành `async`, gọi `api.uploads.uploadImage(file)` → nhận Cloudinary URL → `updateField('avatarUrl', url)`
+- **Thêm** state `uploadingAvatar` – nút "Tải lên ảnh mới" disabled + đổi text khi đang upload
+
+*Cập nhật lần cuối: 2026-05-30*
+
+---
+
+## [2026-05-30 #2] – Hiển thị avatar user trên Navbar
+
+### Vấn đề
+`currentUser` trong `App.jsx` chỉ chứa `{ username, roles }` decode từ JWT — `avatarUrl` không có trong JWT payload mà chỉ lưu trong DB. Navbar luôn hiển thị chữ viết tắt dù user đã upload ảnh đại diện.
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `src/App.jsx`
+- **Thêm** fetch `api.users.getMyInfo()` sau khi set `currentUser`, cả 2 nơi:
+  - Lúc **mount** (khôi phục auth từ `localStorage`)
+  - Lúc **login thành công** (`handleLoginSuccess`)
+- Merge `avatarUrl` vào state: `setCurrentUser(prev => ({ ...prev, avatarUrl: info.avatarUrl || '' }))`
+- Không block render hoặc redirect — fetch bất đồng bộ, lỗi được bỏ qua
+
+#### `src/components/Navbar.jsx`
+- **Cập nhật** `normalizeUser()`: thêm trường `avatarUrl` từ `currentUser`
+- **Thêm** component `Avatar({ avatarUrl, initials, className })`:
+  - Có `avatarUrl` → render `<img>` với class `{className}-img`
+  - Không có → render chữ viết tắt như cũ
+- **Thay** `{initials}` bằng `<Avatar .../>` tại 2 vị trí:
+  - Nút user trên navbar (`.nb-avatar`, 32×32px)
+  - Avatar trong dropdown menu (`.nb-dd-avatar`, 40×40px)
+
+#### `src/components/Navbar.css`
+- **Thêm** `overflow: hidden` vào `.nb-avatar` và `.nb-dd-avatar` (để ảnh không tràn ra ngoài hình tròn)
+- **Thêm** `.nb-avatar-img` – ảnh 100%×100%, `object-fit: cover`, `border-radius: 50%`
+- **Thêm** `.nb-dd-avatar-img` – tương tự cho avatar trong dropdown
+
+*Cập nhật lần cuối: 2026-05-30*

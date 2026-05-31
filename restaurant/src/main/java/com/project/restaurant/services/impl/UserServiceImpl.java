@@ -101,6 +101,8 @@ public class UserServiceImpl implements UserService {
                     .ifPresent(user::setEmail);
             Optional.ofNullable(userEntity.getDisplayName()) //displayName
                     .ifPresent(user::setDisplayName);
+            Optional.ofNullable(userEntity.getAvatarUrl()) //avatarUrl
+                    .ifPresent(user::setAvatarUrl);
 
             if(userEntity.getPassword() != null){
                 user.setPassword(passwordEncoder.encode(userEntity.getPassword()));

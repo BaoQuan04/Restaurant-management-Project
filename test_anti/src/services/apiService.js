@@ -302,7 +302,7 @@ const users = {
   getMyInfo: () => request('GET', '/users/myInfo'),
 
   /** Cập nhật thông tin cá nhân: { displayName, email, phone } — userId bị ignore, BE dùng JWT principal */
-  update: (userId, data) => request('PATCH', '/users', data),
+  update: (data) => request('PATCH', '/users', data),
 
   /** Lấy danh sách tất cả user (cần ADMIN) */
   getAll: () => request('GET', '/users'),
@@ -386,8 +386,28 @@ const payment = {
   },
 };
 
+//  UPLOADS
+// ─────────────────────────────────────────────────────
+const uploads = {
+  async uploadImage(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    const token = getToken();
+    const res = await fetch(`${BASE}/upload/image`, {
+      method: 'POST',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.message || 'Upload ảnh thất bại');
+    return json.result ?? json;
+  }
+};
+
 // ─────────────────────────────────────────────────────
 //  EXPORT
 // ─────────────────────────────────────────────────────
-const api = { auth, categories, products, reviews, ingredients, orders, orderItems, users, reservations, tables, transactions, payment };
+const api = { auth, categories, products, reviews, ingredients, orders, orderItems, users, reservations, tables, transactions, payment, uploads };
 export default api;

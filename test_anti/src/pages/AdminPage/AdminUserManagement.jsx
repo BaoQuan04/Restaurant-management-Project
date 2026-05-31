@@ -80,6 +80,7 @@ function UserEditModal({ user, saving, onClose, onSave }) {
   }));
   const [showPassword, setShowPassword] = useState(false);
   const [fileError, setFileError] = useState('');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -101,7 +102,7 @@ function UserEditModal({ user, saving, onClose, onSave }) {
     onSave({ ...form, user });
   };
 
-  const handleAvatarFile = (event) => {
+  const handleAvatarFile = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -115,12 +116,17 @@ function UserEditModal({ user, saving, onClose, onSave }) {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setFileError('');
-      updateField('avatarUrl', String(reader.result || ''));
-    };
-    reader.readAsDataURL(file);
+    setUploadingAvatar(true);
+    setFileError('');
+    try {
+      const url = await api.uploads.uploadImage(file);
+      updateField('avatarUrl', url);
+    } catch (err) {
+      setFileError('Upload thất bại: ' + err.message);
+    } finally {
+      setUploadingAvatar(false);
+      event.target.value = '';
+    }
   };
 
   return (
@@ -143,9 +149,11 @@ function UserEditModal({ user, saving, onClose, onSave }) {
           <div>
             <p>Hỗ trợ JPG, PNG hoặc GIF. Tối đa 5MB.</p>
             <div className="adm-user-avatar-links">
-              <button type="button" onClick={() => fileInputRef.current?.click()}>Tải lên ảnh mới</button>
+              <button type="button" disabled={uploadingAvatar} onClick={() => fileInputRef.current?.click()}>
+                {uploadingAvatar ? 'Đang tải lên...' : 'Tải lên ảnh mới'}
+              </button>
               <span>|</span>
-              <button type="button" className="danger" onClick={() => updateField('avatarUrl', '')}>Gỡ bỏ</button>
+              <button type="button" className="danger" disabled={uploadingAvatar} onClick={() => updateField('avatarUrl', '')}>Gỡ bỏ</button>
             </div>
             {fileError && <small className="adm-user-file-error">{fileError}</small>}
             <input

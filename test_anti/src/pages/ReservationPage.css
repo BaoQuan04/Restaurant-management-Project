@@ -103,7 +103,7 @@
 .floor-map {
   background: white;
   border-radius: 12px;
-  overflow: hidden;
+  overflow-x: auto;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
 }
 
@@ -711,6 +711,23 @@
   }
 }
 
+/* ─── Combined Layout (single floor view) ─── */
+.combined-wrapper {
+  display: flex;
+  flex-direction: row;
+  gap: 0;
+  padding: 32px 28px;
+  overflow-x: auto;
+  align-items: flex-start;
+}
+
+.combined-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-left: 24px;
+}
+
 /* ─── Main Hall (map.tsx — Show_map style) ─── */
 .mhall-wrapper {
   display: flex;
@@ -832,7 +849,8 @@
   cursor: pointer;
 }
 
-.rmap-seat-clickable:hover .rmap-seat-box {
+.rmap-seat-clickable:hover .rmap-seat-box,
+.rmap-cell-clickable:hover .rmap-seat-box {
   opacity: 0.85;
   transform: scale(1.06);
 }
@@ -876,6 +894,13 @@
 
 /* ─── Responsive: Floor Map (mhall-* / rmap-*) ─── */
 @media (max-width: 900px) {
+  .combined-wrapper {
+    padding: 28px 16px;
+  }
+  .combined-main {
+    gap: 12px;
+    padding-left: 16px;
+  }
   .mhall-wrapper {
     padding: 28px 16px;
     gap: 12px;
@@ -909,6 +934,13 @@
 }
 
 @media (max-width: 768px) {
+  .combined-wrapper {
+    padding: 20px 12px;
+  }
+  .combined-main {
+    gap: 10px;
+    padding-left: 12px;
+  }
   .mhall-wrapper {
     padding: 20px 12px;
     gap: 10px;
@@ -954,6 +986,13 @@
 }
 
 @media (max-width: 480px) {
+  .combined-wrapper {
+    padding: 14px 8px;
+  }
+  .combined-main {
+    gap: 8px;
+    padding-left: 10px;
+  }
   .mhall-wrapper {
     padding: 14px 8px;
     gap: 8px;

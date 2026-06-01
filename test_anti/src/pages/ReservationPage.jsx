@@ -4,34 +4,17 @@ import TableBookingModal from '../components/TableBookingModal';
 import api from '../services/apiService';
 
 /* ────────────────────────────────────────────────────────────
-   MAIN HALL  — layout mirrors map.tsx (Show_map)
-   4 rows × 8 cols (row 3 uses 7 cols)
-   Tables: N-01..N-09, S-01..S-04  (13 total)
+   COMBINED FLOOR — VIP column (left) + 5 rows right (20 tables)
 ──────────────────────────────────────────────────────────── */
-const MAIN_HALL_ROWS = [
-  // row 1  — 8 cols, seats at 2,4,6,8
-  [null, 'N-01', null, 'N-02', null, 'N-03', null, 'N-04'],
-  // row 2  — 8 cols, seats at 3,5,7
-  [null, null, 'N-05', null, 'N-06', null, 'N-07', null],
-  // row 3  — 7 cols (like row-individual-for-row-3), seats at 2,4,6
-  [null, 'N-08', null, 'N-09', null, 'S-01', null],
-  // row 4  — 8 cols, seats at 3,5,7
-  [null, null, 'S-02', null, 'S-03', null, 'S-04', null],
-];
-
-/* ────────────────────────────────────────────────────────────
-   VIP HALL   — layout mirrors right_map.tsx (RightMap)
-   Left bordered column + right sparse grid 7 cols × 2 rows
-   Tables: V-01..V-04 (left col), S-05 + V-05/V-06 (right grid)  (7 total)
-──────────────────────────────────────────────────────────── */
-const VIP_LEFT_COL   = ['V-01', 'V-02', 'V-03', 'V-04'];
-const VIP_RIGHT_ROWS = [
-  // row 1 — S-05 at col 4 (centre, mirrors N-type row)
-  [null, null, null, 'S-05', null, null, null],
-  // row 4 — V-05, V-06 at cols 4,5 (bordered, mirrors V-4 row)
-  [null, null, null, 'V-05', 'V-06', null, null],
-];
+const VIP_LEFT_COL = ['V-01', 'V-02', 'V-03', 'V-04'];
 const VIP_SMALL_SET = new Set(['V-05', 'V-06']);
+const ALL_ROWS = [
+  [null,  'N-01', null,  'N-02', null,  'N-03', null,  'N-04'],
+  [null,  null,   'N-05', null,  'N-06', null,  'N-07', null  ],
+  [null,  'N-08', null,  'N-09', null,  'S-01', null,  'S-02'],
+  [null,  null,   'S-03', null,  'S-04', null,  'S-05', null  ],
+  [null,  null,   null,  'V-05', 'V-06', null,  null,  null  ],
+];
 
 /* ─── Legend ─── */
 const LEGEND = [
@@ -88,7 +71,6 @@ export default function ReservationPage({ currentUser }) {
   const [tableMap, setTableMap]           = useState({});
   const [loading, setLoading]             = useState(true);
   const [error, setError]                 = useState(null);
-  const [activeHall, setActiveHall]       = useState('main');
   const [selectedTable, setSelectedTable] = useState(null);
   const [modalOpen, setModalOpen]         = useState(false);
 
@@ -139,7 +121,7 @@ export default function ReservationPage({ currentUser }) {
     return (
       <div
         key={colIdx}
-        className={`rmap-bordered-cell${isSelected ? ' rmap-bordered-cell-selected' : ''}`}
+        className={`rmap-bordered-cell${isSelected ? ' rmap-bordered-cell-selected' : ''}${isClickable ? ' rmap-cell-clickable' : ''}`}
         onClick={isClickable ? () => handleSelect(t) : undefined}
         style={{ cursor: isClickable ? 'pointer' : 'default' }}
       >
@@ -160,22 +142,6 @@ export default function ReservationPage({ currentUser }) {
       <div className="res-body-full">
         <div className="res-floor">
 
-          {/* ── Tabs ── */}
-          <div className="hall-tabs">
-            <button
-              className={`hall-tab${activeHall === 'main' ? ' active' : ''}`}
-              onClick={() => setActiveHall('main')}
-            >
-              Main Hall
-            </button>
-            <button
-              className={`hall-tab${activeHall === 'vip' ? ' active' : ''}`}
-              onClick={() => setActiveHall('vip')}
-            >
-              VIP Hall
-            </button>
-          </div>
-
           <div className="floor-map">
             <div className="floor-wall floor-wall-top" />
 
@@ -189,46 +155,19 @@ export default function ReservationPage({ currentUser }) {
                 <p className="floor-error">{error}</p>
                 <p style={{ fontSize: 12, color: '#9ca3af' }}>Vui lòng đăng nhập để xem sơ đồ bàn.</p>
               </div>
-            ) : activeHall === 'main' ? (
-
-              /* ══════════════════════════════════════════════
-                 MAIN HALL — map.tsx layout
-                 row-individual (8 col) / row-individual-for-row-3 (7 col)
-              ══════════════════════════════════════════════ */
-              <div className="mhall-wrapper">
-                {MAIN_HALL_ROWS.map((row, ri) => (
-                  <div
-                    key={ri}
-                    className={ri === 2 ? 'mhall-row mhall-row-short' : 'mhall-row'}
-                  >
-                    {row.map((name, ci) =>
-                      name === null
-                        ? <div key={ci} className="rmap-empty" />
-                        : mkSeat(name, ci)
-                    )}
-                  </div>
-                ))}
-              </div>
-
             ) : (
-
-              /* ══════════════════════════════════════════════
-                 VIP HALL — right_map.tsx layout
-                 left bordered column + right sparse 7-col grid
-              ══════════════════════════════════════════════ */
-              <div className="rmap-wrapper">
-
-                {/* Left col: VIP large bordered */}
+              <div className="combined-wrapper">
+                {/* VIP column — left */}
                 <div className="rmap-left">
                   <p className="rmap-section-label">VIP Room</p>
                   {VIP_LEFT_COL.map(name => {
-                    const t          = getTable(name);
+                    const t = getTable(name);
                     const isSelected = selectedTable?.tableId === t.tableId;
                     const isClickable = t.status === 'available';
                     return (
                       <div
                         key={name}
-                        className={`rmap-left-cell${isSelected ? ' rmap-left-cell-selected' : ''}`}
+                        className={`rmap-left-cell${isSelected ? ' rmap-left-cell-selected' : ''}${isClickable ? ' rmap-cell-clickable' : ''}`}
                         onClick={isClickable ? () => handleSelect(t) : undefined}
                         style={{ cursor: isClickable ? 'pointer' : 'default' }}
                       >
@@ -238,10 +177,10 @@ export default function ReservationPage({ currentUser }) {
                   })}
                 </div>
 
-                {/* Right sparse grid */}
-                <div className="rmap-right">
-                  {VIP_RIGHT_ROWS.map((row, ri) => (
-                    <div key={ri} className="rmap-row">
+                {/* Main area — all 5 rows */}
+                <div className="combined-main">
+                  {ALL_ROWS.map((row, ri) => (
+                    <div key={ri} className="mhall-row">
                       {row.map((name, ci) => {
                         if (!name) return <div key={ci} className="rmap-empty" />;
                         return VIP_SMALL_SET.has(name)
@@ -251,7 +190,6 @@ export default function ReservationPage({ currentUser }) {
                     </div>
                   ))}
                 </div>
-
               </div>
             )}
 

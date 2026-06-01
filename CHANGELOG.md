@@ -3,6 +3,30 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-01] — Gộp Main Hall và VIP Hall thành 1 sơ đồ bàn duy nhất
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/ReservationPage.jsx`
+- **Xóa** 2 tab "Main Hall" / "VIP Hall" và state `activeHall` — không còn chuyển tab
+- **Xóa** hằng số `MAIN_HALL_ROWS`, `VIP_RIGHT_ROWS` — thay bằng `ALL_ROWS` duy nhất
+- **Thêm** `ALL_ROWS` (5 hàng × 8 cột) chứa toàn bộ 20 bàn theo bố cục:
+  - Hàng 1: N-01, N-02, N-03, N-04 (cột 2,4,6,8)
+  - Hàng 2: N-05, N-06, N-07 (cột 3,5,7)
+  - Hàng 3: N-08, N-09, S-01, S-02 (cột 2,4,6,8) — S-02 dịch lên từ hàng 4
+  - Hàng 4: S-03, S-04, S-05 (cột 3,5,7) — S-05 dịch lên từ hàng 5, thứ tự S-03→S-05
+  - Hàng 5: V-05, V-06 căn giữa (cột 4,5) — mỗi bàn vẫn là bordered cell riêng
+- **Thêm** layout `.combined-wrapper` (flex row): cột VIP bordered bên trái + `.combined-main` bên phải
+- **Xóa** label "VIP Room" trên cột trái
+
+#### `src/pages/ReservationPage.css`
+- **Sửa** `.floor-map`: `overflow: hidden` → `overflow-x: auto` — tránh cắt xén nội dung trên màn hình nhỏ
+- **Thêm** `.combined-wrapper`: flex row, padding 32px 28px, overflow-x auto, align-items flex-start
+- **Thêm** `.combined-main`: flex column, gap 16px, padding-left 24px
+- **Thêm** responsive cho `.combined-wrapper` và `.combined-main` tại breakpoint 900px / 768px / 480px
+
+---
+
 ## [2026-05-31 #3] — Ẩn Add to Cart trên menu thường, fix trạng thái bàn, fix timezone TableBookingModal
 
 ### Frontend (`test_anti/`)

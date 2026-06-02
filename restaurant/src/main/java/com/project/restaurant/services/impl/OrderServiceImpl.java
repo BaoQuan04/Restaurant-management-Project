@@ -120,6 +120,17 @@ public class OrderServiceImpl implements OrderService {
         ingredientRepository.saveAll(ingredientToUpdate.values());
         tableRepository.saveAll(tableToUpdate.values());
 
+        // Gắn reservation nếu FE truyền reservationId.
+        // OrderMapper tạo ReservationEntity proxy shell chỉ có reservationId.
+        // Fetch entity đầy đủ từ DB để tránh reference dangling khi JPA cascade save.
+        if (orderEntity.getReservation() != null
+                && orderEntity.getReservation().getReservationId() != null) {
+            UUID reservationId = orderEntity.getReservation().getReservationId();
+            ReservationEntity reservation = reservationRepository.findById(reservationId)
+                    .orElse(null); // null-safe: walk-in order không truyền reservationId
+            orderEntity.setReservation(reservation);
+        }
+
         orderEntity.setOrderStatus(OrderStatus.PENDING);
         orderEntity.setUser(user);
         orderEntity.setTotalPrice(totalPrice * tableFee);
@@ -290,16 +301,14 @@ public class OrderServiceImpl implements OrderService {
         UserEntity user = userRepository.findById(order.getUser().getUserID())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
 
-        boolean check = updateReservationCOMPLETEIfPresent(order);
-        if (check)
-            user.setValidToReserve(true);
+        // Tự xử lý validToReserve bên trong; không cần check boolean bên ngoài.
+        updateReservationCOMPLETEIfPresent(order);
 
         order.setOrderStatus(OrderStatus.PAID);
         freeTables(order);
         user.setValidToOrder(true);
         userRepository.save(user);
 
-        // Cập nhật transaction → SUCCESS
         if (transaction != null) {
             transaction.setTransactionStatus(TransactionStatus.SUCCESS);
             transaction.setPaymentTime(LocalDateTime.now());
@@ -307,48 +316,58 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
-    private boolean updateReservationCOMPLETEIfPresent(OrderEntity order) {
-        if (order == null) {
-            throw new AppException(ErrorCode.ORDER_NOT_EXISTED);
-        }
+    /**
+     * Tìm reservation ARRIVED đang gắn với các bàn của order vừa PAID,
+     * chuyển chúng sang COMPLETED và giải phóng tài nguyên liên quan.
+     *
+     * Dùng JPQL query trực tiếp thay vì traverse lazy collection
+     * để đảm bảo kết quả chính xác bất kể fetch strategy.
+     */
+    private void updateReservationCOMPLETEIfPresent(OrderEntity order) {
+        if (order == null) return;
 
-        List<TableEntity> tableEntities = order.getOrderTables()
-                .stream()
-                .map(t -> t.getTable())
+        List<UUID> tableIds = order.getOrderTables().stream()
+                .map(ot -> ot.getTable().getTableId())
                 .toList();
 
-        if (tableEntities == null || tableEntities.isEmpty()) {
-            return false;
-        }
+        if (tableIds.isEmpty()) return;
 
-        Set<ReservationEntity> reservationToUpdate = new HashSet<>();
-        for (TableEntity table : tableEntities) {
-            if (table.getReservationTableEntities() != null) {
-                table.getReservationTableEntities().stream()
-                        .map(r -> r.getReservation())
-                        .filter(f -> f.getReservationStatus() == ReservationStatus.ARRIVED)
-                        .forEach(r -> {
-                            r.setReservationStatus(ReservationStatus.COMPLETED);
-                            r.setCheckOutTime(LocalDateTime.now());
-                            reservationToUpdate.add(r);
-                        });
+        List<ReservationEntity> arrivedReservations =
+                reservationRepository.findByTableIdsAndStatus(tableIds, ReservationStatus.ARRIVED);
+
+        for (ReservationEntity res : arrivedReservations) {
+            res.setReservationStatus(ReservationStatus.COMPLETED);
+            res.setCheckOutTime(LocalDateTime.now());
+
+            // Fetch user mới để tránh proxy entity không được managed — tránh Bug B4.
+            userRepository.findById(res.getUser().getUserID()).ifPresent(resUser -> {
+                resUser.setValidToReserve(true);
+                userRepository.save(resUser);
+            });
+
+            // Giải phóng các bàn thuộc reservation phía reservation side.
+            for (com.project.restaurant.domain.entities.ReservationTableEntity rt : res.getReservationTables()) {
+                rt.getTable().setTableStatus(TableStatus.AVAILABLE);
+                tableRepository.save(rt.getTable());
             }
         }
 
-        if (!reservationToUpdate.isEmpty()) {
-            reservationRepository.saveAll(reservationToUpdate);
-            return true;
+        if (!arrivedReservations.isEmpty()) {
+            reservationRepository.saveAll(arrivedReservations);
         }
-
-        return false;
     }
 
     private void handleCancelled(OrderEntity order, TransactionEntity transaction) {
         returnIngredients(order);
         freeTables(order);
-        order.getUser().setValidToOrder(true);
 
-        // Đánh dấu transaction thất bại khi hủy đơn
+        // Fetch fresh thay vì dùng proxy từ order.getUser() — tránh dirty-check
+        // không persist khi entity đã detached (Bug B3).
+        UserEntity user = userRepository.findById(order.getUser().getUserID())
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+        user.setValidToOrder(true);
+        userRepository.save(user);
+
         if (transaction != null) {
             transaction.setTransactionStatus(TransactionStatus.FAILED);
             transaction.setPaymentTime(LocalDateTime.now());
@@ -422,5 +441,15 @@ public class OrderServiceImpl implements OrderService {
         var context = SecurityContextHolder.getContext();
         String userName = context.getAuthentication().getName();
         return orderRepository.findByUser_UserName(userName);
+    }
+
+    /**
+     * Trả về tất cả order (kể cả PAID / CANCELLED) gắn với một reservation.
+     * Dùng để hiển thị lịch sử đặt món trong ProfilePage và AdminTableDetailModal.
+     */
+    @Override
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
+    public List<OrderEntity> getOrdersByReservation(UUID reservationId) {
+        return orderRepository.findByReservation_ReservationId(reservationId);
     }
 }

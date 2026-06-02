@@ -18,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.data.domain.Page;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -86,18 +87,34 @@ public class ReservationController {
                 , HttpStatus.OK);
     }
 
+    /**
+     * GET /reservations/my?page=0&size=10&date=2026-06-02
+     * date là optional; không truyền hoặc để trống = lấy tất cả (chỉ phân trang).
+     * Trả về Page<ReservationDto> để FE lấy totalPages, totalElements, content.
+     */
+    /**
+     * GET /reservations/my?page=0&size=10&date=2026-06-02&sort=desc
+     * sort: "desc" = mới nhất trước (default), "asc" = cũ nhất trước.
+     */
     @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
     @GetMapping("/reservations/my")
-    public ResponseEntity<ApiResponse<List<ReservationDto>>> getMyReservations() {
-        List<ReservationEntity> myReservations = reservationService.getMyReservations();
+    public ResponseEntity<ApiResponse<Page<ReservationDto>>> getMyReservations(
+            @RequestParam(defaultValue = "0")    int page,
+            @RequestParam(defaultValue = "10")   int size,
+            @RequestParam(required = false)      String date,
+            @RequestParam(defaultValue = "desc") String sort
+    ) {
+        LocalDate localDate = (date != null && !date.isBlank()) ? LocalDate.parse(date) : null;
 
-        return new ResponseEntity<>(ApiResponse.<List<ReservationDto>>
-                        builder()
+        Page<ReservationEntity> resultPage = reservationService.getMyReservationsPaged(page, size, localDate, sort);
+
+        Page<ReservationDto> dtoPage = resultPage.map(reservationMapper::mapTo);
+
+        return new ResponseEntity<>(ApiResponse.<Page<ReservationDto>>builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(myReservations.stream().map(reservationMapper::mapTo).toList())
-                .build()
-                , HttpStatus.OK);
+                .result(dtoPage)
+                .build(), HttpStatus.OK);
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")

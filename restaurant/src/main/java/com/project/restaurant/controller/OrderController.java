@@ -141,4 +141,23 @@ public class OrderController {
                                 .build(), HttpStatus.OK);
         }
 
+        // ====================QUERY BY RESERVATION ==========================
+        /**
+         * Trả về tất cả order (kể cả PAID / CANCELLED) gắn với một reservation.
+         * FE dùng endpoint này thay cho heuristic ghép qua tableId.
+         */
+        @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
+        @GetMapping(path = "/orders/reservation/{reservationId}")
+        public ResponseEntity<ApiResponse<List<OrderDto>>> getOrdersByReservation(
+                        @PathVariable UUID reservationId) {
+
+                List<OrderEntity> orders = orderService.getOrdersByReservation(reservationId);
+
+                return new ResponseEntity<>(ApiResponse.<List<OrderDto>>builder()
+                                .code(ErrorCode.SUCCESS.getCode())
+                                .message(ErrorCode.SUCCESS.getMessage())
+                                .result(orders.stream().map(orderMapper::mapTo).toList())
+                                .build(), HttpStatus.OK);
+        }
+
 }

@@ -1,6 +1,7 @@
 package com.project.restaurant.repositories;
 
 import com.project.restaurant.domain.entities.OrderEntity;
+import com.project.restaurant.domain.enumEntity.OrderStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -10,6 +11,14 @@ import java.util.UUID;
 @Repository
 public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
     List<OrderEntity> findByUser_UserName(String userName);
+
+    // Tất cả order của một reservation (kể cả PAID / CANCELLED)
+    List<OrderEntity> findByReservation_ReservationId(UUID reservationId);
+
+    // Order đang active (chưa kết thúc) của một reservation.
+    // Dùng để tìm lại order khi FE reload trang mà không mất context.
+    List<OrderEntity> findByReservation_ReservationIdAndOrderStatusNotIn(
+            UUID reservationId, List<OrderStatus> terminalStatuses);
 
     @org.springframework.data.jpa.repository.Query(
         "SELECT DISTINCT o FROM OrderEntity o " +

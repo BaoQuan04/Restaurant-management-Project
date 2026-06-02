@@ -4,22 +4,15 @@ import '../../pages/ReservationPage.css';
 import api from '../../services/apiService';
 import AdminTableDetailModal from '../../components/AdminTableDetailModal';
 
-/* ── Floor layout — mirrors ReservationPage ── */
-const MAIN_HALL_ROWS = [
-  [null, 'N-01', null, 'N-02', null, 'N-03', null, 'N-04'],
-  [null, null,   'N-05', null, 'N-06', null, 'N-07', null],
-  [null, 'N-08', null,   'N-09', null, 'S-01', null],
-  [null, null,   'S-02', null, 'S-03', null, 'S-04', null],
-];
+/* ── Floor layout — mirrors ReservationPage exactly ── */
 const VIP_LEFT_COL = ['V-01', 'V-02', 'V-03', 'V-04'];
-const VIP_RIGHT_ROWS = [
-  [null, null, null, 'S-05', null, null, null],
-  [null, null, null, 'V-05', 'V-06', null, null],
-];
 const VIP_SMALL_SET = new Set(['V-05', 'V-06']);
-const HALL_TABS = [
-  { key: 'main', label: 'Main Hall' },
-  { key: 'vip',  label: 'VIP Hall' },
+const ALL_ROWS = [
+  [null,  'N-01', null,  'N-02', null,  'N-03', null,  'N-04'],
+  [null,  null,   'N-05', null,  'N-06', null,  'N-07', null  ],
+  [null,  'N-08', null,  'N-09', null,  'S-01', null,  'S-02'],
+  [null,  null,   'S-03', null,  'S-04', null,  'S-05', null  ],
+  [null,  null,   null,  'V-05', 'V-06', null,  null,  null  ],
 ];
 
 const STATUS_CONFIG = {
@@ -375,7 +368,6 @@ export default function AdminReservationManagement({ currentUser }) {
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
-  const [activeHall, setActiveHall] = useState('main');
   const [selectedReservationId, setSelectedReservationId] = useState('');
   const [selectedTableId, setSelectedTableId] = useState('');
   const [detailModal, setDetailModal] = useState({ open: false, reservation: null });
@@ -552,23 +544,42 @@ export default function AdminReservationManagement({ currentUser }) {
       ) : (
         <section className="admin-res-map-layout">
           <div className="admin-res-map-panel">
-            <div className="admin-res-hall-tabs">
-              {HALL_TABS.map(({ key, label }) => (
-                <button key={key} className={activeHall === key ? 'active' : ''} onClick={() => setActiveHall(key)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-
             <div className="admin-res-floor">
               <div className="admin-res-wall top" />
               <div className="admin-res-wall bottom" />
 
-              {activeHall === 'main' ? (
-                /* ── Main Hall — MAIN_HALL_ROWS matrix ── */
-                <div className="mhall-wrapper">
-                  {MAIN_HALL_ROWS.map((row, ri) => (
-                    <div key={ri} className={ri === 2 ? 'mhall-row mhall-row-short' : 'mhall-row'}>
+              {/* Combined layout — mirrors ReservationPage */}
+              <div className="combined-wrapper">
+                {/* VIP column — left */}
+                <div className="rmap-left">
+                  <p className="rmap-section-label">VIP Room</p>
+                  {VIP_LEFT_COL.map(name => {
+                    const table = tableByName[name];
+                    if (!table) return null;
+                    const visualStatus = getTableVisualStatus(table);
+                    const tableReservation = getReservationForTable(table);
+                    const isSelected = selectedTableId === table.tableId || selectedReservationTableIds.has(table.tableId);
+                    return (
+                      <div
+                        key={name}
+                        className={`rmap-left-cell${isSelected ? ' rmap-left-cell-selected' : ''}`}
+                        onClick={() => {
+                          setSelectedTableId(table.tableId);
+                          if (tableReservation) setSelectedReservationId(tableReservation.reservationId);
+                          setTableDetailModal({ open: true, table, reservation: tableReservation ?? null });
+                        }}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <AdminFloorSeat table={table} visualStatus={visualStatus} isSelected={isSelected} />
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Main area — all 5 rows */}
+                <div className="combined-main">
+                  {ALL_ROWS.map((row, ri) => (
+                    <div key={ri} className="mhall-row">
                       {row.map((name, ci) => {
                         if (!name) return <div key={ci} className="rmap-empty" />;
                         const table = tableByName[name];
@@ -576,89 +587,34 @@ export default function AdminReservationManagement({ currentUser }) {
                         const visualStatus = getTableVisualStatus(table);
                         const tableReservation = getReservationForTable(table);
                         const isSelected = selectedTableId === table.tableId || selectedReservationTableIds.has(table.tableId);
-                        return (
+                        const handleClick = () => {
+                          setSelectedTableId(table.tableId);
+                          if (tableReservation) setSelectedReservationId(tableReservation.reservationId);
+                          setTableDetailModal({ open: true, table, reservation: tableReservation ?? null });
+                        };
+                        return VIP_SMALL_SET.has(name) ? (
+                          <div
+                            key={ci}
+                            className={`rmap-bordered-cell${isSelected ? ' rmap-bordered-cell-selected' : ''}`}
+                            onClick={handleClick}
+                            style={{ cursor: 'pointer' }}
+                          >
+                            <AdminFloorSeat table={table} visualStatus={visualStatus} isSelected={isSelected} />
+                          </div>
+                        ) : (
                           <AdminFloorSeat
                             key={ci}
                             table={table}
                             visualStatus={visualStatus}
                             isSelected={isSelected}
-                            onClick={() => {
-                              setSelectedTableId(table.tableId);
-                              if (tableReservation) setSelectedReservationId(tableReservation.reservationId);
-                              setTableDetailModal({ open: true, table, reservation: tableReservation ?? null });
-                            }}
+                            onClick={handleClick}
                           />
                         );
                       })}
                     </div>
                   ))}
                 </div>
-              ) : (
-                /* ── VIP Hall — rmap layout ── */
-                <div className="rmap-wrapper">
-                  <div className="rmap-left">
-                    <p className="rmap-section-label">VIP Room</p>
-                    {VIP_LEFT_COL.map(name => {
-                      const table = tableByName[name];
-                      if (!table) return null;
-                      const visualStatus = getTableVisualStatus(table);
-                      const tableReservation = getReservationForTable(table);
-                      const isSelected = selectedTableId === table.tableId || selectedReservationTableIds.has(table.tableId);
-                      return (
-                        <div
-                          key={name}
-                          className={`rmap-left-cell${isSelected ? ' rmap-left-cell-selected' : ''}`}
-                          onClick={() => {
-                            setSelectedTableId(table.tableId);
-                            if (tableReservation) setSelectedReservationId(tableReservation.reservationId);
-                            setTableDetailModal({ open: true, table, reservation: tableReservation ?? null });
-                          }}
-                          style={{ cursor: 'pointer' }}
-                        >
-                          <AdminFloorSeat table={table} visualStatus={visualStatus} isSelected={isSelected} />
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="rmap-right">
-                    {VIP_RIGHT_ROWS.map((row, ri) => (
-                      <div key={ri} className="rmap-row">
-                        {row.map((name, ci) => {
-                          if (!name) return <div key={ci} className="rmap-empty" />;
-                          const table = tableByName[name];
-                          if (!table) return <div key={ci} className="rmap-empty" />;
-                          const visualStatus = getTableVisualStatus(table);
-                          const tableReservation = getReservationForTable(table);
-                          const isSelected = selectedTableId === table.tableId || selectedReservationTableIds.has(table.tableId);
-                          const handleClick = () => {
-                            setSelectedTableId(table.tableId);
-                            if (tableReservation) setSelectedReservationId(tableReservation.reservationId);
-                            setTableDetailModal({ open: true, table, reservation: tableReservation ?? null });
-                          };
-                          return VIP_SMALL_SET.has(name) ? (
-                            <div
-                              key={ci}
-                              className={`rmap-bordered-cell${isSelected ? ' rmap-bordered-cell-selected' : ''}`}
-                              onClick={handleClick}
-                              style={{ cursor: 'pointer' }}
-                            >
-                              <AdminFloorSeat table={table} visualStatus={visualStatus} isSelected={isSelected} />
-                            </div>
-                          ) : (
-                            <AdminFloorSeat
-                              key={ci}
-                              table={table}
-                              visualStatus={visualStatus}
-                              isSelected={isSelected}
-                              onClick={handleClick}
-                            />
-                          );
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              </div>
 
               <div className="admin-res-legend">
                 <span><i className="available" /> Trống</span>

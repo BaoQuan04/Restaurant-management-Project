@@ -34,4 +34,10 @@ public interface OrderService {
     void processMomoPaymentFailed(UUID orderId);
 
     List<OrderEntity> getMyOrders();
+
+    /**
+     * Lấy tất cả order gắn với một reservation.
+     * Dùng để hiển thị lịch sử đặt món trong ProfilePage và AdminTableDetailModal.
+     */
+    List<OrderEntity> getOrdersByReservation(UUID reservationId);
 }

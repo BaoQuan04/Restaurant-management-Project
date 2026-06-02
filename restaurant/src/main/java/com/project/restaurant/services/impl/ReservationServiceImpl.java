@@ -230,6 +230,28 @@ public class ReservationServiceImpl implements ReservationService {
         return reservationRepository.findByUser_UserName(userName);
     }
 
+    /**
+     * Lấy reservation của user hiện tại có phân trang, lọc ngày, và sắp xếp.
+     * sortDir = "asc" → cũ nhất trước; bất kỳ giá trị khác → mới nhất trước (desc).
+     */
+    @Override
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
+    public Page<ReservationEntity> getMyReservationsPaged(int page, int size, LocalDate date, String sortDir) {
+        var context = SecurityContextHolder.getContext();
+        String userName = context.getAuthentication().getName();
+
+        LocalDateTime startOfDay = date != null ? date.atStartOfDay() : null;
+        LocalDateTime endOfDay   = date != null ? date.plusDays(1).atStartOfDay() : null;
+
+        Sort sort = "asc".equalsIgnoreCase(sortDir)
+                ? Sort.by(Sort.Direction.ASC,  "startTime")
+                : Sort.by(Sort.Direction.DESC, "startTime");
+
+        return reservationRepository.findByUserNamePaged(
+                userName, startOfDay, endOfDay,
+                PageRequest.of(page, size, sort));
+    }
+
     @Override
     @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
     public List<ReservationEntity> getByTableNameAndDate(String tableName, LocalDate date) {

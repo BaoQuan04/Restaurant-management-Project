@@ -278,6 +278,12 @@ const orders = {
 
   /** Đổi trạng thái order: PENDING→PREPARE, PREPARE→PAID, *→CANCELLED */
   changeStatus: (id, status) => request('PATCH', `/orders/${id}/changeStatus`, { orderStatus: status }),
+
+  /**
+   * Lấy tất cả order (kể cả PAID/CANCELLED) gắn với một reservation.
+   * Thay thế cho heuristic ghép qua tableId trước đây.
+   */
+  getByReservation: (reservationId) => request('GET', `/orders/reservation/${reservationId}`),
 };
 
 // ─────────────────────────────────────────────────────
@@ -319,8 +325,19 @@ const tables = {
 //  RESERVATIONS
 // ─────────────────────────────────────────────────────
 const reservations = {
-  /** Lấy tất cả reservations của user hiện tại */
-  getMyReservations: () => request('GET', '/reservations/my'),
+  /**
+   * Lấy reservations của user hiện tại, có phân trang, lọc ngày và sắp xếp.
+   * @param {number} page   trang (0-indexed)
+   * @param {number} size   số item mỗi trang (mặc định 10)
+   * @param {string} date   "YYYY-MM-DD" hoặc '' để không lọc
+   * @param {string} sort   "desc" = mới nhất trước (default), "asc" = cũ nhất trước
+   * Trả về Page object: { content, totalPages, totalElements, number, size }
+   */
+  getMyReservations: (page = 0, size = 10, date = '', sort = 'desc') => {
+    let url = `/reservations/my?page=${page}&size=${size}&sort=${sort}`;
+    if (date) url += `&date=${date}`;
+    return request('GET', url);
+  },
 
   /** Lấy tất cả reservations (ADMIN) */
   /**getAll: () => request('GET', '/reservations'),*/

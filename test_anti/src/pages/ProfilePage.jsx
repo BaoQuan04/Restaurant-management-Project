@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import './ProfilePage.css';
 import api from '../services/apiService';
 
@@ -469,6 +469,9 @@ export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState('info'); // 'info' | 'history' | 'reviews'
   const [user, setUser] = useState(null);
   const [reservations, setReservations] = useState([]);
+  const [totalPages, setTotalPages] = useState(1);
+  const [currentPage, setCurrentPage] = useState(0); // 0-indexed để khớp với BE
+  const [sortDir, setSortDir] = useState('desc'); // "desc" = mới nhất, "asc" = cũ nhất
   const [loadingUser, setLoadingUser] = useState(true);
   const [loadingRes, setLoadingRes] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -493,7 +496,6 @@ export default function ProfilePage() {
   };
   const [detailRes, setDetailRes] = useState(null);
   const [detailOrders, setDetailOrders] = useState([]);
-  const [orders, setOrders] = useState([]);
 
   /* ── Fetch user info ── */
   useEffect(() => {
@@ -504,18 +506,33 @@ export default function ProfilePage() {
       .finally(() => setLoadingUser(false));
   }, []);
 
-  /* ── Fetch reservations + orders when tab switches ── */
+  /* ── Fetch reservations khi tab, trang, filter hoặc sort thay đổi ── */
   useEffect(() => {
     if (activeTab !== 'history') return;
     setLoadingRes(true);
-    Promise.all([
-      api.reservations.getMyReservations().catch(() => []),
-      api.orders.getMy().catch(() => []),
-    ]).then(([resData, orderData]) => {
-      setReservations(Array.isArray(resData) ? resData : []);
-      setOrders(Array.isArray(orderData) ? orderData : []);
-    }).finally(() => setLoadingRes(false));
-  }, [activeTab]);
+    api.reservations.getMyReservations(currentPage, 10, '', sortDir)
+      .then((pageData) => {
+        const sortList = (list) => [...list].sort((a, b) => {
+          const tA = new Date(a.startTime).getTime();
+          const tB = new Date(b.startTime).getTime();
+          return sortDir === 'asc' ? tA - tB : tB - tA;
+        });
+
+        if (Array.isArray(pageData)) {
+          setReservations(sortList(pageData));
+          setTotalPages(1);
+        } else {
+          const content = Array.isArray(pageData?.content) ? pageData.content : [];
+          setReservations(sortList(content));
+          setTotalPages(pageData?.totalPages ?? 1);
+        }
+      })
+      .catch(() => { setReservations([]); setTotalPages(1); })
+      .finally(() => setLoadingRes(false));
+  }, [activeTab, currentPage, sortDir]);
+
+  /* ── Reset về trang 1 khi đổi sort ── */
+  useEffect(() => { setCurrentPage(0); }, [sortDir]);
 
   /* ── Cancel reservation ── */
   const handleCancel = async (id) => {
@@ -531,18 +548,18 @@ export default function ProfilePage() {
     }
   };
 
-  // Map tableId → list of orders (for linking to reservations)
-  const orderMap = useMemo(() => {
-    const map = {};
-    for (const order of orders) {
-      const tableId = order.orderTables?.[0]?.table?.tableId;
-      if (tableId) {
-        if (!map[tableId]) map[tableId] = [];
-        map[tableId].push(order);
-      }
+  /* ── Fetch orders for a reservation on-demand (khi mở chi tiết) ── */
+  const handleOpenDetail = async (res) => {
+    setDetailRes(res);
+    setDetailOrders([]);
+    try {
+      const resOrders = await api.orders.getByReservation(res.reservationId);
+      setDetailOrders(Array.isArray(resOrders) ? resOrders : []);
+    } catch {
+      // Nếu endpoint chưa có dữ liệu (order tạo trước khi thêm FK) → để trống
+      setDetailOrders([]);
     }
-    return map;
-  }, [orders]);
+  };
 
   if (loadingUser) {
     return (
@@ -696,7 +713,16 @@ export default function ProfilePage() {
 
       {activeTab === 'history' && (
         <div className="prof-section">
-          <h2 className="prof-section-title">Lịch sử đặt bàn</h2>
+          <div className="prof-history-header">
+            <h2 className="prof-section-title">Lịch sử đặt bàn</h2>
+            <button
+              className="prof-sort-btn"
+              onClick={() => setSortDir(d => d === 'desc' ? 'asc' : 'desc')}
+              title={sortDir === 'desc' ? 'Đang hiện mới nhất trước' : 'Đang hiện cũ nhất trước'}
+            >
+              {sortDir === 'desc' ? '↓ Mới nhất' : '↑ Cũ nhất'}
+            </button>
+          </div>
 
           {loadingRes ? (
             <div className="prof-loading-inline">
@@ -709,13 +735,12 @@ export default function ProfilePage() {
               <p>Bạn chưa có lịch sử đặt bàn nào.</p>
             </div>
           ) : (
+            <>
             <div className="prof-res-list">
               {reservations.map((res) => {
-                const tableId   = res.reservationTables?.[0]?.table?.tableId;
                 const tableName = res.reservationTables?.[0]?.table?.tableName ?? '—';
                 const status = res.reservationStatus;
                 const canCancel = status === 'PENDING' || status === 'CONFIRMED';
-                const linkedOrders = tableId ? (orderMap[tableId] ?? []) : [];
                 return (
                 <div key={res.reservationId} className="prof-res-card">
                   <ReservationIcon status={status} />
@@ -737,16 +762,41 @@ export default function ProfilePage() {
                         Hủy bàn
                       </button>
                     )}
-                    <button className="prof-res-btn prof-res-btn-detail" onClick={() => { setDetailRes(res); setDetailOrders(linkedOrders); }}>Chi tiết</button>
-                    {(status === 'COMPLETED' || status === 'CANCELLED') && (
-                      <button className="prof-res-btn prof-res-btn-rebook">Đặt lại</button>
-                    )}
+                    <button
+                      className="prof-res-btn prof-res-btn-detail"
+                      onClick={() => handleOpenDetail(res)}
+                    >
+                      Chi tiết
+                    </button>
                   </div>
-
                 </div>
                 );
               })}
             </div>
+
+            {/* Phân trang */}
+            {totalPages > 1 && (
+              <div className="prof-pagination">
+                <button
+                  className="prof-page-btn"
+                  disabled={currentPage === 0}
+                  onClick={() => setCurrentPage(p => p - 1)}
+                >
+                  ‹ Trước
+                </button>
+                <span className="prof-page-info">
+                  Trang {currentPage + 1} / {totalPages}
+                </span>
+                <button
+                  className="prof-page-btn"
+                  disabled={currentPage >= totalPages - 1}
+                  onClick={() => setCurrentPage(p => p + 1)}
+                >
+                  Sau ›
+                </button>
+              </div>
+            )}
+            </>
           )}
         </div>
       )}
@@ -812,7 +862,10 @@ function RecentReservationsPreview({ onViewAll }) {
 
   useEffect(() => {
     api.reservations.getMyReservations()
-      .then((data) => setItems(Array.isArray(data) ? data.slice(0, 3) : []))
+      .then((data) => {
+        const list = Array.isArray(data) ? data : (Array.isArray(data?.content) ? data.content : []);
+        setItems(list.slice(0, 3));
+      })
       .catch(() => setItems([]))
       .finally(() => setLoading(false));
   }, []);

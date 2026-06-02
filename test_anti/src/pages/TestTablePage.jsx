@@ -287,9 +287,12 @@ export default function TestTablePage() {
     setOrderLoading(true); setOrderError('');
     try {
       if (!order) {
-        // Chưa có order → tạo mới
+        // Chưa có order → tạo mới.
+        // Truyền reservationId để BE gắn FK reservation_id vào orders table;
+        // walk-in order (không từ reservation) để null → BE xử lý null-safe.
         const result = await api.orders.create({
           totalPrice: 0,
+          reservationId: reservation.reservationId,
           items: cartItems.map(ci => ({
             priceInPurchase: 0, quantity: ci.qty, product: { productId: ci.id },
           })),

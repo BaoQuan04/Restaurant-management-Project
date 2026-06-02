@@ -31,4 +31,7 @@ public class OrderDto {
     private List<OrderTableDto> orderTables;
 
     private List<TransactionDto> transactions;
+
+    // null với walk-in order; có giá trị khi order được tạo từ reservation
+    private UUID reservationId;
 }

@@ -3,6 +3,114 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-02 #3] — Dọn dẹp UI lịch sử đặt bàn (ProfilePage)
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/ProfilePage.jsx`
+- **Xóa** bộ lọc theo ngày khỏi tab Lịch sử đặt bàn: label "Lọc ngày", input date, nút xóa lọc (✕), state `filterDate`
+- **Xóa** nút **"Đặt lại"** khỏi mỗi thẻ reservation (chưa có chức năng thực tế)
+- **Fix** hiển thị lịch sử rỗng: xử lý cả hai trường hợp BE trả `Page<ReservationDto>` (`.content`) lẫn plain `List<ReservationDto>` — trước đây khi BE trả array thì `pageData?.content` là `undefined` → danh sách luôn rỗng
+- **Fix** sort không hoạt động: bổ sung client-side sort theo `startTime` sau khi nhận data — Spring Data JPA với `@Query` JPQL không áp dụng `Sort` từ `Pageable` một cách nhất quán
+- **Fix** `RecentReservationsPreview`: cùng cách xử lý Page/array như trên
+
+---
+
+## [2026-06-02 #2] — Phân trang + lọc ngày + sắp xếp lịch sử đặt bàn (ProfilePage)
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/repositories/ReservationRepository.java`
+- **Đổi** `CrudRepository` → `JpaRepository` để hỗ trợ `Pageable` native
+- **Thêm** query `findByUserNamePaged(userName, startOfDay, endOfDay, Pageable)` — JPQL với điều kiện ngày optional (null = không lọc), không có `ORDER BY` cứng để Pageable tự xử lý thứ tự
+
+#### `restaurant/src/main/java/com/project/restaurant/services/ReservationService.java`
+- **Thêm** `getMyReservationsPaged(int page, int size, LocalDate date, String sortDir)` vào interface
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/ReservationServiceImpl.java`
+- **Thêm** `getMyReservationsPaged()`: convert `LocalDate → LocalDateTime` range, build `Sort.by(ASC/DESC, "startTime")` từ `sortDir`, tạo `PageRequest` và delegate xuống repository
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/ReservationController.java`
+- **Cập nhật** `GET /reservations/my`: nhận thêm `page` (default 0), `size` (default 10), `date` (optional, "YYYY-MM-DD"), `sort` (default "desc")
+- **Đổi** return type từ `List<ReservationDto>` sang `Page<ReservationDto>` — FE nhận được `totalPages`, `totalElements`, `content`
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/apiService.js`
+- **Cập nhật** `reservations.getMyReservations(page, size, date, sort)` — backward-compatible, default `page=0, size=10, date='', sort='desc'`
+- **Cập nhật** `orders.getByReservation(reservationId)` — thêm method mới gọi `GET /orders/reservation/{id}`
+
+#### `test_anti/src/pages/ProfilePage.jsx`
+- **Xóa** logic heuristic `orderMap` (ghép order với reservation qua `tableId`) — thay bằng `api.orders.getByReservation()` on-demand khi mở modal chi tiết
+- **Xóa** `api.orders.getMy()` khỏi useEffect tab History — không còn cần fetch tất cả order lên trước
+- **Xóa** state `orders` và `useMemo` import không còn dùng
+- **Thêm** state `currentPage` (0-indexed), `totalPages`, `filterDate`, `sortDir`
+- **Thêm** filter bar: date input + nút Xóa lọc + nút toggle `↓ Mới nhất` / `↑ Cũ nhất`
+- **Thêm** pagination controls: nút Trước / Sau + chỉ số trang (chỉ hiện khi `totalPages > 1`)
+- **Thêm** reset `currentPage = 0` khi `filterDate` hoặc `sortDir` thay đổi
+- **Cập nhật** nút "Chi tiết": gọi `handleOpenDetail(res)` → fetch `api.orders.getByReservation(res.reservationId)` thay vì lấy từ map local
+
+#### `test_anti/src/pages/ProfilePage.css`
+- **Thêm** `.prof-history-header` — flex row căn chỉnh title và filter bar
+- **Thêm** `.prof-filter-bar`, `.prof-filter-label`, `.prof-filter-input`, `.prof-filter-clear` — UI lọc theo ngày
+- **Thêm** `.prof-sort-btn` — nút toggle thứ tự sắp xếp
+- **Thêm** `.prof-pagination`, `.prof-page-btn`, `.prof-page-info` — điều hướng trang
+
+### Ghi chú
+- Endpoint `GET /reservations/my` vẫn backward-compatible: không truyền param → mặc định trang 0, 10 item, không lọc, mới nhất trước
+- Modal chi tiết chỉ hiện order có `reservation_id` được set — order tạo trước khi thêm FK sẽ không hiện (expected behavior)
+
+---
+
+## [2026-06-02] — Thêm FK reservation_id vào OrderEntity + fix Bug B3 + endpoint getOrdersByReservation
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/repositories/ReservationRepository.java`
+- **Thêm** query `findByTableIdsAndStatus(List<UUID> tableIds, ReservationStatus status)` dùng JPQL trực tiếp, tránh traverse lazy collection khi tìm reservation ARRIVED để cập nhật COMPLETED
+
+#### `restaurant/src/main/java/com/project/restaurant/domain/entities/OrderEntity.java`
+- **Thêm** field `@ManyToOne(fetch = LAZY) ReservationEntity reservation` với `@JoinColumn(name = "reservation_id")` — nullable FK, `null` với walk-in order
+- **Thêm** `@JsonIgnore` để DTO chỉ expose `reservationId`, tránh serialize toàn bộ entity con
+
+#### `restaurant/src/main/java/com/project/restaurant/domain/dto/OrderDto.java`
+- **Thêm** field `UUID reservationId` — `null` với walk-in order; FE dùng để biết order thuộc reservation nào
+
+#### `restaurant/src/main/java/com/project/restaurant/mapper/OrderMapper.java`
+- **Thêm** `@Mapping(source = "reservation.reservationId", target = "reservationId")` trên `mapTo()` — Entity → DTO
+- **Thêm** `@Mapping(source = "reservationId", target = "reservation.reservationId")` trên `mapFrom()` — DTO → Entity tạo proxy shell, service fetch entity đầy đủ từ DB
+
+#### `restaurant/src/main/java/com/project/restaurant/repositories/OrderRepository.java`
+- **Thêm** `findByReservation_ReservationId(UUID reservationId)` — lấy tất cả order của một reservation
+- **Thêm** `findByReservation_ReservationIdAndOrderStatusNotIn(UUID reservationId, List<OrderStatus> terminalStatuses)` — lấy order đang active của reservation
+
+#### `restaurant/src/main/java/com/project/restaurant/services/OrderService.java`
+- **Thêm** method `getOrdersByReservation(UUID reservationId)` vào interface
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/OrderServiceImpl.java`
+- **Thêm** reservation linking trong `createOrder()`: nếu FE truyền `reservationId`, fetch `ReservationEntity` đầy đủ từ DB trước khi save — tránh dangling proxy reference khi JPA cascade
+- **Rewrite** `updateReservationCOMPLETEIfPresent()`: đổi return type `boolean → void`; dùng `reservationRepository.findByTableIdsAndStatus()` (JPQL) thay vì traverse `table.getReservationTableEntities()` (lazy-load không đảm bảo); explicit `userRepository.save()` cho `validToReserve`
+- **Fix** `handlePaid()`: bỏ pattern `boolean check = ...; if (check) user.setValidToReserve(true)` — logic đã được đưa vào trong `updateReservationCOMPLETEIfPresent()`
+- **Fix Bug B3** `handleCancelled()`: thêm `userRepository.findById().orElseThrow()` + `userRepository.save(user)` thay vì dùng `order.getUser().setValidToOrder(true)` qua dirty-check proxy (có thể không persist khi entity detached)
+- **Thêm** `getOrdersByReservation(UUID reservationId)` implementation
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/OrderController.java`
+- **Thêm** endpoint `GET /orders/reservation/{reservationId}` (ADMIN/CUSTOMER) — trả về danh sách `OrderDto` gắn với reservation; thay thế heuristic ghép qua tableId ở FE
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/apiService.js`
+- **Thêm** `orders.getByReservation(reservationId)` → `GET /orders/reservation/{reservationId}`
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Thêm** `reservationId: reservation.reservationId` vào payload `api.orders.create()` khi tạo order mới từ reservation — BE sẽ lưu FK vào `orders.reservation_id`
+
+### Ghi chú
+- `ddl-auto=update` tự thêm cột `reservation_id UUID NULLABLE` vào bảng `orders` khi restart — không cần migration thủ công
+- Bug B3 đã fix; Bug B1, B2, B4, B5, B6 chưa fix (xem `IMPLEMENTATION_RESERVATION_ORDER.md` mục 9)
+
+---
+
 ## [2026-06-01] — Gộp Main Hall và VIP Hall thành 1 sơ đồ bàn duy nhất
 
 ### Frontend (`test_anti/`)

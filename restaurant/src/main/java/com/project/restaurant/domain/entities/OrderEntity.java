@@ -2,6 +2,7 @@ package com.project.restaurant.domain.entities;
 
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.project.restaurant.domain.enumEntity.OrderStatus;
 import jakarta.persistence.*;
@@ -54,4 +55,12 @@ public class OrderEntity {
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     @JsonManagedReference("order-transactions")
     private List<TransactionEntity> transactions;
+
+    // FK tùy chọn (nullable): null với walk-in order, có giá trị khi order được tạo
+    // từ một reservation. Dùng LAZY để tránh N+1 khi load danh sách order.
+    // @JsonIgnore vì DTO chỉ expose reservationId, không expose toàn bộ entity con.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reservation_id")
+    @JsonIgnore
+    private ReservationEntity reservation;
 }

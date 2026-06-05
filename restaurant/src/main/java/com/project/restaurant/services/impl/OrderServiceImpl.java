@@ -116,9 +116,11 @@ public class OrderServiceImpl implements OrderService {
             orderTable.setTable(tableEntity);
         }
 
-        // Lưu dữ liệu bàn và nguyên liệu
+        // Lưu dữ liệu bàn và nguyên liệu, sau đó tự động cập nhật status các món ăn
+        // bị ảnh hưởng (AVAILABLE → OUT_OF_STOCK nếu kho không còn đủ cho 1 suất).
         ingredientRepository.saveAll(ingredientToUpdate.values());
         tableRepository.saveAll(tableToUpdate.values());
+        updateProductStatuses(ingredientToUpdate);
 
         // Gắn reservation nếu FE truyền reservationId.
         // OrderMapper tạo ReservationEntity proxy shell chỉ có reservationId.
@@ -409,6 +411,9 @@ public class OrderServiceImpl implements OrderService {
         }
 
         ingredientRepository.saveAll(ingredientsToUpdate.values());
+        // Nguyên liệu đã được hoàn lại → kiểm tra lại các món có thể mở bán trở lại
+        // (OUT_OF_STOCK → AVAILABLE nếu kho đã đủ cho ít nhất 1 suất).
+        updateProductStatuses(ingredientsToUpdate);
     }
 
     private void freeTables(OrderEntity order) {
@@ -451,5 +456,41 @@ public class OrderServiceImpl implements OrderService {
     @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
     public List<OrderEntity> getOrdersByReservation(UUID reservationId) {
         return orderRepository.findByReservation_ReservationId(reservationId);
+    }
+
+    /**
+     * Sau mỗi lần trừ hoặc hoàn nguyên liệu, kiểm tra lại status của tất cả Product
+     * có sử dụng các nguyên liệu vừa thay đổi:
+     *  - Nếu bất kỳ nguyên liệu nào không đủ cho 1 suất → OUT_OF_STOCK
+     *  - Nếu tất cả nguyên liệu đủ cho ít nhất 1 suất     → AVAILABLE
+     */
+    private void updateProductStatuses(Map<UUID, IngredientEntity> updatedIngredients) {
+        if (updatedIngredients == null || updatedIngredients.isEmpty()) return;
+
+        // Tìm tất cả product dùng ít nhất một nguyên liệu vừa bị thay đổi
+        List<ProductEntity> affectedProducts =
+                productRepository.findByIngredientIds(updatedIngredients.keySet());
+
+        List<ProductEntity> toSave = new ArrayList<>();
+        for (ProductEntity product : affectedProducts) {
+            boolean canMakeOne = product.getProductIngredients().stream()
+                    .allMatch(pi -> {
+                        IngredientEntity ing = pi.getIngredient();
+                        // Ưu tiên dùng giá trị đã cập nhật trong memory (tránh đọc DB cũ)
+                        IngredientEntity updated = updatedIngredients.get(ing.getIngredientId());
+                        double available = (updated != null) ? updated.getQuantity() : ing.getQuantity();
+                        return available >= pi.getRequiredAmount();
+                    });
+
+            ProductStatus newStatus = canMakeOne ? ProductStatus.AVAILABLE : ProductStatus.OUT_OF_STOCK;
+            if (product.getStatus() != newStatus) {
+                product.setStatus(newStatus);
+                toSave.add(product);
+            }
+        }
+
+        if (!toSave.isEmpty()) {
+            productRepository.saveAll(toSave);
+        }
     }
 }

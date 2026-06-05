@@ -49,81 +49,94 @@ export default function FoodCard({ item, onAddToCart, onViewDetail, hideDetail =
     setQty(q => Math.max(1, q + delta));
   };
 
+  // Không cho thêm giỏ nếu hết nguyên liệu
+  const isOutOfStock = item.status === 'OUT_OF_STOCK';
+
   return (
     <div
       ref={cardRef}
-      className={`food-card${mobileActive ? ' fc-mobile-active' : ''}`}
-      onClick={handleCardClick}
+      className={`food-card${mobileActive ? ' fc-mobile-active' : ''}${isOutOfStock ? ' fc-out-of-stock' : ''}`}
+      onClick={!isOutOfStock ? handleCardClick : undefined}
     >
       <div className="food-card-image-wrap">
         <img src={item.image} alt={item.name} className="food-card-img" />
 
-        <div className="food-card-overlay">
-          {!hideDetail && onViewDetail && (
-            <button
-              className="overlay-btn detail-btn"
-              onClick={(e) => { e.stopPropagation(); onViewDetail(item); }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                <polyline points="14 2 14 8 20 8"/>
-              </svg>
-              Detail
-            </button>
-          )}
+        {/* Overlay "Hết hàng" — che toàn bộ ảnh, chặn mọi tương tác */}
+        {isOutOfStock && (
+          <div className="fc-sold-out-overlay">
+            <span className="fc-sold-out-label">Hết hàng</span>
+          </div>
+        )}
 
-          {showQty && (
-            <div className="fc-qty-row">
+        {/* Ẩn toàn bộ overlay tương tác khi hết hàng */}
+        {!isOutOfStock && (
+          <div className="food-card-overlay">
+            {!hideDetail && onViewDetail && (
               <button
-                className="fc-qty-btn"
-                onClick={(e) => handleQtyChange(e, -1)}
-                disabled={qty <= 1}
-                aria-label="Giảm số lượng"
+                className="overlay-btn detail-btn"
+                onClick={(e) => { e.stopPropagation(); onViewDetail(item); }}
               >
-                −
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                </svg>
+                Detail
               </button>
-              <span className="fc-qty-num">{qty}</span>
-              <button
-                className="fc-qty-btn"
-                onClick={(e) => handleQtyChange(e, 1)}
-                aria-label="Tăng số lượng"
-              >
-                +
-              </button>
-            </div>
-          )}
+            )}
 
-          {showAddToCart && (
-            <button
-              className={`overlay-btn add-btn ${addedFeedback ? 'added' : ''}`}
-              onClick={handleAdd}
-            >
-              {addedFeedback ? (
-                <>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                  Đã thêm!
-                </>
-              ) : (
-                <>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
-                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
-                  </svg>
-                  Add to Cart
-                </>
-              )}
-            </button>
-          )}
-        </div>
+            {showQty && (
+              <div className="fc-qty-row">
+                <button
+                  className="fc-qty-btn"
+                  onClick={(e) => handleQtyChange(e, -1)}
+                  disabled={qty <= 1}
+                  aria-label="Giảm số lượng"
+                >
+                  −
+                </button>
+                <span className="fc-qty-num">{qty}</span>
+                <button
+                  className="fc-qty-btn"
+                  onClick={(e) => handleQtyChange(e, 1)}
+                  aria-label="Tăng số lượng"
+                >
+                  +
+                </button>
+              </div>
+            )}
+
+            {showAddToCart && (
+              <button
+                className={`overlay-btn add-btn ${addedFeedback ? 'added' : ''}`}
+                onClick={handleAdd}
+              >
+                {addedFeedback ? (
+                  <>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                    Đã thêm!
+                  </>
+                ) : (
+                  <>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+                      <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                    </svg>
+                    Add to Cart
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="food-card-info">
         <div className="food-card-name-row">
           <h3 className="food-card-name">{item.name}</h3>
           {item.badge && (
-            <span className={`food-badge badge-${item.badge.toLowerCase()}`}>
+            <span className={`food-badge ${item.status === 'OUT_OF_STOCK' ? 'badge-out-of-stock' : 'badge-other'}`}>
               {item.badge}
             </span>
           )}

@@ -557,6 +557,16 @@
   color: #3a8b46;
 }
 
+.tbm-fee-discount {
+  font-weight: 700;
+  color: #3a8b46;
+}
+
+.tbm-fee-surcharge {
+  font-weight: 700;
+  color: #d97706;
+}
+
 /* ── Confirm Button ── */
 .tbm-confirm-btn {
   width: 100%;

@@ -12,6 +12,37 @@
   box-shadow: var(--shadow-hover);
 }
 
+/* Trạng thái hết nguyên liệu — mờ đi, không cho click */
+.food-card.fc-out-of-stock {
+  cursor: default;
+  opacity: 0.65;
+}
+.food-card.fc-out-of-stock:hover {
+  transform: none;
+  box-shadow: var(--shadow);
+}
+
+/* Overlay "Hết hàng" đè lên ảnh */
+.fc-sold-out-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+}
+.fc-sold-out-label {
+  background: #e53e3e;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 5px 14px;
+  border-radius: 20px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
 .food-card-image-wrap {
   position: relative;
   width: 100%;
@@ -186,6 +217,11 @@
 .badge-new {
   background: #e3f2fd;
   color: #1565c0;
+}
+
+.badge-out-of-stock {
+  background: #fee2e2;
+  color: #b91c1c;
 }
 
 /* Mobile: disable CSS hover, use tap (fc-mobile-active) instead */

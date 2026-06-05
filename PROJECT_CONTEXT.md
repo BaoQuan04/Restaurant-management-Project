@@ -93,7 +93,7 @@ com.project.restaurant/
 | `OrderItemEntity` | order_items | Chi tiết item trong order |
 | `OrderTableEntity` | order_table | Mapping: order ↔ table |
 | `TableEntity` | tables | Bàn (AVAILABLE / OCCUPIED / RESERVED) |
-| `TableTypeEntity` | table_type | Loại bàn: STANDARD(1.0x) / SPECIAL(1.1x) / VIP(1.2x) |
+| `TableTypeEntity` | table_type | Loại bàn: STANDARD(1.0) / SPECIAL(1.1) / VIP(1.2) — `additionalFee` là **hệ số nhân** (không phải %) |
 | `ReservationEntity` | reservation | Đặt bàn trước |
 | `ReservationTableEntity` | reservation_table | Mapping: reservation ↔ table |
 | `TransactionEntity` | transactions | Giao dịch thanh toán (CASH / MOMO) |
@@ -224,7 +224,12 @@ createOrder()  [validToOrder: true → false, ingredients deducted, TableStatus=
 ```
 totalPrice = Σ(item.price × item.quantity) × tableType.additionalFee
 ```
-Nếu nhiều bàn → lấy fee của **bàn đầu tiên** (bug tiềm ẩn khi order nhiều loại bàn khác nhau).
+
+- `additionalFee` là **hệ số nhân** (multiplier), không phải phần trăm: `1.0` = không phụ phí, `1.1` = +10%, `0.9` = -10%
+- Backend tính và lưu vào `OrderEntity.totalPrice` — frontend gửi `totalPrice: 0` và `priceInPurchase: 0`, backend **bỏ qua hoàn toàn** và tự fetch giá từ DB
+- `tableFee` khởi tạo `0.0` tại `OrderServiceImpl:92` — nếu loop không chạy (vòng lặp bàn rỗng) sẽ ra kết quả `0đ` (đã có guard check nhưng là code smell)
+- Nếu nhiều bàn → lấy fee của **bàn đầu tiên** (bug tiềm ẩn khi order nhiều loại bàn khác nhau)
+- **Frontend hiển thị breakdown** tại `TestTablePage` — tạm tính / phụ phí bàn / tổng cộng; phần trăm suy ngược từ `(order.totalPrice / confirmedTotal - 1) × 100`
 
 ### 2.7 MoMo Payment
 
@@ -292,7 +297,7 @@ src/
 │   ├── CategoryTabs.jsx       # Tab lọc danh mục + search
 │   ├── FoodCard.jsx           # Card món ăn trong menu
 │   ├── FoodDetail.jsx         # Modal chi tiết món + reviews
-│   └── TableBookingModal.jsx  # Modal đặt bàn + timeline
+│   └── TableBookingModal.jsx  # Modal đặt bàn + timeline; toàn bộ label tiếng Việt; hiển thị chiết khấu/phụ phí bàn
 └── pages/
     ├── HomePage.jsx           # Trang chủ
     ├── AllReviews.jsx         # Trang tất cả đánh giá
@@ -438,7 +443,7 @@ Dev tool end-to-end cho **bất kỳ bàn nào** (vd `/table/N-01`). Chỉ hoạ
    - **Chưa có order:** `api.orders.create(...)` → set reservation `ARRIVED` → chuyển tab Info
    - **Đã có order (PENDING/PREPARE):** gọi `api.orderItems.addToOrder()` từng món → refresh order
 5. Tab **Thông tin bàn** — 2 cột:
-   - Cột trái: danh sách món đã đặt (`order.items`) + tổng tiền
+   - Cột trái: danh sách món đã đặt (`order.items`) + breakdown tổng tiền (tạm tính → phụ phí bàn → tổng cộng)
    - Cột phải: thông tin reservation + card **Thanh toán**
 6. **Card Thanh toán** (hiện khi có order):
    - `PENDING` → nút ▶ Bắt đầu nấu + ✕ Hủy đơn
@@ -474,6 +479,15 @@ proxy: {
 ```
 
 FE gọi `/api/products` → Vite forward sang BE `/products` → không bị CORS.
+
+### TableBookingModal (`TableBookingModal.jsx`)
+
+- Toàn bộ label **tiếng Việt** (không còn tiếng Anh)
+- Hiển thị **chiết khấu / phụ phí bàn** phía dưới "Phí đặt bàn":
+  - Ẩn khi `additionalFee = 1.0` (không có chênh lệch)
+  - "Chiết khấu bàn −X%" (xanh) khi `additionalFee < 1.0`
+  - "Phụ phí bàn +X%" (xanh) khi `additionalFee > 1.0`
+- `additionalFee` được truyền qua `mapTable()` ở `ReservationPage.jsx` → prop `table.additionalFee`
 
 ### Payload mẫu — Tạo Reservation
 

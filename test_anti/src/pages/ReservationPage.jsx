@@ -35,10 +35,11 @@ function mapTable(t) {
     name:    t.tableName,
     seats:   t.maxSlot ?? 2,
     status:  statusMap[t.tableStatus] ?? 'unavailable',
-    style:   t.tableType?.tableStyle ?? 'STANDARD',
-    type:    t.tableType?.tableStyle === 'VIP'     ? 'VIP Room'
-           : t.tableType?.tableStyle === 'SPECIAL' ? 'Special Room'
-           :                                         'Normal Room',
+    style:        t.tableType?.tableStyle ?? 'STANDARD',
+    type:         t.tableType?.tableStyle === 'VIP'     ? 'VIP Room'
+                : t.tableType?.tableStyle === 'SPECIAL' ? 'Special Room'
+                :                                         'Normal Room',
+    additionalFee: t.tableType?.additionalFee ?? 0,
   };
 }
 

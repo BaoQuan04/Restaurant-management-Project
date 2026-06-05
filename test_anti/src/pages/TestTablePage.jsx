@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import CategoryTabs from '../components/CategoryTabs';
 import FoodCard from '../components/FoodCard';
 import Cart from '../components/Cart';
+import { useToast } from '../components/Toast';
 import api from '../services/apiService';
 import './TestTablePage.css';
 
@@ -81,6 +82,7 @@ function CartFloatingBtn({ count, onClick, onCheckout, orderLoading }) {
 export default function TestTablePage() {
   const navigate = useNavigate();
   const { tableName } = useParams();
+  const { showToast, toastEl } = useToast();
 
   // ── View ──────────────────────────────────────────────
   const [activeView, setActiveView] = useState('menu');
@@ -105,6 +107,9 @@ export default function TestTablePage() {
   const [loadingCats,    setLoadingCats]    = useState(false);
   const [loadingProds,   setLoadingProds]   = useState(false);
   const [searchQuery,    setSearchQuery]    = useState('');
+  const [page,           setPage]           = useState(1);
+  const [totalPages,     setTotalPages]     = useState(1);
+  const ITEMS_PER_PAGE = 12;
 
   // ── Order ─────────────────────────────────────────────
   const [order,        setOrder]        = useState(null);
@@ -202,23 +207,39 @@ export default function TestTablePage() {
     if (!activeCategory) return;
     setLoadingProds(true);
     setMenuItems([]);
-    const fetch = activeCategory.id === 'ALL'
-      ? api.products.getAll()
-      : api.products.getByCategory(activeCategory.id);
-    fetch
-      .then(data => setMenuItems((Array.isArray(data) ? data : []).map(p => ({
-        id: p.productId, name: p.name, price: p.price,
-        image: p.imageUrl, badge: p.status === 'OUT_OF_STOCK' ? 'HẾT HÀNG' : null,
-        rating: 4.5, reviewCount: 0, description: p.description,
-        unit: p.unitName, status: p.status,
-      }))))
-      .catch(() => setMenuItems([]))
+    const bePageIndex = page - 1;
+    const fetchProds = activeCategory.id === 'ALL'
+      ? api.products.getAllPaged(bePageIndex, ITEMS_PER_PAGE)
+      : api.products.getByCategoryPaged(activeCategory.id, bePageIndex, ITEMS_PER_PAGE);
+    fetchProds
+      .then(data => {
+        const list = Array.isArray(data?.content) ? data.content : [];
+        setTotalPages(data?.totalPages ?? 1);
+        setMenuItems(list.map(p => ({
+          id: p.productId, name: p.name, price: p.price,
+          image: p.imageUrl, badge: p.status === 'OUT_OF_STOCK' ? 'HẾT HÀNG' : null,
+          rating: 4.5, reviewCount: 0, description: p.description,
+          unit: p.unitName, status: p.status,
+        })));
+      })
+      .catch(() => { setMenuItems([]); setTotalPages(1); })
       .finally(() => setLoadingProds(false));
-  }, [activeCategory?.id]);
+  }, [activeCategory?.id, page]);
 
   useEffect(() => {
     if (order?.orderId) loadTx(order.orderId);
   }, [order?.orderId, order?.orderStatus, loadTx]);
+
+  // Reset về trang 1 khi đổi category hoặc search
+  useEffect(() => { setPage(1); }, [activeCategory?.id, searchQuery]);
+
+  const pageNumbers = useMemo(() => {
+    const maxButtons = 5;
+    const half = Math.floor(maxButtons / 2);
+    const start = Math.max(1, Math.min(page - half, totalPages - maxButtons + 1));
+    const end = Math.min(totalPages, start + maxButtons - 1);
+    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+  }, [page, totalPages]);
 
   // ── Auth handlers ─────────────────────────────────────
   const handleLoginSuccess = (username) => setCurrentUser(username);
@@ -266,7 +287,7 @@ export default function TestTablePage() {
       const refreshed = await api.orders.getById(order.orderId);
       setOrder(refreshed);
     } catch (err) {
-      setOrderError(err.message || 'Thêm món vào đơn thất bại');
+      showToast(err.message || 'Thêm món vào đơn thất bại');
     } finally { setOrderLoading(false); }
   };
 
@@ -278,7 +299,7 @@ export default function TestTablePage() {
 
     // Order da sang thanh toan/hoan tat thi khong duoc nhan them mon; BE cung chan rule nay.
     if (order && !canAddToExistingOrder) {
-      setOrderError('Don hien tai khong con cho phep them mon.');
+      showToast('Đơn hiện tại không còn cho phép thêm món.');
       setActiveView('info');
       return;
     }
@@ -307,7 +328,7 @@ export default function TestTablePage() {
           await api.reservations.changeStatus(reservation.reservationId, 'ARRIVED');
           setReservation(prev => ({ ...prev, reservationStatus: 'ARRIVED' }));
         } catch {
-          setOrderError('Đơn đã tạo nhưng không set ARRIVED được.');
+          showToast('Đơn đã tạo nhưng không set ARRIVED được.', 'warning');
         }
       } else {
         // Đã có order (PENDING/PREPARE) → thêm từng món qua OrderItem API
@@ -323,7 +344,7 @@ export default function TestTablePage() {
       }
       setActiveView('info');
     } catch (err) {
-      setOrderError(err.message || 'Tạo đơn thất bại');
+      showToast(err.message || 'Tạo đơn thất bại');
     } finally { setOrderLoading(false); }
   };
 
@@ -335,7 +356,7 @@ export default function TestTablePage() {
       setOrder(result);
       if (newStatus === 'PAID') await loadReservationAndTable();
     } catch (err) {
-      setOrderError(err.message || 'Đổi trạng thái thất bại');
+      showToast(err.message || 'Đổi trạng thái thất bại');
     } finally { setOrderLoading(false); }
   };
 
@@ -346,7 +367,7 @@ export default function TestTablePage() {
       if (result?.payUrl) setMomoUrl(result.payUrl);
       setOrder(await api.orders.getById(order.orderId));
     } catch (err) {
-      setOrderError(err.message || 'Khởi tạo MoMo thất bại');
+      showToast(err.message || 'Khởi tạo MoMo thất bại');
     } finally { setMomoLoading(false); }
   };
 
@@ -383,6 +404,9 @@ export default function TestTablePage() {
   // ── Render ────────────────────────────────────────────
   return (
     <div className="tt-page">
+
+      {/* Toast thông báo lỗi (OUT_OF_STOCK, thiếu nguyên liệu, v.v.) */}
+      {toastEl}
 
       {/* Navbar */}
       <Navbar
@@ -435,18 +459,29 @@ export default function TestTablePage() {
                   {loadingCats || loadingProds ? (
                     <div className="no-results"><span>⏳</span><p>Đang tải dữ liệu...</p></div>
                   ) : filteredItems.length > 0 ? (
-                    <div className="menu-grid tt-no-detail">
-                      {filteredItems.map(item => (
-                        <FoodCard
-                          key={item.id}
-                          item={item}
-                          onAddToCart={addToCart}
-                          hideDetail
-                          showQty
-                          showAddToCart
-                        />
-                      ))}
-                    </div>
+                    <>
+                      <div className="menu-grid tt-no-detail">
+                        {filteredItems.map(item => (
+                          <FoodCard
+                            key={item.id}
+                            item={item}
+                            onAddToCart={addToCart}
+                            hideDetail
+                            showQty
+                            showAddToCart
+                          />
+                        ))}
+                      </div>
+                      {totalPages > 1 && (
+                        <div className="menu-pagination">
+                          <button className="pg-arrow" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>‹</button>
+                          {pageNumbers.map(n => (
+                            <button key={n} className={page === n ? 'active' : ''} onClick={() => setPage(n)}>{n}</button>
+                          ))}
+                          <button className="pg-arrow" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>›</button>
+                        </div>
+                      )}
+                    </>
                   ) : (
                     <div className="no-results"><span>🔍</span><p>Không tìm thấy món phù hợp</p></div>
                   )}
@@ -533,10 +568,33 @@ export default function TestTablePage() {
                               <span className="tt-item-price">{fmt(item.price * item.qty)}</span>
                             </div>
                           ))}
-                          <div className="tt-item-total">
-                            <span>Tổng cộng</span>
-                            <span>{fmt(order.totalPrice ?? confirmedTotal)}</span>
-                          </div>
+                          {(() => {
+                            const total    = order.totalPrice ?? confirmedTotal;
+                            const feePct   = confirmedTotal > 0
+                              ? Math.round((total / confirmedTotal - 1) * 100)
+                              : 0;
+                            const feeAmt   = total - confirmedTotal;
+                            return (
+                              <>
+                                <div className="tt-item-subtotal">
+                                  <span>Tạm tính</span>
+                                  <span>{fmt(confirmedTotal)}</span>
+                                </div>
+                                {feePct !== 0 && (
+                                  <div className="tt-item-fee">
+                                    <span>{feePct > 0 ? `Phụ phí bàn (+${feePct}%)` : `Chiết khấu bàn (${feePct}%)`}</span>
+                                    <span className={feePct > 0 ? 'tt-fee-surcharge' : 'tt-fee-discount'}>
+                                      {feePct > 0 ? '+' : ''}{fmt(feeAmt)}
+                                    </span>
+                                  </div>
+                                )}
+                                <div className="tt-item-total">
+                                  <span>Tổng cộng</span>
+                                  <span>{fmt(total)}</span>
+                                </div>
+                              </>
+                            );
+                          })()}
                         </div>
                       )}
                     </div>
@@ -611,9 +669,6 @@ export default function TestTablePage() {
                           </div>
                         </div>
 
-                        {orderError && (
-                          <p className="tt-error" style={{ marginBottom: 10 }}>❌ {orderError}</p>
-                        )}
 
                         {order.orderStatus === 'PENDING' && (
                           <div className="tt-actions">

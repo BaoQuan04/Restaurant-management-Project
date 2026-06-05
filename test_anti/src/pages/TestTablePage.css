@@ -104,6 +104,19 @@
 .tt-item-name  { flex: 1; font-size: 13px; color: #333; }
 .tt-item-qty   { font-size: 12px; color: #888; min-width: 32px; text-align: center; }
 .tt-item-price { font-size: 13px; font-weight: 700; color: #1565c0; }
+.tt-item-subtotal {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 14px;
+  font-size: 13px; font-weight: 500; color: #555;
+  border-top: 1px solid #e8eaf6;
+}
+.tt-item-fee {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 14px;
+  font-size: 13px; font-weight: 500; color: #555;
+}
+.tt-fee-surcharge { font-weight: 700; color: #d97706; }
+.tt-fee-discount  { font-weight: 700; color: #1b7f2a; }
 .tt-item-total {
   display: flex; align-items: center; justify-content: space-between;
   padding: 14px 14px;

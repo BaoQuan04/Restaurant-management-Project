@@ -3,6 +3,220 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-05 #5] — Xóa unit controller tests
+
+### Testing (`restaurant/src/test/`)
+
+#### Xóa `restaurant/src/test/java/com/project/restaurant/unit/controller/`
+- **Xóa** toàn bộ thư mục `unit/controller/` gồm 10 file:
+  `CategoryControllerTest`, `UserControllerTest`, `IngredientControllerTest`,
+  `ProductControllerTest`, `OrderControllerTest`, `ReservationControllerTest`,
+  `ReviewControllerTest`, `TableControllerTest`, `TableTypeControllerTest`,
+  `TransactionControllerTest`
+- **Lý do:** Controller layer đã được phủ bởi integration tests (`integration/controller/`), giữ unit controller test song song gây trùng lặp và tăng chi phí bảo trì mỗi khi thay đổi DTO hay endpoint
+- **Sau khi xóa:** Thư mục `unit/` chỉ còn `service/` — giữ đúng phạm vi unit test là business logic thuần
+
+---
+
+## [2026-06-05 #4] — Thêm unit tests cho 5 service còn thiếu (57 tests) + 112 tests service layer
+
+### Testing (`restaurant/src/test/`)
+
+#### Đợt 2 — Files tạo mới trong session này (57 tests)
+
+**`ProductServiceImplTest.java`** — 21 tests
+- Mocks: `ProductRepository`, `CategoryService`, `IngredientService`, `ProductIngredientRepository`
+- Phủ: `findAll`, `findAll` rỗng, `saveProductWithIngredients` (thành công / ingredient không tồn tại / danh sách null → `PRODUCT_INGREDIENTS_NOT_BLANK`), `fullUpdate` (tồn tại / không tồn tại), `findOne`/`findById` (found / not found), `isExists` (true/false), `partialUpdate` (cập nhật name+price / category null → exception / product not found), `delete` (thành công / not found), `findByCategory` (thành công / category not found), `findByCategoryPaged` (category not found)
+
+**`TableServiceImplTest.java`** — 7 tests
+- Mocks: `TableRepository`
+- Phủ: `getAll`, `getAll` rỗng, `getOne` (found / not found), `partialUpdate` (cập nhật status / cập nhật maxSlot / not found)
+
+**`TableTypeServiceImplTest.java`** — 8 tests
+- Mocks: `TableTypeRepository`
+- Phủ: `findAll`, `findAll` rỗng, `findOne` (found / not found), `partialUpdate` (cập nhật fee / fee âm → `TABLE_PRICE_INVALID` / not found / null fee giữ nguyên giá trị cũ)
+
+**`OrderItemServiceImplTest.java`** — 11 tests
+- Mocks: `OrderItemRepository`, `OrderRepository`, `IngredientRepository`, `TransactionRepository`, `ProductService`
+- Phủ: thành công (verify deduct ingredient + save), giá lấy từ DB không từ client, order not found, order status PAID/CANCELLED → `INVALID_ORDER_STATUS_TRANSITION`, quantity null → `QUANTITY_INVALID`, quantity = 0 → `QUANTITY_INVALID`, product not found, nguyên liệu không đủ → `OUT_OF_INGREDIENT_INVALID`, product không có công thức → `PRODUCT_INGREDIENTS_NOT_BLANK`, sync transaction PENDING khi thêm món
+
+**`AuthenticationServiceImplTest.java`** — 10 tests
+- Mocks: `UserRepository`, `InvalidedTokenRepository`, `RestTemplate`
+- Inject `SIGNER_KEY` qua `ReflectionTestUtils.setField()` (bypass `@Value`)
+- JWT test: tự tạo JWT thật bằng Nimbus JOSE+JWT (cùng key với service) thay vì mock
+- Phủ: `authenticate` (thành công / user not found / sai mật khẩu), `introspect` (valid / expired / blacklisted / malformed), `logout` (thành công / expired token → exception / đã blacklist → exception)
+- **Bỏ qua:** Google Login flow (không test external HTTP call)
+
+#### Đợt 1 — Files tạo trong session trước (112 tests)
+
+**`CategoryServiceImplTest.java`** — 17 tests | **`IngredientServiceImplTest.java`** — 15 tests | **`UserServiceImplTest.java`** — 18 tests | **`ReviewServiceImplTest.java`** — 17 tests | **`ReservationServiceImplTest.java`** — 24 tests | **`OrderServiceImplTest.java`** — 21 tests
+
+Chi tiết từng test xem file `TEST_ANALYSIS.md`
+
+#### Kết quả tổng hợp
+
+```
+Tests run: 169, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS — 5.191 s
+```
+
+| Service | Tests |
+|---|---|
+| CategoryServiceImpl | 17 |
+| IngredientServiceImpl | 15 |
+| UserServiceImpl | 18 |
+| ReviewServiceImpl | 17 |
+| ReservationServiceImpl | 24 |
+| OrderServiceImpl | 21 |
+| ProductServiceImpl | 21 |
+| TableServiceImpl | 7 |
+| TableTypeServiceImpl | 8 |
+| OrderItemServiceImpl | 11 |
+| AuthenticationServiceImpl | 10 |
+| **Tổng** | **169** |
+
+#### Pattern kỹ thuật chung
+
+```java
+@ExtendWith(MockitoExtension.class)
+// Dùng LENIENT khi @BeforeEach setup SecurityContext hoặc stub dùng chung
+@MockitoSettings(strictness = Strictness.LENIENT)
+
+// Inject @Value qua reflection (không cần Spring context)
+ReflectionTestUtils.setField(service, "FIELD_NAME", value);
+
+// Tạo JWT thật cho test Auth (không mock Nimbus)
+JWSObject jws = new JWSObject(header, new Payload(claims.toJSONObject()));
+jws.sign(new MACSigner(SIGNER_KEY.getBytes()));
+```
+
+---
+
+## [2026-06-05 #3] — Fix 3 bug FoodCard OUT_OF_STOCK
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/components/FoodCard.jsx`
+- **Fix** class CSS không hợp lệ: `badge-${item.badge.toLowerCase()}` tạo ra `badge-hết hàng` (có dấu cách + ký tự tiếng Việt → CSS selector không match) → đổi thành `badge-out-of-stock` cố định khi `item.status === 'OUT_OF_STOCK'`, giữ `badge-other` cho các badge còn lại
+- **Fix** `food-card-overlay` (chứa nút Detail / Add to Cart / qty `+/-`) vẫn hiện khi hover dù card đang hết hàng → bọc toàn bộ overlay trong `{!isOutOfStock && ...}`, khi hết hàng chỉ còn `fc-sold-out-overlay` hiển thị
+- **Fix** nút qty `+/-` (`showQty`) vẫn click được khi hết hàng → tự động bị ẩn theo overlay ở fix trên; đồng thời bỏ `disabled={isOutOfStock}` thừa trên nút Add to Cart (đã được ẩn cùng overlay)
+
+#### `test_anti/src/components/FoodCard.css`
+- **Thêm** `.badge-out-of-stock` — nền đỏ nhạt (`#fee2e2`), chữ đỏ đậm (`#b91c1c`), đồng bộ với màu overlay "Hết hàng"
+
+---
+
+## [2026-06-05 #2] — Tự động OUT_OF_STOCK, overlay hết hàng trên FoodCard, Toast notification lỗi
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/repositories/ProductRepository.java`
+- **Thêm** import `Collection`, `@Query`, `@Param`
+- **Thêm** query `findByIngredientIds(Collection<UUID> ingredientIds)` — JPQL tìm tất cả `ProductEntity` có dùng ít nhất một trong các nguyên liệu vừa thay đổi số lượng; dùng `DISTINCT` để tránh trùng lặp
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/OrderServiceImpl.java`
+- **Thêm** method private `updateProductStatuses(Map<UUID, IngredientEntity> updatedIngredients)`:
+  - Tìm tất cả product bị ảnh hưởng qua `productRepository.findByIngredientIds()`
+  - Với mỗi product: kiểm tra tất cả nguyên liệu trong công thức có đủ cho **1 suất** không (ưu tiên giá trị đã cập nhật trong memory để tránh đọc DB cũ)
+  - Đổi status → `OUT_OF_STOCK` nếu thiếu, `AVAILABLE` nếu đủ; chỉ `saveAll` những product thực sự thay đổi
+- **Gọi** `updateProductStatuses()` sau `ingredientRepository.saveAll()` tại `createOrder()` — tự động đánh dấu món hết hàng khi kho cạn
+- **Gọi** `updateProductStatuses()` sau `ingredientRepository.saveAll()` tại `returnIngredients()` — tự động mở bán lại khi order bị cancel và nguyên liệu được hoàn về kho
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/components/FoodCard.jsx`
+- **Thêm** biến `isOutOfStock = item.status === 'OUT_OF_STOCK'`
+- **Thêm** class `fc-out-of-stock` vào card khi hết hàng — mờ đi, vô hiệu hóa click
+- **Thêm** overlay "Hết hàng" (badge đỏ đè lên ảnh) khi `isOutOfStock`
+- **Thêm** `disabled={isOutOfStock}` vào nút "Add to Cart"
+
+#### `test_anti/src/components/FoodCard.css`
+- **Thêm** `.food-card.fc-out-of-stock` — `opacity: 0.65`, `cursor: default`, tắt hover lift
+- **Thêm** `.fc-sold-out-overlay` — overlay tối phủ toàn bộ ảnh (`position: absolute; inset: 0`)
+- **Thêm** `.fc-sold-out-label` — badge đỏ "HẾT HÀNG" bo tròn ở giữa overlay
+
+#### `test_anti/src/components/Toast.jsx` *(file mới)*
+- Component `Toast` dùng chung: nhận `message`, `type` (`error`/`success`/`warning`), `duration`, `onClose`
+- Tự động đóng sau `duration` ms (mặc định 3500ms) qua `setTimeout`
+- Map lỗi tiếng Anh từ backend → tiếng Việt thân thiện (ví dụ: `"Ingredients are not enough..."` → `"Nguyên liệu không đủ, một số món đã hết hàng."`)
+- Hook `useToast()` — trả về `{ showToast, toastEl }` để tích hợp vào bất kỳ component nào
+
+#### `test_anti/src/components/Toast.css` *(file mới)*
+- Toast cố định góc dưới giữa màn hình (`position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%)`)
+- Animation slide-up khi xuất hiện
+- 3 màu theo type: đỏ (`error`), xanh lá (`success`), vàng (`warning`)
+
+#### `test_anti/src/App.jsx`
+- **Thêm** import `useToast` từ `Toast.jsx`
+- **Sửa** `useCart()` nhận `{ showToast }` làm tham số
+- **Thay** toàn bộ `alert()` trong `placeOrder()` bằng `showToast` (lỗi → `error`, thành công → `success`, chưa chọn bàn → `warning`)
+- **Gắn** `{toastEl}` vào render root của App
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Thêm** import và khởi tạo `useToast()`
+- **Thay** tất cả `setOrderError(err.message)` trong các catch block bằng `showToast(err.message)` — các trường hợp: thêm món, tạo đơn, đổi trạng thái, khởi tạo MoMo
+- **Thay** hardcode message `'Don hien tai...'` bằng tiếng Việt đúng chính tả
+- **Xóa** inline `<p className="tt-error">` trong payment section (đã thay bằng toast)
+- **Gắn** `{toastEl}` ở đầu render component
+
+### Ghi chú kỹ thuật
+- `updateProductStatuses` chỉ gọi `productRepository.saveAll()` khi có product thực sự thay đổi status → tránh write không cần thiết
+- Toast map lỗi phía client — backend vẫn trả tiếng Anh, frontend dịch để UX thân thiện hơn; thêm mapping mới vào `ERROR_MAP` trong `Toast.jsx` khi cần
+
+---
+
+## [2026-06-05] — Hiển thị chiết khấu bàn, Việt hóa modal đặt bàn, breakdown tổng tiền order
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/ReservationPage.jsx`
+- **Thêm** field `additionalFee: t.tableType?.additionalFee ?? 0` vào `mapTable()` — truyền hệ số phụ phí của loại bàn xuống `TableBookingModal`
+
+#### `test_anti/src/components/TableBookingModal.jsx`
+- **Thêm** hiển thị chiết khấu/phụ phí bàn bên dưới "Phí đặt bàn":
+  - Giá trị lưu trong DB là hệ số nhân (`1.0` = mặc định, `1.1` = +10%, `0.9` = −10%)
+  - Công thức: `pct = Math.round((additionalFee - 1) × 100)`
+  - Ẩn hoàn toàn khi `pct === 0`; hiện "Phụ phí bàn +X%" hoặc "Chiết khấu bàn −X%" khi khác 0
+- **Việt hóa** toàn bộ label tiếng Anh:
+
+| Trước | Sau |
+|---|---|
+| Table {id} | Bàn {id} |
+| Now | Hiện tại |
+| Booking Summary | Thông tin đặt bàn |
+| SELECTED TABLE | BÀN ĐÃ CHỌN |
+| START TIME | GIỜ BẮT ĐẦU |
+| DURATION | THỜI LƯỢNG |
+| NUMBER OF GUESTS | SỐ LƯỢNG KHÁCH |
+| 1 Person / People | {n} người |
+| CUSTOMER INFO | THÔNG TIN KHÁCH HÀNG |
+| Full Name | Họ và tên |
+| Phone Number | Số điện thoại |
+| Booking Fee / Free | Phí đặt bàn / Miễn phí |
+| Confirm Reservation | Xác nhận đặt bàn |
+| By confirming… | Bằng cách xác nhận… |
+
+#### `test_anti/src/components/TableBookingModal.css`
+- **Thêm** `.tbm-fee-discount` (màu xanh) và `.tbm-fee-surcharge` (màu cam) cho dòng phụ phí/chiết khấu
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Thêm** breakdown tổng tiền trong card "Món đã đặt":
+  - **Tạm tính** — tổng `item.priceInPurchase × quantity` trước phụ phí
+  - **Phụ phí bàn (+X%)** / **Chiết khấu bàn (−X%)** — số tiền chênh lệch, tính từ `order.totalPrice − confirmedTotal`; ẩn khi không có chênh lệch
+  - **Tổng cộng** — `order.totalPrice` (giá trị do backend tính, đã nhân hệ số bàn)
+
+#### `test_anti/src/pages/TestTablePage.css`
+- **Thêm** `.tt-item-subtotal` — dòng tạm tính (xám nhạt, nhỏ hơn tổng cộng)
+- **Thêm** `.tt-item-fee` — dòng phụ phí/chiết khấu
+- **Thêm** `.tt-fee-surcharge` (cam) và `.tt-fee-discount` (xanh)
+
+### Ghi chú kỹ thuật
+- `additionalFee` trong `TableTypeEntity` lưu dưới dạng hệ số nhân, không phải phần trăm (`1.0` = STANDARD, `1.1` = SPECIAL +10%, `1.2` = VIP +20%)
+- Backend tính: `totalPrice = Σ(price × qty) × tableFee` — frontend chỉ hiển thị, không tính lại
+- Phần trăm hiển thị trên frontend được suy ngược từ: `(order.totalPrice / confirmedTotal − 1) × 100`
+
+---
+
 ## [2026-06-02 #3] — Dọn dẹp UI lịch sử đặt bàn (ProfilePage)
 
 ### Frontend (`test_anti/`)

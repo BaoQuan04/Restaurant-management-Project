@@ -18,13 +18,14 @@ import AdminUserManagement from './pages/AdminPage/AdminUserManagement';
 import AdminTransactionManagement from './pages/AdminPage/AdminTransactionManagement';
 import AdminOrderManagement from './pages/AdminPage/AdminOrderManagement';
 import api from './services/apiService';
+import { useToast } from './components/Toast';
 import './App.css';
 import './index.css';
 
 /* ─────────────────────────────────────────────────────────── *
  *  Cart state lives at the top – shared across all routes
  * ─────────────────────────────────────────────────────────── */
-function useCart() {
+function useCart({ showToast } = {}) {
   const [cartItems, setCartItems] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [allTables, setAllTables] = useState([]);
@@ -54,7 +55,7 @@ function useCart() {
 
   const placeOrder = async () => {
     if (cartItems.length === 0) return;
-    if (!selectedTableId) { alert('Vui lòng chọn bàn trước khi đặt hàng'); return; }
+    if (!selectedTableId) { showToast?.('Vui lòng chọn bàn trước khi đặt hàng', 'warning'); return; }
     try {
       const payload = {
         totalPrice: 0,
@@ -66,11 +67,11 @@ function useCart() {
         orderTables: [{ table: { tableId: selectedTableId } }],
       };
       await api.orders.create(payload);
-      alert('Đặt hàng thành công!');
+      showToast?.('Đặt hàng thành công!', 'success');
       clearCart();
       setCartOpen(false);
     } catch (err) {
-      alert('Lỗi đặt hàng: ' + err.message);
+      showToast?.(err.message, 'error');
     }
   };
 
@@ -487,7 +488,9 @@ function CartFloating({ cart }) {
  *  Root App — only defines routes
  * ─────────────────────────────────────────────────────────── */
 export default function App() {
-  const cart = useCart();
+  // Toast dùng cho lỗi đặt món (OUT_OF_STOCK, thiếu nguyên liệu, v.v.)
+  const { showToast: showOrderToast, toastEl } = useToast();
+  const cart = useCart({ showToast: showOrderToast });
   const navigate = useNavigate();
   const [authReady, setAuthReady] = useState(false);
   const [currentUser, setCurrentUser] = useState(null); // { username, roles } | null
@@ -609,6 +612,9 @@ export default function App() {
 
         <Route path="*" element={<HomePageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
       </Routes>
+
+      {/* Toast lỗi đặt món (OUT_OF_STOCK, thiếu nguyên liệu, v.v.) */}
+      {toastEl}
 
       {/* Login Toast */}
       {loginToast && (

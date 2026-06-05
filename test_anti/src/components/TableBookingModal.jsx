@@ -239,7 +239,7 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
           <div className="header-container">
             <div className="tbm-header">
               <div className="tbm-header-info">
-                <span className="tbm-header-table-name">Table {table.id}</span>
+                <span className="tbm-header-table-name">Bàn {table.id}</span>
                 <span className="tbm-header-date">{formatDateVN(date)}</span>
               </div>
 
@@ -344,7 +344,7 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
                     <div className="tbm-now-line" style={{ top: nowPx }}>
                       <span className="tbm-now-dot" />
                       <div className="tbm-now-bar" />
-                      <span className="tbm-now-label">Now</span>
+                      <span className="tbm-now-label">Hiện tại</span>
                     </div>
                   )}
 
@@ -354,13 +354,13 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
 
             {/* ════ RIGHT: Booking Summary ════ */}
             <form className="tbm-right" onSubmit={handleConfirm}>
-              <h3 className="tbm-summary-title">Booking Summary</h3>
+              <h3 className="tbm-summary-title">Thông tin đặt bàn</h3>
 
               {/* Selected table */}
               <div className="tbm-summary-table-box">
                 <div className="tbm-summary-icon">🍽</div>
                 <div>
-                  <span className="tbm-summary-label-top">SELECTED TABLE</span>
+                  <span className="tbm-summary-label-top">BÀN ĐÃ CHỌN</span>
                   <div className="tbm-summary-table-id">
                     {table.id}
                     <span className="tbm-summary-table-type">({table.type})</span>
@@ -371,7 +371,7 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
               {/* Start Time */}
               <div className="tbm-summary-field">
                 <div className="tbm-summary-field-body">
-                  <span className="tbm-summary-field-label">START TIME</span>
+                  <span className="tbm-summary-field-label">GIỜ BẮT ĐẦU</span>
                   <div className="tbm-summary-field-row">
                     <select
                       className="tbm-input-select"
@@ -390,7 +390,7 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
               <div className="tbm-summary-field">
 
                 <div className="tbm-summary-field-body">
-                  <span className="tbm-summary-field-label">DURATION</span>
+                  <span className="tbm-summary-field-label">THỜI LƯỢNG</span>
                   <select
                     className="tbm-input-select"
                     value={duration}
@@ -407,11 +407,11 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
               <div className="tbm-summary-field">
 
                 <div className="tbm-summary-field-body">
-                  <span className="tbm-summary-field-label">NUMBER OF GUESTS</span>
+                  <span className="tbm-summary-field-label">SỐ LƯỢNG KHÁCH</span>
                   <div className="tbm-guest-control">
                     <button type="button" className="tbm-guest-btn"
                       onClick={() => setGuests((g) => Math.max(1, g - 1))}>−</button>
-                    <span className="tbm-guest-value">{guests} {guests === 1 ? 'Person' : 'People'}</span>
+                    <span className="tbm-guest-value">{guests} người</span>
                     <button type="button" className="tbm-guest-btn"
                       onClick={() => setGuests((g) => Math.min(table.seats, g + 1))}>+</button>
                   </div>
@@ -422,7 +422,7 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
               <div className="tbm-summary-field">
 
                 <div className="tbm-summary-field-body">
-                  <span className="tbm-summary-field-label">CUSTOMER INFO</span>
+                  <span className="tbm-summary-field-label">THÔNG TIN KHÁCH HÀNG</span>
                   <div className="tbm-field-wrap">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
@@ -430,7 +430,7 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
                     <input
                       type="text"
                       className="tbm-input"
-                      placeholder="Full Name"
+                      placeholder="Họ và tên"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       required
@@ -443,7 +443,7 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
                     <input
                       type="tel"
                       className="tbm-input"
-                      placeholder="Phone Number"
+                      placeholder="Số điện thoại"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       required
@@ -454,9 +454,25 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
 
               {/* Fee */}
               <div className="tbm-fee-row">
-                <span>Booking Fee</span>
-                <span className="tbm-fee-free">Free</span>
+                <span>Phí đặt bàn</span>
+                <span className="tbm-fee-free">Miễn phí</span>
               </div>
+
+              {/* Table discount / surcharge: stored as multiplier (1.0 = base, 1.1 = +10%, 0.9 = -10%) */}
+              {(() => {
+                const pct = table.additionalFee != null
+                  ? Math.round((table.additionalFee - 1) * 100)
+                  : 0;
+                if (pct === 0) return null;
+                return (
+                  <div className="tbm-fee-row">
+                    <span>{pct < 0 ? 'Chiết khấu bàn' : 'Phụ phí bàn'}</span>
+                    <span className="tbm-fee-discount">
+                      {pct < 0 ? '' : '+'}{pct}%
+                    </span>
+                  </div>
+                );
+              })()}
 
               {/* Error message */}
               {submitError && (
@@ -465,12 +481,12 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
 
               {/* Confirm */}
               <button type="submit" className="tbm-confirm-btn" disabled={submitting}>
-                {submitting ? 'Đang xử lý...' : 'Confirm Reservation'}
+                {submitting ? 'Đang xử lý...' : 'Xác nhận đặt bàn'}
               </button>
 
               <p className="tbm-note">
-                By confirming, you agree to our terms of service. We will hold
-                your table for 30 minutes past your scheduled time.
+                Bằng cách xác nhận, bạn đồng ý với điều khoản dịch vụ của chúng tôi.
+                Chúng tôi sẽ giữ bàn trong 30 phút kể từ giờ đã hẹn.
               </p>
             </form>
 

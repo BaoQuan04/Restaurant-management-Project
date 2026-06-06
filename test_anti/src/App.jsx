@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Routes, Route, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import CategoryTabs from './components/CategoryTabs';
@@ -142,8 +142,14 @@ function MenuPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
   const [loadingCats, setLoadingCats] = useState(true);
   const [loadingProds, setLoadingProds] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  // debouncedQuery: chỉ cập nhật sau 400ms kể từ lần gõ cuối cùng
+  // Mục đích: tránh gọi API liên tục mỗi keystroke → giảm tải server
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   // Tổng số trang — nhận từ BE sau mỗi lần fetch, không tính ở FE nữa
   const [totalPages, setTotalPages] = useState(1);
+  // Ref ghi nhớ query cuối cùng trả về 0 kết quả — dùng để short-circuit
+  // những lần gõ thêm ký tự tiếp theo (không cần fetch vì chắc chắn cũng không có)
+  const noResultQueryRef = useRef('');
 
   // ─── Pagination ───────────────────────────────────────────────────────────
   // Khai báo TRƯỚC useEffect vì dependency array [page] được evaluate ngay khi
@@ -177,24 +183,47 @@ function MenuPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
       .finally(() => setLoadingCats(false));
   }, []);
 
+  // Debounce: cập nhật debouncedQuery 400ms sau lần gõ cuối
+  // Timer bị clear mỗi khi searchQuery thay đổi → chỉ gọi API khi user dừng gõ
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(searchQuery), 400);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   useEffect(() => {
     if (!activeCategory) return;
+
+    // Short-circuit: nếu query hiện tại là phần mở rộng của query đã biết trả về 0 kết quả
+    // → bỏ qua fetch, hiển thị ngay "Không tìm thấy" mà không cần gọi API
+    const trimmedQuery = debouncedQuery.trim().toLowerCase();
+    const cachedNoResult = noResultQueryRef.current.toLowerCase();
+    if (cachedNoResult && trimmedQuery.startsWith(cachedNoResult) && trimmedQuery !== cachedNoResult) {
+      setProducts([]);
+      setTotalPages(1);
+      return;
+    }
+
     setLoadingProds(true);
     setProducts([]);
 
     // BE dùng 0-indexed: trang 1 trên UI → gửi page=0 lên BE
     const bePageIndex = page - 1;
 
-    // Gọi method mới có phân trang thay vì getAll/getByCategory (load hết)
     const fetchProds = activeCategory.id === 'ALL'
-      ? api.products.getAllPaged(bePageIndex, ITEMS_PER_PAGE)
-      : api.products.getByCategoryPaged(activeCategory.id, bePageIndex, ITEMS_PER_PAGE);
+      ? api.products.getAllPaged(bePageIndex, ITEMS_PER_PAGE, debouncedQuery)
+      : api.products.getByCategoryPaged(activeCategory.id, bePageIndex, ITEMS_PER_PAGE, debouncedQuery);
 
     fetchProds
       .then(data => {
         // data là Page object: { content: [...], totalPages: N, totalElements: M, ... }
         const list = Array.isArray(data?.content) ? data.content : [];
-        setTotalPages(data?.totalPages ?? 1); // lưu tổng số trang từ BE
+        setTotalPages(Math.max(1, data?.totalPages ?? 1)); // tối thiểu 1 để tránh page bị clamp về 0
+        // Ghi nhớ query nếu BE trả về 0 kết quả → dùng để skip các lần gõ tiếp theo
+        if (list.length === 0 && debouncedQuery.trim()) {
+          noResultQueryRef.current = debouncedQuery.trim();
+        } else {
+          noResultQueryRef.current = '';
+        }
         setProducts(list.map(p => ({
           id: p.productId,
           name: p.name,
@@ -210,11 +239,11 @@ function MenuPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
       })
       .catch(() => { setProducts([]); setTotalPages(1); })
       .finally(() => setLoadingProds(false));
-  }, [activeCategory?.id, page]); // thêm page vào dep: đổi trang → fetch lại từ BE
+  // debouncedQuery vào dep: gõ xong 400ms → fetch lại từ BE với từ khoá mới
+  }, [activeCategory?.id, page, debouncedQuery]);
 
-  const filteredItems = searchQuery
-    ? products.filter(i => i.name.toLowerCase().includes(searchQuery.toLowerCase()))
-    : products;
+  // products đã được BE lọc + phân trang → không cần filter client-side nữa
+  const filteredItems = products;
 
   const pageNumbers = useMemo(() => {
     const maxButtons = 5;
@@ -224,7 +253,14 @@ function MenuPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
     return Array.from({ length: end - start + 1 }, (_, i) => start + i);
   }, [page, totalPages]);
 
-  useEffect(() => { setSearchParams(prev => { prev.set('page', 1); return prev; }); }, [activeCategory?.id, searchQuery]);
+  // Reset trang + xóa no-result cache khi đổi category
+  useEffect(() => {
+    setSearchParams(prev => { prev.set('page', 1); return prev; });
+    noResultQueryRef.current = '';
+  }, [activeCategory?.id]);
+
+  // Reset trang khi query tìm kiếm thay đổi
+  useEffect(() => { setSearchParams(prev => { prev.set('page', 1); return prev; }); }, [debouncedQuery]);
 
   const categoryNames = categories.map(c => c.name);
 

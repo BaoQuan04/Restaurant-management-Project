@@ -153,9 +153,13 @@ const products = {
    * Trả về Page object đầy đủ: { content, totalPages, totalElements, number, size }
    * @param {number} page  trang (0-indexed: trang 1 trên UI → gửi 0)
    * @param {number} size  số sản phẩm mỗi trang
+   * @param {string} name  từ khoá tìm kiếm — BE lọc LIKE (không phân biệt hoa/thường)
    */
-  getAllPaged: (page = 0, size = 12) =>
-    request('GET', `/products?page=${page}&size=${size}`),
+  getAllPaged: (page = 0, size = 12, name = '') => {
+    // Chỉ thêm &name= khi có giá trị để tránh gửi param rỗng lên BE
+    const q = name ? `&name=${encodeURIComponent(name)}` : '';
+    return request('GET', `/products?page=${page}&size=${size}${q}`);
+  },
 
   /** Lấy 1 sản phẩm theo ID */
   getById: (id) => request('GET', `/products/${id}`),
@@ -169,11 +173,14 @@ const products = {
   },
 
   /**
-   * Lấy sản phẩm theo category có phân trang.
+   * Lấy sản phẩm theo category có phân trang + tuỳ chọn tìm kiếm tên.
    * Trả về Page object: { content, totalPages, ... }
+   * @param {string} name  từ khoá tìm kiếm, bỏ trống = không lọc tên
    */
-  getByCategoryPaged: (categoryId, page = 0, size = 12) =>
-    request('GET', `/products/category/${categoryId}?page=${page}&size=${size}`),
+  getByCategoryPaged: (categoryId, page = 0, size = 12, name = '') => {
+    const q = name ? `&name=${encodeURIComponent(name)}` : '';
+    return request('GET', `/products/category/${categoryId}?page=${page}&size=${size}${q}`);
+  },
 
   /**
    * Tạo sản phẩm trong 1 category.

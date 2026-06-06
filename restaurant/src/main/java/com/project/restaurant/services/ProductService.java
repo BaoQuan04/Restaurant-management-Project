@@ -12,12 +12,19 @@ public interface ProductService {
     List<ProductEntity> findAll();
 
     /**
-     * Lấy sản phẩm theo trang.
-     * @param page  trang hiện tại (0-indexed: trang 1 của FE → gửi 0 lên đây)
+     * Lấy sản phẩm theo trang (không lọc tên).
+     * @param page  trang hiện tại (0-indexed)
      * @param size  số sản phẩm mỗi trang
-     * @return Page chứa danh sách + metadata: totalPages, totalElements, ...
      */
     Page<ProductEntity> findAllPaged(int page, int size);
+
+    /**
+     * Lấy sản phẩm theo trang + lọc tên (tìm kiếm BE).
+     * @param page  trang (0-indexed)
+     * @param size  số sản phẩm mỗi trang
+     * @param name  chuỗi tìm kiếm — null/blank → không lọc, trả về tất cả
+     */
+    Page<ProductEntity> findAllPaged(int page, int size, String name);
 
     ProductEntity saveProductWithIngredients(ProductEntity productEntity);
 
@@ -37,10 +44,19 @@ public interface ProductService {
     List<ProductEntity> findByCategory(UUID categoryId);
 
     /**
-     * Lấy sản phẩm theo category + trang.
+     * Lấy sản phẩm theo category + trang (không lọc tên).
      * @param categoryId ID của category cần lọc
      * @param page       trang (0-indexed)
      * @param size       số sản phẩm mỗi trang
      */
     Page<ProductEntity> findByCategoryPaged(UUID categoryId, int page, int size);
+
+    /**
+     * Lấy sản phẩm theo category + trang + lọc tên (tìm kiếm BE).
+     * @param categoryId ID của category
+     * @param page       trang (0-indexed)
+     * @param size       số sản phẩm mỗi trang
+     * @param name       chuỗi tìm kiếm — null/blank → không lọc
+     */
+    Page<ProductEntity> findByCategoryPaged(UUID categoryId, int page, int size, String name);
 }

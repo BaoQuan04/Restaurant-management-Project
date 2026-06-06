@@ -160,10 +160,8 @@ public class ProductServiceImpl implements ProductService {
     }
 
     /**
-     * Phân trang toàn bộ sản phẩm.
-     * PageRequest.of(page, size) → Spring sinh SQL: SELECT ... LIMIT size OFFSET (page * size)
-     * Ví dụ: page=0, size=12 → lấy 12 món đầu tiên
-     *        page=1, size=12 → bỏ qua 12 món đầu, lấy 12 món tiếp theo
+     * Phân trang toàn bộ sản phẩm (không lọc tên).
+     * PageRequest.of(page, size) → SQL: SELECT ... LIMIT size OFFSET (page * size)
      */
     @Override
     public Page<ProductEntity> findAllPaged(int page, int size) {
@@ -171,8 +169,22 @@ public class ProductServiceImpl implements ProductService {
     }
 
     /**
-     * Phân trang sản phẩm theo category.
-     * Kết hợp WHERE category_id = ? với LIMIT/OFFSET — Spring tự xử lý.
+     * Phân trang toàn bộ sản phẩm + lọc tên (tìm kiếm BE).
+     * - name null/blank → trả về tất cả (gọi findAll giống method trên)
+     * - name có giá trị → SQL: WHERE LOWER(name) LIKE LOWER('%name%') LIMIT ? OFFSET ?
+     */
+    @Override
+    public Page<ProductEntity> findAllPaged(int page, int size, String name) {
+        PageRequest pageable = PageRequest.of(page, size);
+        if (name != null && !name.isBlank()) {
+            return productRepository.findByNameContainingIgnoreCase(name, pageable);
+        }
+        return productRepository.findAll(pageable);
+    }
+
+    /**
+     * Phân trang sản phẩm theo category (không lọc tên).
+     * SQL: WHERE category_id = ? LIMIT ? OFFSET ?
      */
     @Override
     public Page<ProductEntity> findByCategoryPaged(UUID categoryId, int page, int size) {
@@ -180,5 +192,22 @@ public class ProductServiceImpl implements ProductService {
             throw new AppException(ErrorCode.CATEGORY_NOT_EXISTED);
         }
         return productRepository.findByCategory_CategoryId(categoryId, PageRequest.of(page, size));
+    }
+
+    /**
+     * Phân trang sản phẩm theo category + lọc tên (tìm kiếm BE).
+     * - name null/blank → lọc theo category, không lọc tên
+     * - name có giá trị → SQL: WHERE category_id = ? AND LOWER(name) LIKE LOWER('%name%') LIMIT ? OFFSET ?
+     */
+    @Override
+    public Page<ProductEntity> findByCategoryPaged(UUID categoryId, int page, int size, String name) {
+        if (!categoryService.isExists(categoryId)) {
+            throw new AppException(ErrorCode.CATEGORY_NOT_EXISTED);
+        }
+        PageRequest pageable = PageRequest.of(page, size);
+        if (name != null && !name.isBlank()) {
+            return productRepository.findByCategory_CategoryIdAndNameContainingIgnoreCase(categoryId, name, pageable);
+        }
+        return productRepository.findByCategory_CategoryId(categoryId, pageable);
     }
 }

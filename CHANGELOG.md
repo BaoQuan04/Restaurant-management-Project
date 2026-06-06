@@ -3,6 +3,119 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-06 #7] — Đổi tên Navbar + fix định dạng giá FoodDetail
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/components/Navbar.jsx`
+- **Đổi** logo từ `🌿 Viet Green` → `🍃 La Verde` — nhất quán với footer và hero đã đổi tại [2026-06-06 #2]
+
+#### `test_anti/src/components/FoodDetail.jsx`
+- **Sửa** định dạng giá món chính: `(price / 1000).toFixed(2) USD` → `price.toLocaleString('vi-VN') VND`
+  - Trước: `85.00 USD` (sai đơn vị và sai giá trị)
+  - Sau: `85.000 VND` (đúng định dạng, khớp với card gợi ý món bên dưới)
+
+---
+
+## [2026-06-06 #6] — Fix vòng lặp vô hạn khi search không có kết quả + short-circuit fetch
+
+### Vấn đề cũ
+Gõ từ khoá không khớp món nào (ví dụ "tra" không dấu) → FE liên tục gửi API xen kẽ `page=-1` (500) và `page=0` (200) vô tận, skeleton loading không tắt.
+
+### Nguyên nhân gốc
+
+Spring `Page` trả về `totalPages = 0` khi không có kết quả. FE dùng `totalPages` để clamp giá trị trang:
+```js
+const page = Math.min(Math.max(1, urlPage), totalPages);
+// Math.min(1, 0) = 0  ← page bị clamp về 0
+```
+→ `bePageIndex = 0 - 1 = -1` → BE ném lỗi `"Page index must not be less than zero"` (500)
+→ `.catch()` reset `totalPages = 1` → page về 1 → fetch thành công nhưng lại nhận `totalPages = 0`
+→ vòng lặp vô hạn.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/App.jsx` — `MenuPageRoute`
+
+**Fix vòng lặp (`totalPages = 0`):**
+- **Sửa** `setTotalPages(data?.totalPages ?? 1)` → `setTotalPages(Math.max(1, data?.totalPages ?? 1))`
+  - Clamp `totalPages` tối thiểu là 1 → `page` không bao giờ bị clamp về 0 → `bePageIndex` không bao giờ âm
+
+**Thêm short-circuit khi search không có kết quả:**
+- **Thêm** `useRef` vào import
+- **Thêm** `noResultQueryRef = useRef('')` — ref ghi nhớ query cuối trả về 0 kết quả
+- **Sửa** fetch useEffect: trước khi gọi API, kiểm tra nếu query hiện tại là *phần mở rộng* của query đã biết không có kết quả → bỏ qua fetch, hiển thị "Không tìm thấy" ngay
+- **Sửa** fetch `.then()`: sau khi nhận kết quả, cập nhật `noResultQueryRef`:
+  - 0 kết quả và query không rỗng → `noResultQueryRef.current = debouncedQuery.trim()`
+  - Có kết quả → `noResultQueryRef.current = ''`
+- **Tách** effect reset page thành 2 effect riêng:
+  - Khi đổi `activeCategory` → reset page **và** xoá `noResultQueryRef.current = ''`
+  - Khi đổi `debouncedQuery` → chỉ reset page
+
+### Luồng mới
+```
+User gõ "pizzzzz" → 0 kết quả → noResultQueryRef = "pizzzzz"
+User gõ "pizzzzzx" → "pizzzzzx".startsWith("pizzzzz") = true → skip fetch, hiện ngay "Không tìm thấy"
+User xoá về "pizzzz" → không starts with → fetch bình thường (có thể có kết quả)
+User đổi category → noResultQueryRef = '' → fetch bình thường
+```
+
+---
+
+## [2026-06-06 #5] — Tìm kiếm sản phẩm BE + phân trang kết quả search + debounce FE
+
+### Vấn đề cũ
+Thanh search trong trang Menu chỉ lọc client-side trên **12 món của trang hiện tại**. Nếu món cần tìm nằm ở trang 2, 3... → không tìm thấy. Không thể phân trang kết quả search vì FE không biết tổng số kết quả.
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/repositories/ProductRepository.java`
+- **Thêm** `findByNameContainingIgnoreCase(String name, Pageable pageable)` — Spring Data tự sinh SQL `WHERE LOWER(name) LIKE LOWER('%name%') LIMIT ? OFFSET ?`
+- **Thêm** `findByCategory_CategoryIdAndNameContainingIgnoreCase(UUID id, String name, Pageable pageable)` — lọc theo category + tên cùng lúc
+
+#### `restaurant/src/main/java/com/project/restaurant/services/ProductService.java`
+- **Thêm** overload `findAllPaged(int page, int size, String name)` — tìm kiếm toàn bộ sản phẩm theo tên
+- **Thêm** overload `findByCategoryPaged(UUID categoryId, int page, int size, String name)` — tìm kiếm trong một category
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/ProductServiceImpl.java`
+- **Implement** `findAllPaged(page, size, name)`:
+  - `name` null/blank → `productRepository.findAll(pageable)` (không lọc)
+  - `name` có giá trị → `findByNameContainingIgnoreCase(name, pageable)`
+- **Implement** `findByCategoryPaged(categoryId, page, size, name)`:
+  - `name` null/blank → `findByCategory_CategoryId(categoryId, pageable)`
+  - `name` có giá trị → `findByCategory_CategoryIdAndNameContainingIgnoreCase(categoryId, name, pageable)`
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/ProductController.java`
+- **Thêm** `@RequestParam(required = false) String name` vào `GET /products`
+- **Thêm** `@RequestParam(required = false) String name` vào `GET /products/category/{categoryId}`
+- **Cập nhật** cả 2 endpoint gọi overload mới có `name` thay vì overload cũ — backward compat: không truyền `name` → BE bỏ qua lọc
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/apiService.js`
+- **Sửa** `products.getAllPaged(page, size, name)`: thêm param `name` — chỉ thêm `&name=...` vào URL khi có giá trị, tránh gửi param rỗng
+- **Sửa** `products.getByCategoryPaged(categoryId, page, size, name)`: tương tự
+
+#### `test_anti/src/App.jsx` — `MenuPageRoute`
+- **Thêm** state `debouncedQuery`: cập nhật 400ms sau lần gõ cuối cùng (`setTimeout` + cleanup trong `useEffect`)
+  - Mục đích: tránh gọi API liên tục mỗi keystroke — chỉ gửi request khi user dừng gõ
+- **Sửa** `fetchProds`: truyền `debouncedQuery` vào `getAllPaged` / `getByCategoryPaged` thay vì bỏ trống
+- **Xoá** filter client-side `filteredItems = products.filter(...)` — BE đã lo việc lọc
+- **Sửa** dependency array fetch `useEffect`: thay `searchQuery` bằng `debouncedQuery`
+- **Sửa** reset page `useEffect`: thay `searchQuery` bằng `debouncedQuery`
+
+### Luồng mới
+```
+User gõ "pizza"
+  → searchQuery = "pizza" (cập nhật ngay — input responsive)
+  → 400ms sau → debouncedQuery = "pizza"
+  → fetch GET /products?page=0&size=12&name=pizza
+  → BE trả về { content: [...], totalPages: N, ... }
+  → FE hiển thị kết quả + pagination bình thường
+```
+
+---
+
 ## [2026-06-06 #4] — Màu card reservation khớp màu bàn + Check conflict bên user
 
 ### Frontend (`test_anti/`)

@@ -108,8 +108,8 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
     <nav className="navbar">
       <div className="navbar-inner">
         <div className="navbar-logo" style={{ cursor: 'pointer' }} onClick={() => navigate('/')}>
-          <span className="logo-icon">🌿</span>
-          <span className="logo-text">Viet Green</span>
+          <span className="logo-icon">🍃</span>
+          <span className="logo-text">La Verde</span>
         </div>
 
         {tabs ? (

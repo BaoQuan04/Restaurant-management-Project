@@ -57,30 +57,31 @@ public class ProductController {
     //=====================READ==============================
 
     /**
-     * GET /products?page=0&size=12
+     * GET /products?page=0&size=12&name=pizza
      *
-     * Trả về Page<ProductDto> thay vì List — FE nhận được object dạng:
+     * - name bỏ trống / không truyền → trả toàn bộ sản phẩm (có phân trang)
+     * - name có giá trị              → lọc theo tên (LIKE, không phân biệt hoa/thường)
+     *
+     * Trả về Page<ProductDto>:
      * {
-     *   "content":       [...],   // mảng sản phẩm của trang hiện tại
+     *   "content":       [...],   // mảng sản phẩm trang hiện tại
      *   "totalPages":    5,       // tổng số trang
-     *   "totalElements": 50,      // tổng số sản phẩm
+     *   "totalElements": 50,      // tổng số kết quả khớp
      *   "number":        0,       // trang hiện tại (0-indexed)
-     *   "size":          12       // kích thước trang
+     *   "size":          12
      * }
-     *
-     * Khi FE gọi không có param → mặc định page=0, size=1000
-     * (hiệu quả như "lấy tất cả", backward compat với code cũ)
      */
 //    @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
     @GetMapping(path = "/products")
     public ResponseEntity<ApiResponse<Page<ProductDto>>> listProducts(
-            @RequestParam(defaultValue = "0")    int page,  // trang (0-indexed)
-            @RequestParam(defaultValue = "1000") int size   // khi không truyền → lấy tối đa 1000
+            @RequestParam(defaultValue = "0")    int page,             // trang (0-indexed)
+            @RequestParam(defaultValue = "1000") int size,             // không truyền → lấy tối đa 1000
+            @RequestParam(required = false)      String name           // từ khoá tìm kiếm, tuỳ chọn
     ){
-        // BE gọi LIMIT size OFFSET (page * size) trong DB
-        Page<ProductEntity> productPage = productService.findAllPaged(page, size);
+        // Nếu có name → dùng overload tìm kiếm; ngược lại → lấy tất cả
+        Page<ProductEntity> productPage = productService.findAllPaged(page, size, name);
 
-        // .map() áp dụng mapper lên từng phần tử trong Page, giữ nguyên metadata
+        // .map() áp dụng mapper lên từng phần tử, giữ nguyên metadata pagination
         Page<ProductDto> dtoPage = productPage.map(productMapper::mapTo);
 
         return new ResponseEntity<>(ApiResponse.<Page<ProductDto>>
@@ -184,19 +185,22 @@ public class ProductController {
     //=======================UTIL====================
 
     /**
-     * GET /products/category/{categoryId}?page=0&size=12
+     * GET /products/category/{categoryId}?page=0&size=12&name=pizza
      *
-     * Tương tự listProducts nhưng lọc thêm theo category.
-     * SQL sinh ra: SELECT ... WHERE category_id = ? LIMIT ? OFFSET ?
+     * Lọc theo category + tuỳ chọn tìm kiếm tên.
+     * - name bỏ trống → SQL: WHERE category_id = ? LIMIT ? OFFSET ?
+     * - name có giá trị → SQL: WHERE category_id = ? AND LOWER(name) LIKE '%name%' LIMIT ? OFFSET ?
      */
 //    @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
     @GetMapping(path = "/products/category/{categoryId}")
     public ResponseEntity<ApiResponse<Page<ProductDto>>> getProductsByCategory(
             @PathVariable UUID categoryId,
             @RequestParam(defaultValue = "0")    int page,
-            @RequestParam(defaultValue = "1000") int size
+            @RequestParam(defaultValue = "1000") int size,
+            @RequestParam(required = false)      String name           // từ khoá tìm kiếm, tuỳ chọn
     ){
-        Page<ProductEntity> productPage = productService.findByCategoryPaged(categoryId, page, size);
+        // Nếu có name → tìm kiếm trong category; ngược lại → lấy tất cả trong category
+        Page<ProductEntity> productPage = productService.findByCategoryPaged(categoryId, page, size, name);
         Page<ProductDto> dtoPage = productPage.map(productMapper::mapTo);
 
         return new ResponseEntity<>(ApiResponse.<Page<ProductDto>>

@@ -20,6 +20,11 @@ test_anti/*
 !test_anti/public/
 !test_anti/public/**
 !test_anti/.env.example
+!test_anti/package.json
+!test_anti/package-lock.json
+!test_anti/vite.config.js
+!test_anti/index.html
+!test_anti/eslint.config.js
 *.md
 !CHANGELOG.md
 !FLOW.md

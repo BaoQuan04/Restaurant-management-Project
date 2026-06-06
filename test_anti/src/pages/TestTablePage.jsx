@@ -99,6 +99,7 @@ export default function TestTablePage() {
   const [reservation,  setReservation]  = useState(null);
   const [targetTable,  setTargetTable]  = useState(null);
   const [resLoading,  setResLoading]   = useState(false);
+  const [resChecked,  setResChecked]   = useState(false);
   const [resError,    setResError]     = useState('');
 
   // ── Cart ──────────────────────────────────────────────
@@ -132,9 +133,29 @@ export default function TestTablePage() {
   // ── Chọn phương thức thanh toán (khi order đang PREPARE) ───
   const [payMethod, setPayMethod] = useState('CASH');
 
+  // ── Pre-login ─────────────────────────────────────────
+  const [loginMode,  setLoginMode]  = useState(null); // null | 'personal' | 'table'
+  const [loginForm,  setLoginForm]  = useState({ username: '', password: '' });
+  const [loginError, setLoginError] = useState('');
+  const [wrongUser,  setWrongUser]  = useState(false);
+
   // ── Loaders ───────────────────────────────────────────
+  const loadOpenOrderForTable = useCallback(async () => {
+    try {
+      const myOrders = await api.orders.getMy();
+      const existing = (Array.isArray(myOrders) ? myOrders : []).find(o =>
+        ['PENDING', 'PREPARE', 'AWAITING_PAYMENT'].includes(o.orderStatus) &&
+        o.orderTables?.some(ot => ot.table?.tableName === tableName)
+      );
+      if (existing) {
+        const full = await api.orders.getById(existing.orderId);
+        setOrder(full);
+      }
+    } catch { /* ignore - order chưa có hoặc fetch lỗi */ }
+  }, [tableName]);
+
   const loadReservationAndTable = useCallback(async () => {
-    setResLoading(true); setResError('');
+    setResLoading(true); setResChecked(false); setResError('');
     try {
       const tableList = await api.tables.getAll();
       const found = (Array.isArray(tableList) ? tableList : []).find(t => t.tableName === tableName) ?? null;
@@ -150,25 +171,16 @@ export default function TestTablePage() {
       });
       setReservation(active ?? null);
       if (!active) {
-        setResError(`Không có reservation CONFIRMED/ARRIVED đang diễn ra cho bàn ${tableName}.`);
+        setResError('');
+        await loadOpenOrderForTable();
       } else if (active.reservationStatus === 'ARRIVED') {
         // Reservation đã ARRIVED → tìm order đang mở gắn với bàn này
-        try {
-          const myOrders = await api.orders.getMy();
-          const existing = (Array.isArray(myOrders) ? myOrders : []).find(o =>
-            ['PENDING', 'PREPARE', 'AWAITING_PAYMENT'].includes(o.orderStatus) &&
-            o.orderTables?.some(ot => ot.table?.tableName === tableName)
-          );
-          if (existing) {
-            const full = await api.orders.getById(existing.orderId);
-            setOrder(full);
-          }
-        } catch { /* ignore — order chưa có hoặc fetch lỗi */ }
+        await loadOpenOrderForTable();
       }
     } catch (err) {
       setResError(err.message || 'Không tải được reservation');
-    } finally { setResLoading(false); }
-  }, [tableName]);
+    } finally { setResLoading(false); setResChecked(true); }
+  }, [tableName, loadOpenOrderForTable]);
 
   const loadCategories = useCallback(async () => {
     setLoadingCats(true);
@@ -239,6 +251,17 @@ export default function TestTablePage() {
   // Reset về trang 1 khi đổi category hoặc search
   useEffect(() => { setPage(1); }, [activeCategory?.id, searchQuery]);
 
+  // Kiểm tra xem người dùng hiện tại có khớp với chủ reservation không
+  useEffect(() => {
+    if (!reservation || !currentUser) { setWrongUser(false); return; }
+    const ownerName = reservation.user?.userName;
+    if (ownerName && ownerName !== currentUser) {
+      setWrongUser(true);
+    } else {
+      setWrongUser(false);
+    }
+  }, [reservation, currentUser]);
+
   const pageNumbers = useMemo(() => {
     const maxButtons = 5;
     const half = Math.floor(maxButtons / 2);
@@ -253,10 +276,43 @@ export default function TestTablePage() {
   const handleLogout = () => {
     api.auth.logout().catch(() => {});
     setCurrentUser(null);
-    setReservation(null); setResError('');
+    setWrongUser(false);
+    setLoginMode(null); setLoginForm({ username: '', password: '' }); setLoginError('');
+    setReservation(null); setResChecked(false); setResError('');
     setOrder(null); setTxList([]); setMomoUrl('');
     setCartItems([]); setCartOpen(false);
     setActiveView('menu');
+  };
+
+  const logoutAfterPayment = () => {
+    window.setTimeout(handleLogout, 800);
+  };
+
+  const handleAutoLogin = async () => {
+    setLoginMode('table');
+    setLoginError('');
+    try {
+      await api.auth.login(`table_${tableName}`, 'table123');
+      const token = localStorage.getItem('jwt_token');
+      const u = decodeJwtUser(token);
+      if (u) setCurrentUser(u);
+    } catch {
+      setLoginMode(null);
+      setLoginError('Tài khoản bàn chưa được khởi tạo. Vui lòng khởi động lại server.');
+    }
+  };
+
+  const handleManualLogin = async (e) => {
+    e.preventDefault();
+    setLoginError('');
+    try {
+      await api.auth.login(loginForm.username, loginForm.password);
+      const token = localStorage.getItem('jwt_token');
+      const u = decodeJwtUser(token);
+      if (u) setCurrentUser(u);
+    } catch (err) {
+      setLoginError(err.message || 'Đăng nhập thất bại');
+    }
   };
 
   // ── Cart handlers ─────────────────────────────────────
@@ -301,7 +357,8 @@ export default function TestTablePage() {
   const handleThanhToan = async () => {
     if (!cartItems.length) return;
     if (!targetTable) { setOrderError(`Không tìm thấy bàn ${tableName}`); return; }
-    if (!reservation) { setOrderError('Không có reservation hợp lệ'); return; }
+    if (wrongUser) { setOrderError('Bàn này đang có reservation của tài khoản khác'); return; }
+    if (!reservation && (!resChecked || resError)) { setOrderError('Không kiểm tra được reservation của bàn'); return; }
 
     // Order da sang thanh toan/hoan tat thi khong duoc nhan them mon; BE cung chan rule nay.
     if (order && !canAddToExistingOrder) {
@@ -319,7 +376,7 @@ export default function TestTablePage() {
         // walk-in order (không từ reservation) để null → BE xử lý null-safe.
         const result = await api.orders.create({
           totalPrice: 0,
-          reservationId: reservation.reservationId,
+          reservationId: reservation?.reservationId ?? null,
           items: cartItems.map(ci => ({
             priceInPurchase: 0, quantity: ci.qty, product: { productId: ci.id },
           })),
@@ -330,11 +387,13 @@ export default function TestTablePage() {
         const full = await api.orders.getById(result.orderId);
         setOrder(full);
 
-        try {
-          await api.reservations.changeStatus(reservation.reservationId, 'ARRIVED');
-          setReservation(prev => ({ ...prev, reservationStatus: 'ARRIVED' }));
-        } catch {
-          showToast('Đơn đã tạo nhưng không set ARRIVED được.', 'warning');
+        if (reservation?.reservationId) {
+          try {
+            await api.reservations.changeStatus(reservation.reservationId, 'ARRIVED');
+            setReservation(prev => ({ ...prev, reservationStatus: 'ARRIVED' }));
+          } catch {
+            showToast('Đơn đã tạo nhưng không set ARRIVED được.', 'warning');
+          }
         }
       } else {
         // Đã có order (PENDING/PREPARE) → thêm từng món qua OrderItem API
@@ -360,7 +419,10 @@ export default function TestTablePage() {
     try {
       const result = await api.orders.changeStatus(order.orderId, newStatus);
       setOrder(result);
-      if (newStatus === 'PAID') await loadReservationAndTable();
+      if (newStatus === 'PAID') {
+        await loadReservationAndTable();
+        logoutAfterPayment();
+      }
     } catch (err) {
       showToast(err.message || 'Đổi trạng thái thất bại');
     } finally { setOrderLoading(false); }
@@ -387,7 +449,10 @@ export default function TestTablePage() {
       if (method === 'MOMO' && result?.payUrl) setMomoUrl(result.payUrl);
       const refreshed = await api.orders.getById(order.orderId);
       setOrder(refreshed);
-      if (refreshed.orderStatus === 'PAID') await loadReservationAndTable();
+      if (refreshed.orderStatus === 'PAID') {
+        await loadReservationAndTable();
+        logoutAfterPayment();
+      }
       showToast(result?.message || 'Thanh toán thành công', 'success');
     } catch (err) {
       showToast(err.message || 'Thanh toán thất bại (Template Method)');
@@ -400,7 +465,10 @@ export default function TestTablePage() {
       const refreshed = await api.orders.getById(order.orderId);
       setOrder(refreshed);
       await loadTx(order.orderId);
-      if (refreshed.orderStatus === 'PAID') await loadReservationAndTable();
+      if (refreshed.orderStatus === 'PAID') {
+        await loadReservationAndTable();
+        logoutAfterPayment();
+      }
     } catch { /* ignore */ }
   };
 
@@ -423,6 +491,7 @@ export default function TestTablePage() {
     : menuItems;
   const categoryNames  = categories.map(c => c.name);
   const confirmedTotal = confirmedItems.reduce((s, i) => s + i.price * i.qty, 0);
+  const canUseTable = !!currentUser && !wrongUser && (reservation || (resChecked && !resError));
 
   // ── Render ────────────────────────────────────────────
   return (
@@ -436,6 +505,7 @@ export default function TestTablePage() {
         currentUser={currentUser}
         onLoginSuccess={handleLoginSuccess}
         onLogout={handleLogout}
+        hideAuth={!currentUser}
         tabs={currentUser ? [
           {
             label: 'Thực đơn',
@@ -452,14 +522,99 @@ export default function TestTablePage() {
         links={currentUser ? undefined : [{ label: `Bàn ${tableName}`, path: `/table/${tableName}` }]}
       />
 
+      {/* ── Màn pre-login: chưa đăng nhập ── */}
+      {!currentUser && (
+        <div className="ttp-prelogin">
+          <div className="ttp-prelogin-card">
+            <div className="ttp-prelogin-title">
+              <span className="ttp-prelogin-table-badge">Bàn {tableName}</span>
+            </div>
+            <h2 className="ttp-prelogin-heading">Chào mừng</h2>
+
+            {loginError && <p className="ttp-login-error">{loginError}</p>}
+
+            {loginMode === null && (
+              <div className="ttp-prelogin-options">
+                <p className="ttp-prelogin-hint">Chọn cách tiếp tục:</p>
+                <button className="ttp-prelogin-btn personal" onClick={() => setLoginMode('personal')}>
+                  <span>
+                    <span className="ttp-prelogin-btn-title">Đăng nhập tài khoản</span>
+                    <span className="ttp-prelogin-btn-sub">Đã đặt bàn trước? Đăng nhập với tài khoản đó</span>
+                  </span>
+                </button>
+                <button className="ttp-prelogin-btn table-acc" onClick={handleAutoLogin}>
+                  <span>
+                    <span className="ttp-prelogin-btn-title">Tài khoản bàn mặc định</span>
+                    <span className="ttp-prelogin-btn-sub">Khách walk-in, không cần đặt bàn trước</span>
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {loginMode === 'table' && (
+              <div className="ttp-prelogin-loading">
+                <span className="tt-spin dark" />
+                <span>Đang đăng nhập tài khoản bàn...</span>
+              </div>
+            )}
+
+            {loginMode === 'personal' && (
+              <form className="ttp-login-form" onSubmit={handleManualLogin}>
+                <input
+                  className="ttp-login-input"
+                  placeholder="Tên đăng nhập"
+                  value={loginForm.username}
+                  onChange={e => setLoginForm(p => ({ ...p, username: e.target.value }))}
+                  required
+                  autoFocus
+                />
+                <input
+                  className="ttp-login-input"
+                  type="password"
+                  placeholder="Mật khẩu"
+                  value={loginForm.password}
+                  onChange={e => setLoginForm(p => ({ ...p, password: e.target.value }))}
+                  required
+                />
+                <button className="ttp-prelogin-btn personal" type="submit">Đăng nhập</button>
+                <button
+                  className="ttp-prelogin-btn back"
+                  type="button"
+                  onClick={() => { setLoginMode(null); setLoginError(''); }}
+                >
+                  ← Quay lại
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Overlay sai tài khoản ── */}
+      {wrongUser && (
+        <div className="ttp-wrong-user">
+          <div className="ttp-wrong-user-card">
+            <div className="ttp-wrong-user-icon">⚠️</div>
+            <h3>Sai tài khoản</h3>
+            <p>
+              Bàn này có reservation của <strong>tài khoản khác</strong>.
+            </p>
+            <p className="ttp-wrong-user-sub">
+              Vui lòng đăng xuất và đăng nhập lại với tài khoản đã đặt bàn.
+            </p>
+            <button className="ttp-wrong-user-btn" onClick={handleLogout}>Đăng xuất</button>
+          </div>
+        </div>
+      )}
+
       {/* ── KHU 1: Thực đơn ── */}
       {currentUser && activeView === 'menu' && (
         <>
-          {resLoading ? (
+          {resLoading || !resChecked ? (
             <div className="tt-center tt-muted" style={{ paddingTop: 48 }}>Đang tải...</div>
-          ) : !reservation ? (
+          ) : !canUseTable ? (
             <div className="tt-empty-state">
-              <p>⚠️ {resError || 'Không có reservation hợp lệ'}</p>
+              <p>⚠️ {resError || 'Không thể sử dụng bàn này'}</p>
               <button className="tt-btn secondary" onClick={loadReservationAndTable}>↺ Thử lại</button>
             </div>
           ) : (
@@ -536,17 +691,17 @@ export default function TestTablePage() {
           <div className="tt-info-panel">
 
             {/* Không có reservation */}
-            {!reservation && !resLoading && (
+            {!canUseTable && !resLoading && resChecked && (
               <div className="tt-card">
                 <div className="tt-card-body">
-                  <p className="tt-error">⚠️ {resError || 'Không có reservation hợp lệ'}</p>
+                  <p className="tt-error">⚠️ {resError || 'Không thể sử dụng bàn này'}</p>
                   <button className="tt-btn secondary" onClick={loadReservationAndTable} style={{ marginTop: 10 }}>↺ Thử lại</button>
                 </div>
               </div>
             )}
 
-            {/* Layout 2 cột khi có reservation */}
-            {reservation && (
+            {/* Layout 2 cột khi có reservation hoặc walk-in */}
+            {canUseTable && (
               <div className="tt-two-col">
 
                 {/* Cột trái: Danh sách món đã đặt */}
@@ -627,43 +782,56 @@ export default function TestTablePage() {
                 {/* Cột phải: Thông tin đặt bàn + Thanh toán */}
                 <div className="tt-col-right">
 
-                  {/* Section 1: Thông tin đặt bàn */}
+                  {/* Section 1: Thông tin đặt bàn / walk-in */}
                   <div className="tt-card">
                     <div className="tt-card-header">
-                      <h2>Thông tin đặt bàn</h2>
+                      <h2>{reservation ? 'Thông tin đặt bàn' : 'Khách walk-in'}</h2>
                       <button className="tt-btn secondary sm" onClick={loadReservationAndTable} disabled={resLoading} style={{ marginLeft: 'auto' }}>
                         {resLoading ? <span className="tt-spin dark" /> : '↺'}
                       </button>
                     </div>
                     <div className="tt-card-body">
-                      <div className="tt-res-detail-grid">
-                        <div className="tt-res-detail-row">
-                          <span className="tt-detail-label">Bàn</span>
-                          <span className="tt-detail-value"><strong>{tableName}</strong></span>
-                        </div>
-                        <div className="tt-res-detail-row">
-                          <span className="tt-detail-label">Trạng thái</span>
-                          <span className="tt-detail-value"><Badge status={reservation.reservationStatus} /></span>
-                        </div>
-                        <div className="tt-res-detail-row">
-                          <span className="tt-detail-label">Bắt đầu</span>
-                          <span className="tt-detail-value">{fmtDate(reservation.startTime)}</span>
-                        </div>
-                        <div className="tt-res-detail-row">
-                          <span className="tt-detail-label">Kết thúc</span>
-                          <span className="tt-detail-value">{fmtDate(reservation.endTime)}</span>
-                        </div>
-                        <div className="tt-res-detail-row">
-                          <span className="tt-detail-label">Số khách</span>
-                          <span className="tt-detail-value">{reservation.numberOfGuests} người</span>
-                        </div>
-                        {reservation.note && (
+                      {reservation ? (
+                        <div className="tt-res-detail-grid">
                           <div className="tt-res-detail-row">
-                            <span className="tt-detail-label">Ghi chú</span>
-                            <span className="tt-detail-value">{reservation.note}</span>
+                            <span className="tt-detail-label">Bàn</span>
+                            <span className="tt-detail-value"><strong>{tableName}</strong></span>
                           </div>
-                        )}
-                      </div>
+                          <div className="tt-res-detail-row">
+                            <span className="tt-detail-label">Trạng thái</span>
+                            <span className="tt-detail-value"><Badge status={reservation.reservationStatus} /></span>
+                          </div>
+                          <div className="tt-res-detail-row">
+                            <span className="tt-detail-label">Bắt đầu</span>
+                            <span className="tt-detail-value">{fmtDate(reservation.startTime)}</span>
+                          </div>
+                          <div className="tt-res-detail-row">
+                            <span className="tt-detail-label">Kết thúc</span>
+                            <span className="tt-detail-value">{fmtDate(reservation.endTime)}</span>
+                          </div>
+                          <div className="tt-res-detail-row">
+                            <span className="tt-detail-label">Số khách</span>
+                            <span className="tt-detail-value">{reservation.numberOfGuests} người</span>
+                          </div>
+                          {reservation.note && (
+                            <div className="tt-res-detail-row">
+                              <span className="tt-detail-label">Ghi chú</span>
+                              <span className="tt-detail-value">{reservation.note}</span>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="tt-res-detail-grid">
+                          <div className="tt-res-detail-row">
+                            <span className="tt-detail-label">Bàn</span>
+                            <span className="tt-detail-value"><strong>{tableName}</strong></span>
+                          </div>
+                          <div className="tt-res-detail-row">
+                            <span className="tt-detail-label">Loại khách</span>
+                            <span className="tt-detail-value">Walk-in</span>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
 

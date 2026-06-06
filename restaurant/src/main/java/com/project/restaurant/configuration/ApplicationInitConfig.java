@@ -64,6 +64,23 @@ public class ApplicationInitConfig {
                 initTable();
             }
 
+            // Tạo tài khoản bàn mặc định (table_N-01, table_S-01, ...) sau khi bàn đã init
+            for (TableEntity table : tableRepository.findAll()) {
+                String tableUsername = "table_" + table.getTableName();
+                if (userRepository.findByUserName(tableUsername) == null) {
+                    UserEntity tableAccount = UserEntity.builder()
+                            .userName(tableUsername)
+                            .displayName("Bàn " + table.getTableName())
+                            .password(passwordEncoder.encode("table123"))
+                            .role(UserRole.CUSTOMER)
+                            .validToOrder(true)
+                            .validToReserve(true)
+                            .build();
+                    userRepository.save(tableAccount);
+                    log.info("Table account created: {}", tableUsername);
+                }
+            }
+
         };
 
     }

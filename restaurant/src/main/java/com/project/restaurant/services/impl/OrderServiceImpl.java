@@ -125,12 +125,15 @@ public class OrderServiceImpl implements OrderService {
         // Gắn reservation nếu FE truyền reservationId.
         // OrderMapper tạo ReservationEntity proxy shell chỉ có reservationId.
         // Fetch entity đầy đủ từ DB để tránh reference dangling khi JPA cascade save.
-        if (orderEntity.getReservation() != null
-                && orderEntity.getReservation().getReservationId() != null) {
+        if (orderEntity.getReservation() != null) {
             UUID reservationId = orderEntity.getReservation().getReservationId();
-            ReservationEntity reservation = reservationRepository.findById(reservationId)
-                    .orElse(null); // null-safe: walk-in order không truyền reservationId
-            orderEntity.setReservation(reservation);
+            if (reservationId != null) {
+                ReservationEntity reservation = reservationRepository.findById(reservationId)
+                        .orElse(null); // null-safe: walk-in order không truyền reservationId
+                orderEntity.setReservation(reservation);
+            } else {
+                orderEntity.setReservation(null);
+            }
         }
 
         orderEntity.setOrderStatus(OrderStatus.PENDING);
@@ -139,8 +142,11 @@ public class OrderServiceImpl implements OrderService {
 
         PaymentMethod paymentMethod = resolvePaymentMethod(orderEntity);
 
-        user.setValidToOrder(false);
-        userRepository.save(user);
+        boolean isTableAccount = user.getUserName().startsWith("table_");
+        if (!isTableAccount) {
+            user.setValidToOrder(false);
+            userRepository.save(user);
+        }
         OrderEntity savedOrder = orderRepository.save(orderEntity);
 
         // Khoi tao transaction

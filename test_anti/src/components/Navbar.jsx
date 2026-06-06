@@ -64,7 +64,7 @@ function Avatar({ avatarUrl, initials, className }) {
   return <>{initials}</>;
 }
 
-export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, tabs }) {
+export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, tabs, hideAuth = false }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -133,7 +133,7 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
           </ul>
         )}
 
-        <div className="navbar-right">
+        {!hideAuth && <div className="navbar-right">
           <div className="nb-auth-wrap" ref={dropdownRef}>
             {currentUser ? (
               <button className="nb-user-btn" onClick={() => setDropdownOpen(prev => !prev)} aria-expanded={dropdownOpen}>
@@ -191,7 +191,7 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
               </div>
             )}
           </div>
-        </div>
+        </div>}
       </div>
     </nav>
   );

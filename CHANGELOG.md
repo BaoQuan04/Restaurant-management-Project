@@ -3,6 +3,26 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-07 #24] – Fix Admin Giao dịch: cột Người dùng, search, tooltip UUID
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/domain/dto/TransactionDto.java`
+- **Thêm** field `String userName` — trước đây DTO chỉ có `userId` (UUID) nên FE không lấy được tên người dùng
+
+#### `restaurant/src/main/java/com/project/restaurant/mapper/TransactionMapper.java`
+- **Thêm** `@Mapping(source = "user.userName", target = "userName")` trên `mapTo()` — MapStruct tự map `UserEntity.userName` sang DTO
+- **Lưu ý:** Cần `mvn clean compile` để MapStruct regenerate `TransactionMapperImpl`
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminTransactionManagement.jsx`
+- **Fix** cột "Người dùng": FE đọc `tx.userName` nhưng field này không tồn tại trong DTO cũ → luôn hiển thị "—". Sau fix BE bổ sung `userName`, cột hiển thị đúng tên đăng nhập
+- **Fix** search filter: xóa `tx.userId` (UUID — vô nghĩa với người dùng) khỏi điều kiện lọc, giữ lại `tx.userName` → search theo tên đăng nhập hoạt động đúng
+- **Thêm** `title={tx.transactionId}` và `title={tx.orderId}` vào các span rút gọn — hover hiện full UUID qua tooltip trình duyệt
+
+---
+
 ## [2026-06-07 #23] – Fix phân trang Admin User + cải thiện bảng Admin Order
 
 ### Frontend (`test_anti/`)

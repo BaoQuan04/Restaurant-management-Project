@@ -88,7 +88,6 @@ export default function AdminTransactionManagement() {
     return transactions.filter(tx =>
       String(tx.transactionId || '').toLowerCase().includes(kw) ||
       String(tx.orderId || '').toLowerCase().includes(kw) ||
-      String(tx.userId || '').toLowerCase().includes(kw) ||
       String(tx.userName || '').toLowerCase().includes(kw) ||
       String(tx.transactionStatus || '').toLowerCase().includes(kw) ||
       String(tx.paymentMethod || '').toLowerCase().includes(kw)
@@ -192,12 +191,18 @@ export default function AdminTransactionManagement() {
               ) : filteredTransactions.map(tx => (
                 <tr key={tx.transactionId}>
                   <td>
-                    <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#4a6258' }}>
+                    <span
+                      title={tx.transactionId}
+                      style={{ fontFamily: 'monospace', fontSize: 12, color: '#4a6258' }}
+                    >
                       {String(tx.transactionId || '').substring(0, 8)}…
                     </span>
                   </td>
                   <td>
-                    <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#4a6258' }}>
+                    <span
+                      title={tx.orderId || '—'}
+                      style={{ fontFamily: 'monospace', fontSize: 12, color: '#4a6258' }}
+                    >
                       {String(tx.orderId || '—').substring(0, 8)}…
                     </span>
                   </td>

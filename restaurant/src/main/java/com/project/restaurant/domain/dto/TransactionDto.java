@@ -34,4 +34,6 @@ public class TransactionDto {
     private UUID orderId;
 
     private UUID userId;
+
+    private String userName;
 }

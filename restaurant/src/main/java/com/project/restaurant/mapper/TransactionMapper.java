@@ -11,6 +11,7 @@ public interface TransactionMapper extends Mapper<TransactionEntity, Transaction
     @Override
     @Mapping(source = "order.orderId", target = "orderId")
     @Mapping(source = "user.userID", target = "userId")
+    @Mapping(source = "user.userName", target = "userName")
     TransactionDto mapTo(TransactionEntity transactionEntity);
 
     @Override

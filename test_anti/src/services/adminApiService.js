@@ -90,9 +90,9 @@ const users = {
   getById: (userId) => request('GET', `/users/${userId}`),
 
   /**
-   * PATCH /users — Cập nhật thông tin user.
-   * BE dùng principal từ JWT để xác định user; truyền payload { displayName, email, phone, password? }
-   * Nếu admin muốn sửa user khác → cần endpoint riêng (hiện BE chưa có).
+   * PATCH /users/{userId} — Admin cập nhật user bất kỳ theo userId.
+   * BE xác định user qua path variable, không dùng JWT principal.
+   * Payload: { displayName?, email?, phone?, avatarUrl?, password? }
    */
   update: (userId, data) => request('PATCH', `/users/${userId}`, data),
 };

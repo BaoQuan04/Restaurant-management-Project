@@ -135,7 +135,8 @@ export default function TestTablePage() {
       const found = (Array.isArray(tableList) ? tableList : []).find(t => t.tableName === tableName) ?? null;
       setTargetTable(found);
 
-      const today = new Date().toISOString().slice(0, 10);
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
       const resList = await api.reservations.getByTableAndDate(tableName, today);
       const now = new Date();
       const active = (Array.isArray(resList) ? resList : []).find(r => {
@@ -661,7 +662,6 @@ export default function TestTablePage() {
                       <div className="tt-card-body">
 
                         <div className="tt-order-box">
-                          <div className="tt-order-id">Mã đơn: {shortId(order.orderId)}</div>
                           <div className="tt-order-price">{fmt(order.totalPrice)}</div>
                           <div className="tt-flex-gap">
                             <Badge status={order.orderStatus} />

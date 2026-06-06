@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import api from '../../services/apiService';
+import api from '../../services/apiService';           // dùng cho uploads (Cloudinary)
+import adminApi from '../../services/adminApiService'; // dùng cho các call cần ADMIN
 import AdminIcon from './AdminIcon';
 import './AdminManagement.css';
 
@@ -236,7 +237,7 @@ export default function AdminUserManagement() {
     setLoading(true);
     setError('');
     try {
-      const response = await api.users.getAll();
+      const response = await adminApi.users.getAll();
       const content = Array.isArray(response) ? response : (response?.content ?? []);
       setUsers(content.map(normalizeUser));
       setTotalPages(response?.totalPages ?? 1);
@@ -296,7 +297,8 @@ export default function AdminUserManagement() {
     setSavingUser(true);
     setError('');
     try {
-      const updated = await api.users.update(user.id, payload);
+      // adminApi.users.update gọi PATCH /users/{userId} — BE xác định user theo ID, không phải JWT
+      const updated = await adminApi.users.update(user.id, payload);
       const normalized = normalizeUser(updated);
       setUsers(prev => prev.map(item => item.id === user.id ? normalized : item));
       setEditingUser(null);
@@ -374,7 +376,7 @@ export default function AdminUserManagement() {
                       <span className="adm-user-avatar">{user.initials}</span>
                       <div>
                         <strong>{user.name}</strong>
-                        <span>{user.id}</span>
+                        <span>{user.userName}</span>
                       </div>
                     </div>
                   </td>

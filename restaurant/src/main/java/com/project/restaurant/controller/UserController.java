@@ -109,12 +109,12 @@ public class UserController {
 //        ,       HttpStatus.OK);
 //    }
 
+    // Cập nhật profile của chính người dùng đang đăng nhập (dùng JWT để xác định)
     @PreAuthorize("hasAnyRole('ADMIN','CUSTOMER')")
     @PatchMapping(path = "/users")
     public ResponseEntity<ApiResponse<UserDto>> partialUpdate(
         @RequestBody UserDto userDto
     ){
-
         UserEntity userEntity = userMapper.mapFrom(userDto);
         UserEntity savedUser = userService.partialUpdate(userEntity);
 
@@ -125,6 +125,25 @@ public class UserController {
                         .result(userMapper.mapTo(savedUser))
                         .build()
                 ,HttpStatus.OK);
+    }
+
+    // Admin cập nhật thông tin user bất kỳ theo userId — không dựa vào JWT của admin
+    @PreAuthorize("hasRole('ADMIN')")
+    @PatchMapping(path = "/users/{userId}")
+    public ResponseEntity<ApiResponse<UserDto>> partialUpdateByAdmin(
+            @PathVariable UUID userId,
+            @RequestBody UserDto userDto
+    ){
+        UserEntity userEntity = userMapper.mapFrom(userDto);
+        UserEntity savedUser = userService.partialUpdateByAdmin(userId, userEntity);
+
+        return new ResponseEntity<>(
+                ApiResponse.<UserDto>builder()
+                        .code(ErrorCode.SUCCESS.getCode())
+                        .message(ErrorCode.SUCCESS.getMessage())
+                        .result(userMapper.mapTo(savedUser))
+                        .build()
+                , HttpStatus.OK);
     }
 
     //========================DELETE================

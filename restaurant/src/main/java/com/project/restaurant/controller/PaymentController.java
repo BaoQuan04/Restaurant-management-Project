@@ -4,14 +4,21 @@ import com.project.restaurant.domain.dto.request.MomoIpnRequest;
 import com.project.restaurant.domain.dto.request.MomoPaymentRequest;
 import com.project.restaurant.domain.dto.response.ApiResponse;
 import com.project.restaurant.domain.dto.response.MomoPaymentResponse;
+import com.project.restaurant.domain.entities.OrderEntity;
 import com.project.restaurant.exception.ErrorCode;
 import com.project.restaurant.services.MomoPaymentService;
+import com.project.restaurant.services.OrderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.net.URI;
+import java.util.UUID;
 
 /**
  * Controller xử lý các API liên quan đến thanh toán MoMo.
@@ -27,6 +34,10 @@ import org.springframework.web.bind.annotation.*;
 public class PaymentController {
 
     private final MomoPaymentService momoPaymentService;
+    private final OrderService orderService;
+
+    @Value("${frontend.url}")
+    private String frontendUrl;
 
     // =====================================================================
     // TẠO LINK THANH TOÁN MOMO
@@ -88,24 +99,30 @@ public class PaymentController {
      * Frontend nên gọi GET /orders/{orderId} để lấy trạng thái mới nhất.
      */
     @GetMapping("/return")
-    public ResponseEntity<ApiResponse<String>> handleMomoReturn(
+    public ResponseEntity<Void> handleMomoReturn(
             @RequestParam(required = false) String orderId,
             @RequestParam(required = false) Integer resultCode,
             @RequestParam(required = false) String message
     ) {
         log.info("MoMo return - orderId: {}, resultCode: {}, message: {}", orderId, resultCode, message);
 
-        String statusMessage = (resultCode != null && resultCode == 0)
-                ? "Thanh toan MoMo thanh cong. Vui long kiem tra trang thai don hang."
-                : "Thanh toan MoMo that bai hoac bi huy. Vui long thu lai.";
+        String redirectUrl = frontendUrl;
+        try {
+            // momoOrderId có dạng "uuid_timestamp" → tách lấy UUID gốc
+            String uuidPart = (orderId != null && orderId.contains("_"))
+                    ? orderId.substring(0, orderId.lastIndexOf("_"))
+                    : orderId;
+            UUID originalOrderId = UUID.fromString(uuidPart);
 
-        return new ResponseEntity<>(
-                ApiResponse.<String>builder()
-                        .code(ErrorCode.SUCCESS.getCode())
-                        .message(statusMessage)
-                        .result(orderId)
-                        .build(),
-                HttpStatus.OK
-        );
+            OrderEntity order = orderService.findOne(originalOrderId);
+            String tableName = order.getOrderTables().get(0).getTable().getTableName();
+            redirectUrl = frontendUrl + "/table/" + tableName;
+        } catch (Exception e) {
+            log.warn("Cannot resolve tableName from momoOrderId '{}', redirecting to home: {}", orderId, e.getMessage());
+        }
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setLocation(URI.create(redirectUrl));
+        return new ResponseEntity<>(headers, HttpStatus.FOUND);
     }
 }

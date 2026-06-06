@@ -114,6 +114,30 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserEntity partialUpdateByAdmin(UUID userId, UserEntity userEntity) {
+        // Tìm user theo ID (không dùng JWT) — chỉ admin được gọi endpoint này
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+        Optional.ofNullable(userEntity.getPhone())
+                .ifPresent(user::setPhone);
+        Optional.ofNullable(userEntity.getEmail())
+                .ifPresent(user::setEmail);
+        Optional.ofNullable(userEntity.getDisplayName())
+                .ifPresent(user::setDisplayName);
+        Optional.ofNullable(userEntity.getAvatarUrl())
+                .ifPresent(user::setAvatarUrl);
+
+        // Chỉ hash và cập nhật password khi admin truyền vào (không bắt buộc)
+        if (userEntity.getPassword() != null && !userEntity.getPassword().isBlank()) {
+            user.setPassword(passwordEncoder.encode(userEntity.getPassword()));
+        }
+
+        return userRepository.save(user);
+    }
+
+    @Override
     public void delete(UUID userId) {
 
         if(!userRepository.existsById(userId)){

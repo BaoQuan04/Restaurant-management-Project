@@ -79,6 +79,7 @@ public class IngredientController {
 
     //====================UPDATE==================================
 
+    @PreAuthorize("hasAnyRole('ADMIN')")
     @PutMapping(path = "/ingredients/{ingredientId}")
     public ResponseEntity<ApiResponse<IngredientDto>> fullUpdate(
             @RequestBody @Valid IngredientDto ingredientDto,

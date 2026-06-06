@@ -61,8 +61,8 @@ function addHours(timeStr, durStr) {
 }
 
 /* ─── Constants ─── */
-const HOUR_START = 10;         // 10:00
-const HOUR_END = 22;         // 22:00 (exclusive)
+const HOUR_START = 0;          // 00:00
+const HOUR_END = 24;           // 24:00 (exclusive)
 const HOURS = Array.from({ length: HOUR_END - HOUR_START }, (_, i) => HOUR_START + i);
 const PX_PER_HOUR = 64;        // height of 1 hour in px
 
@@ -74,12 +74,11 @@ const DURATION_OPTIONS = [
   { label: '03:00 h', value: '03:00' },
 ];
 
-const TIME_SLOTS = [
-  '10:00', '10:30', '11:00', '11:30', '12:00', '12:30',
-  '13:00', '13:30', '14:00', '14:30', '15:00', '15:30',
-  '16:00', '16:30', '17:00', '17:30', '18:00', '18:30',
-  '19:00', '19:30', '20:00', '20:30', '21:00', '21:30',
-];
+const TIME_SLOTS = Array.from({ length: 48 }, (_, i) => {
+  const h = Math.floor(i / 2).toString().padStart(2, '0');
+  const m = i % 2 === 0 ? '00' : '30';
+  return `${h}:${m}`;
+});
 
 /* ─── Parse LocalDateTime string "2026-04-29T19:00:00" → "19:00" ─── */
 function parseLocalDateTimeToHHmm(dt) {

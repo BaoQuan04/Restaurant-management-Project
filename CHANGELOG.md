@@ -3,6 +3,165 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-07 #16] — Fix MoMo: HMAC-SHA256 null key + redirect về trang đặt món sau thanh toán
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/resources/application-local.properties`
+- **Fix** `momo.partner-code`, `momo.access-key`, `momo.secret-key` từ rỗng → điền sandbox credentials của MoMo
+  - **Nguyên nhân lỗi:** `SecretKeySpec` throw `IllegalArgumentException: Empty key` khi secret-key là chuỗi rỗng → bị catch trong `hmacSha256()` → FE hiển thị toast "Failed to create HMAC-SHA256 signature"
+- **Fix** `momo.ipn-url`: đổi từ `http://localhost:8080/...` → ngrok public URL (`https://satin-snowdrop-caterer.ngrok-free.dev/payment/momo/ipn`)
+  - **Nguyên nhân:** MoMo server không thể gọi vào `localhost` → IPN callback không bao giờ đến → order không được cập nhật PAID dù user thanh toán thành công
+- **Fix** `momo.redirect-url`: đổi về đúng BE endpoint `http://localhost:8080/payment/momo/return` (đã bị đổi nhầm sang port 5173)
+- **Thêm** `frontend.url=http://localhost:5173`
+
+#### `restaurant/src/main/resources/application.properties`
+- **Thêm** `frontend.url=${FRONTEND_URL}` — bind biến môi trường cho URL frontend
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/PaymentController.java`
+- **Refactor** `handleMomoReturn()`: đổi từ trả về JSON → **HTTP 302 redirect** về FE trang đặt món
+  - Inject thêm `OrderService` và `@Value("${frontend.url}") String frontendUrl`
+  - Logic: parse `momoOrderId` (`uuid_timestamp`) → lấy UUID gốc → `orderService.findOne()` → `order.getOrderTables().get(0).getTable().getTableName()` → redirect sang `${frontendUrl}/table/{tableName}`
+  - Fallback: nếu parse thất bại → redirect về `${frontendUrl}` (homepage)
+  - **Trước:** user thấy raw JSON `{"code":1000,"message":"Thanh toan MoMo thanh cong..."}` sau khi thanh toán
+  - **Sau:** user tự động quay về đúng trang bàn (`/table/V-05`) với order status = PAID
+
+### Config production (Render)
+
+#### `restaurant/.env`
+- `MOMO_REDIRECT_URL` = `https://restaurant-management-project.onrender.com/payment/momo/return` (trỏ về BE endpoint, BE sẽ redirect tiếp về FE)
+- `MOMO_IPN_URL` = `https://restaurant-management-project.onrender.com/payment/momo/ipn` (không cần ngrok khi đã deploy)
+- Cần thêm biến `FRONTEND_URL` = Vercel URL trên Render dashboard để BE biết redirect về đâu
+
+### Luồng MoMo hoàn chỉnh sau fix
+```
+User bấm "Tạo link MoMo" → BE tạo signature HMAC-SHA256 (đã có key) → MoMo trả payUrl
+User thanh toán trên trang MoMo
+  → [IPN] MoMo POST /payment/momo/ipn → BE cập nhật order PAID (cần ngrok local / Render production)
+  → [Redirect] MoMo GET /payment/momo/return?orderId=uuid_ts&resultCode=0
+     → BE parse orderId → tìm tableName → HTTP 302 → FE /table/{tableName}
+     → User thấy trang đặt món, order status PAID
+```
+
+---
+
+## [2026-06-07 #15] — Fix cập nhật nguyên liệu tạo bản mới + UI theo loại bàn
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/IngredientServiceImpl.java`
+- **Fix** `fullUpdate()`: thêm `ingredientEntity.setIngredientId(ingredientId)` trước `save()`
+  - **Nguyên nhân gốc:** FE gửi body `{ name, quantity }` không có `ingredientId` → mapper tạo entity với `ingredientId = null` → JPA sinh UUID mới → **INSERT thay vì UPDATE** → mỗi lần "Cập nhật" lại tạo thêm một bản ghi mới trong DB
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/IngredientController.java`
+- **Thêm** `@PreAuthorize("hasAnyRole('ADMIN')")` vào `PUT /ingredients/{ingredientId}` — endpoint này trước đó thiếu annotation bảo mật, bất kỳ user đã đăng nhập đều gọi được
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Xóa** dòng `Mã đơn: {shortId(order.orderId)}` khỏi card Thanh toán — thông tin thừa, không cần thiết trong context phục vụ tại bàn
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Áp màu theo loại bàn** lên icon bàn (`admin-res-table-icon`) và nút "Đổi trạng thái":
+  - Dùng `cardBg`, `cardText`, `cardBorder` (đã tính sẵn từ `getReservationTableStyle`) làm inline style
+  - STANDARD (N-xx): nền `#2E7D32` xanh đậm, chữ trắng
+  - SPECIAL (S-xx): nền `#43A047` xanh vừa, chữ trắng
+  - VIP (V-xx): nền `#FFC107` vàng, chữ đen `#222`
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.css`
+- **Xóa** `background: #21833a` và `color: #ffffff` hardcode khỏi `.admin-res-table-icon` — màu nay do inline style kiểm soát theo loại bàn
+
+---
+
+## [2026-06-07 #12] — Fix TestTablePage: `today` dùng giờ địa phương thay vì UTC
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Sửa** `today`: đổi từ `new Date().toISOString().slice(0, 10)` (UTC) → dùng `getFullYear/getMonth/getDate` theo giờ địa phương — tránh lệch ngày ở UTC+7 khi fetch reservation theo ngày
+- **Giữ nguyên** logic check: cả `CONFIRMED` lẫn `ARRIVED` đều phải thỏa `startTime ≤ now ≤ endTime` mới được vào trang đặt món
+
+---
+
+## [2026-06-06 #11] — Mở toàn bộ khung giờ đặt bàn (00:00–23:30)
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/components/TableBookingModal.jsx`
+- **Sửa** `HOUR_START`: `10` → `0`
+- **Sửa** `HOUR_END`: `22` → `24`
+- **Sửa** `TIME_SLOTS`: từ mảng hardcode 10:00–21:30 → sinh động 48 slot `00:00`–`23:30` (bước 30 phút)
+- **Kết quả:** Timeline hiển thị toàn bộ 24 giờ; dropdown giờ bắt đầu có tất cả slot trong ngày
+
+#### `test_anti/src/components/AdminTableDetailModal.jsx`
+- **Sửa** `HOUR_START`, `HOUR_END`, `TIME_SLOTS` tương tự như trên
+
+---
+
+## [2026-06-06 #10] — Ẩn UUID, hiển thị userName trong danh sách user Admin
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminUserManagement.jsx`
+- **Sửa** dòng phụ dưới tên user trong bảng: `user.id` (UUID dài) → `user.userName` (tên đăng nhập)
+
+---
+
+## [2026-06-06 #9] — Fix UserMapper không map userId (userID ↔ userId mismatch)
+
+### Nguyên nhân gốc
+`UserEntity` khai báo field `userID` (chữ D hoa) → Lombok sinh getter `getUserID()`.
+`UserDto` khai báo field `userId` (d thường) → Lombok sinh getter `getUserId()`.
+MapStruct so khớp theo tên getter → không tự map được → `userId` trong JSON response luôn `null`.
+Hậu quả: `adminApi.users.update(user.id, payload)` gọi `PATCH /users/` (không có UUID) → 404.
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/mapper/UserMapper.java`
+- **Thêm** `@Override @Mapping(source = "userID", target = "userId") UserDto mapTo(UserEntity)`
+- **Thêm** `@Override @Mapping(source = "userId", target = "userID") UserEntity mapFrom(UserDto)`
+- **Lý do:** Bridge tường minh giữa tên field khác nhau — MapStruct sẽ regenerate `UserMapperImpl` khi rebuild
+
+> **Lưu ý:** Cần `mvn clean compile` (hoặc restart Spring Boot qua IDE) để MapStruct regenerate `target/.../UserMapperImpl.java`
+
+---
+
+## [2026-06-06 #8] — Fix endpoint chỉnh sửa user của Admin
+
+### Vấn đề cũ (3 bug liên quan)
+
+| # | Vị trí | Vấn đề | Hậu quả |
+|---|---|---|---|
+| 1 | `adminApiService.js` | `update(userId, data)` gọi `PATCH /users/{userId}` nhưng endpoint chưa tồn tại ở BE | Luôn 404 |
+| 2 | `AdminUserManagement.jsx` | Import `api` từ `apiService.js`; gọi `api.users.update(user.id, payload)` — `apiService.js` chỉ nhận 1 tham số `(data)` nên `user.id` bị gửi làm body, `payload` bị bỏ hoàn toàn | Payload sai hoàn toàn |
+| 3 | `PATCH /users` (BE) | Dùng `SecurityContextHolder` để xác định user → admin chỉ cập nhật chính mình, không cập nhật được user khác | Không sửa được user theo ID |
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/services/UserService.java`
+- **Thêm** method signature `partialUpdateByAdmin(UUID userId, UserEntity userEntity)`
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/UserServiceImpl.java`
+- **Thêm** `partialUpdateByAdmin()`: fetch user theo `userId` từ DB (không dùng JWT), áp dụng patch các field `phone`, `email`, `displayName`, `avatarUrl`, `password` (nếu có); hash password khi truyền vào
+- **Annotation** `@PreAuthorize("hasRole('ADMIN')")` — chỉ admin được gọi
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/UserController.java`
+- **Thêm** endpoint `PATCH /users/{userId}` (ADMIN-only) gọi `partialUpdateByAdmin(userId, dto)`
+- **Giữ nguyên** `PATCH /users` (cũ) — vẫn dùng JWT principal cho user tự cập nhật profile
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/adminApiService.js`
+- **Cập nhật comment** `users.update`: ghi rõ gọi `PATCH /users/{userId}`, BE dùng path variable (không phải JWT)
+
+#### `test_anti/src/pages/AdminPage/AdminUserManagement.jsx`
+- **Thêm** import `adminApi` từ `adminApiService.js`
+- **Sửa** `api.users.getAll()` → `adminApi.users.getAll()`
+- **Sửa** `api.users.update(user.id, payload)` → `adminApi.users.update(user.id, payload)` (gọi đúng endpoint `PATCH /users/{userId}`)
+- **Giữ nguyên** `api.uploads.uploadImage()` — upload Cloudinary không cần adminApi
+
+---
+
 ## [2026-06-06 #7] — Đổi tên Navbar + fix định dạng giá FoodDetail
 
 ### Frontend (`test_anti/`)

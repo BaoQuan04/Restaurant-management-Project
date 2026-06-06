@@ -60,6 +60,7 @@ public class IngredientServiceImpl implements IngredientService {
             throw new AppException(ErrorCode.INGREDIENT_NOT_EXISTED);
         }
 
+        ingredientEntity.setIngredientId(ingredientId);
         return ingredientRepository.save(ingredientEntity);
     }
 

@@ -724,7 +724,7 @@ export default function AdminReservationManagement({ currentUser }) {
                       {isOpen && (
                         <div className="admin-res-card-body">
                           <div className="admin-res-detail-top">
-                            <span className="admin-res-table-icon"><ReservationMiniIcon name="table" /></span>
+                            <span className="admin-res-table-icon" style={{ background: cardBg, color: cardText }}><ReservationMiniIcon name="table" /></span>
                             <div>
                               <p>Bàn</p>
                               <strong>{getReservationTableNames(res).join(', ') || 'Chưa gán bàn'}</strong>
@@ -753,7 +753,7 @@ export default function AdminReservationManagement({ currentUser }) {
                           <div className="admin-res-detail-actions">
                             <button className="admin-res-btn admin-res-btn-secondary" onClick={() => setDetailModal({ open: true, reservation: res })}>Xem chi tiết</button>
                             {!TERMINAL_STATUSES.has(res.reservationStatus) && (
-                              <button className="admin-res-btn admin-res-btn-primary" onClick={() => setStatusModal({ open: true, reservation: res })}>Đổi trạng thái</button>
+                              <button className="admin-res-btn admin-res-btn-primary" style={{ background: cardBg, color: cardText, borderColor: cardBorder }} onClick={() => setStatusModal({ open: true, reservation: res })}>Đổi trạng thái</button>
                             )}
                           </div>
                         </div>

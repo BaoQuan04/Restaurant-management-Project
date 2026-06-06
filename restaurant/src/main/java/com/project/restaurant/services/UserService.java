@@ -18,6 +18,9 @@ public interface UserService {
 
     UserEntity partialUpdate(UserEntity userEntity);
 
+    // Admin-only: cập nhật thông tin user bất kỳ theo userId
+    UserEntity partialUpdateByAdmin(UUID userId, UserEntity userEntity);
+
     void delete(UUID userId);
 
     UserEntity getMyInfo();

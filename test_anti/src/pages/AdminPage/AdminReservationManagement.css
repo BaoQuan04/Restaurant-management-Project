@@ -429,6 +429,7 @@
   display: grid;
   gap: 8px;
   margin-bottom: 18px;
+  max-height: 520px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #c8dece #f0f7f2;
@@ -567,8 +568,6 @@
   display: grid;
   place-items: center;
   border-radius: 8px;
-  background: #21833a;
-  color: #ffffff;
 }
 
 .admin-res-detail-top p,

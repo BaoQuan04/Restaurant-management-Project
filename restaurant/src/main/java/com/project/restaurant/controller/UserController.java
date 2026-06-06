@@ -1,6 +1,7 @@
 package com.project.restaurant.controller;
 
 import com.project.restaurant.domain.dto.UserDto;
+import com.project.restaurant.domain.dto.request.ChangePasswordRequest;
 import com.project.restaurant.domain.dto.response.ApiResponse;
 import com.project.restaurant.domain.entities.UserEntity;
 import com.project.restaurant.domain.enumEntity.UserRole;
@@ -161,6 +162,21 @@ public class UserController {
 //        return new ResponseEntity<>(HttpStatus.NO_CONTENT);
 //    }
 
+
+    // User tự đổi mật khẩu — phải verify mật khẩu cũ
+    @PreAuthorize("hasAnyRole('ADMIN','CUSTOMER')")
+    @PostMapping(path = "/users/change-password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            @RequestBody @Valid ChangePasswordRequest request
+    ) {
+        userService.changePassword(request.getOldPassword(), request.getNewPassword());
+        return ResponseEntity.ok(
+                ApiResponse.<Void>builder()
+                        .code(ErrorCode.SUCCESS.getCode())
+                        .message("Đổi mật khẩu thành công")
+                        .build()
+        );
+    }
 
     //==================================UTIL=======================
 

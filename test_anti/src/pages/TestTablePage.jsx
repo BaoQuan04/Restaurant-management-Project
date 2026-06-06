@@ -1,3 +1,8 @@
+// ⚠️  TEMPLATE METHOD PATTERN — KILL SWITCH
+// Đặt thành false để tắt hoàn toàn, hệ thống cũ sẽ chạy như bình thường.
+// Đặt thành true để dùng endpoint /checkout/v2 (Template Method BE).
+const USE_TEMPLATE_METHOD = true;
+
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
@@ -372,6 +377,23 @@ export default function TestTablePage() {
     } finally { setMomoLoading(false); }
   };
 
+  // ⚠️  KILL SWITCH: Nếu USE_TEMPLATE_METHOD = false, hàm này không bao giờ được gọi.
+  //     Toàn bộ luồng CASH/MOMO vẫn đi qua handleChangeOrderStatus và handleInitMomo.
+  const handleCheckoutV2 = async (method) => {
+    if (!order?.orderId) return;
+    setOrderLoading(true);
+    try {
+      const result = await api.checkoutV2.checkout(order.orderId, method);
+      if (method === 'MOMO' && result?.payUrl) setMomoUrl(result.payUrl);
+      const refreshed = await api.orders.getById(order.orderId);
+      setOrder(refreshed);
+      if (refreshed.orderStatus === 'PAID') await loadReservationAndTable();
+      showToast(result?.message || 'Thanh toán thành công', 'success');
+    } catch (err) {
+      showToast(err.message || 'Thanh toán thất bại (Template Method)');
+    } finally { setOrderLoading(false); }
+  };
+
   const handleRefreshOrder = async () => {
     if (!order?.orderId) return;
     try {
@@ -694,11 +716,23 @@ export default function TestTablePage() {
                             </div>
                             <div className="tt-actions">
                               {payMethod === 'CASH' ? (
-                                <button className="tt-btn primary" onClick={() => handleChangeOrderStatus('PAID')} disabled={orderLoading}>
+                                // Nếu USE_TEMPLATE_METHOD = true → gọi /checkout/v2?method=CASH
+                                // Nếu = false              → gọi changeStatus PAID như cũ
+                                <button className="tt-btn primary" onClick={() =>
+                                  USE_TEMPLATE_METHOD
+                                    ? handleCheckoutV2('CASH')
+                                    : handleChangeOrderStatus('PAID')
+                                } disabled={orderLoading}>
                                   {orderLoading ? <span className="tt-spin" /> : null} Thanh toán tiền mặt
                                 </button>
                               ) : (
-                                <button className="tt-btn momo" onClick={handleInitMomo} disabled={momoLoading || orderLoading}>
+                                // Nếu USE_TEMPLATE_METHOD = true → gọi /checkout/v2?method=MOMO
+                                // Nếu = false              → gọi handleInitMomo như cũ
+                                <button className="tt-btn momo" onClick={() =>
+                                  USE_TEMPLATE_METHOD
+                                    ? handleCheckoutV2('MOMO')
+                                    : handleInitMomo()
+                                } disabled={momoLoading || orderLoading}>
                                   {momoLoading ? <span className="tt-spin" /> : null} Tạo link MoMo
                                 </button>
                               )}

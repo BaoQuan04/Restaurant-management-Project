@@ -3,6 +3,161 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-07 #20] – Fix UX: ẩn/hiện mật khẩu confirm + đổi icon toast
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/ProfilePage.jsx`
+- **Thêm** state `showConfirm` cho field "Xác nhận mật khẩu mới" trong `EditProfileModal`
+- **Bọc** field confirm trong `.prof-pw-wrap` + thêm nút toggle ẩn/hiện tương tự 2 field trên
+- **Đổi icon** nút toggle của cả 3 field mật khẩu từ emoji (`🙈` / `👁`) → SVG giống `LoginPanel.jsx`:
+  - Mắt mở (eye open): `<path d="M1 12s4-8 11-8..."/>` + `<circle cx="12" cy="12" r="3"/>`
+  - Mắt gạch chéo (eye-off): 2 `<path>` + `<line x1="1" y1="1" x2="23" y2="23"/>`
+
+#### `test_anti/src/components/Toast.jsx`
+- **Xóa** `<span className="toast-icon">` chứa ký tự `✕` / `✓` / `⚠` khỏi render
+- Toast giờ chỉ hiển thị text và nút đóng, không còn icon phía trước
+
+---
+
+## [2026-06-07 #19] — Fix lỗi khởi động CheckoutControllerV2 + Thêm chức năng đổi mật khẩu (user tự đổi)
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/pattern/payment/CheckoutControllerV2.java`
+- **Fix** lỗi `UnsatisfiedDependencyException`: Spring Boot không thể inject `OrderCheckoutTemplate` vì có 2 bean (`cashCheckoutProcessor`, `momoCheckoutProcessor`)
+- **Nguyên nhân gốc:** `@RequiredArgsConstructor` (Lombok) sinh constructor tự động nhưng không copy `@Qualifier` từ field sang constructor parameter — Spring 6.1+ yêu cầu `@Qualifier` phải nằm trực tiếp trên constructor parameter
+- **Fix:** Bỏ `@RequiredArgsConstructor`, viết constructor tay với `@Qualifier("cashCheckoutProcessor")` và `@Qualifier("momoCheckoutProcessor")` trên từng parameter
+
+#### `restaurant/src/main/java/com/project/restaurant/exception/ErrorCode.java`
+- **Thêm** `WRONG_PASSWORD(1020, "Current password is incorrect")` — mật khẩu hiện tại không đúng
+- **Thêm** `NEW_PASSWORD_SAME(1021, "New password must be different from current password")` — mật khẩu mới trùng cũ
+
+#### `restaurant/src/main/java/com/project/restaurant/domain/dto/request/ChangePasswordRequest.java` *(file mới)*
+- DTO nhận request đổi mật khẩu: `oldPassword` (NotBlank) + `newPassword` (NotBlank, min 8 ký tự)
+
+#### `restaurant/src/main/java/com/project/restaurant/services/UserService.java`
+- **Thêm** method signature `void changePassword(String oldPassword, String newPassword)`
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/UserServiceImpl.java`
+- **Thêm** `changePassword()` với 3 bước kiểm tra:
+  1. Tìm user qua `SecurityContextHolder` (dùng JWT)
+  2. `passwordEncoder.matches(oldPassword, user.getPassword())` — sai → throw `WRONG_PASSWORD`
+  3. `passwordEncoder.matches(newPassword, user.getPassword())` — trùng cũ → throw `NEW_PASSWORD_SAME`
+  4. Hash mật khẩu mới và lưu
+- `@PreAuthorize("hasAnyRole('ADMIN','CUSTOMER')")` — yêu cầu đăng nhập
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/UserController.java`
+- **Thêm** import `ChangePasswordRequest`
+- **Thêm** endpoint `POST /users/change-password` (ADMIN/CUSTOMER) — gọi `userService.changePassword()`
+- Trả về `ApiResponse<Void>` với message "Đổi mật khẩu thành công"
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/apiService.js`
+- **Thêm** `users.changePassword(oldPassword, newPassword)` → `POST /users/change-password { oldPassword, newPassword }`
+
+#### `test_anti/src/pages/ProfilePage.jsx`
+- **Gộp** phần đổi mật khẩu trực tiếp vào `EditProfileModal` (thay vì tạo modal riêng):
+  - **Thêm** divider "Đổi mật khẩu" phân tách với phần thông tin cá nhân
+  - **Thêm** 3 field mới: `oldPassword`, `newPassword`, `confirmPw` — kèm nút 👁 ẩn/hiện cho 2 field đầu
+  - **Logic:** nếu cả 3 field đều trống → chỉ lưu hồ sơ, không gọi API đổi mật khẩu; nếu có điền → validate rồi gọi `changePassword` sau khi lưu profile thành công
+  - **Validate phía client:** mật khẩu mới ≥ 8 ký tự, xác nhận khớp, mật khẩu cũ không được trống khi muốn đổi
+  - **Map lỗi** từ tiếng Anh (BE) sang tiếng Việt thân thiện
+
+#### `test_anti/src/pages/ProfilePage.css`
+- **Thêm** `.prof-section-divider` — dòng phân cách có label, font nhỏ uppercase
+- **Thêm** `.prof-pw-wrap` — container `position: relative` cho input + nút toggle ẩn/hiện
+- **Thêm** `.prof-pw-toggle` — nút 👁 absolute bên phải input
+
+### Luồng đổi mật khẩu
+
+| Bước | Mô tả |
+|---|---|
+| User mở "Chỉnh sửa hồ sơ" | Modal hiện cả phần thông tin lẫn phần đổi mật khẩu |
+| Để trống 3 field mật khẩu | Chỉ lưu displayName/email/phone, không đổi mật khẩu |
+| Điền đủ 3 field | Validate → `POST /users` (profile) → `POST /users/change-password` |
+| Mật khẩu cũ sai | BE trả `WRONG_PASSWORD` → FE hiện "Mật khẩu hiện tại không đúng." |
+| Mật khẩu mới trùng cũ | BE trả `NEW_PASSWORD_SAME` → FE hiện "Mật khẩu mới phải khác mật khẩu hiện tại." |
+
+---
+
+## [2026-06-07 #17] — Áp dụng Template Method Pattern vào luồng thanh toán
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/pattern/payment/` *(package mới, 5 files)*
+- **Tạo mới** toàn bộ package `com.project.restaurant.pattern.payment` — hoàn toàn tách biệt, **không sửa bất kỳ file gốc nào**
+
+##### `OrderCheckoutTemplate.java` *(Abstract class — cốt lõi)*
+- Định nghĩa bộ khung `processCheckout()` được đánh dấu `final` — class con không thể đảo thứ tự bước
+- **Bước 1** `loadAndValidateOrder()` — load order, kiểm tra status phải là `PREPARE` (CHUNG)
+- **Bước 2** `fetchPendingTransaction()` — lấy transaction PENDING gần nhất (CHUNG)
+- **Bước 3** `executePayment()` — **abstract**, class con bắt buộc implement (KHÁC BIỆT)
+- **Bước 4** `save order + transaction` — sau khi thanh toán khởi tạo xong (CHUNG)
+
+##### `CashCheckoutProcessor.java` *(Concrete — tiền mặt)*
+- `@Service("cashCheckoutProcessor")` — được inject qua `@Qualifier` trong controller
+- `executePayment()`: set order → `PAID`, transaction → `SUCCESS` + thời gian, giải phóng bàn (`AVAILABLE`), mở cờ `validToOrder = true`
+
+##### `MomoCheckoutProcessor.java` *(Concrete — MoMo)*
+- `@Service("momoCheckoutProcessor")`
+- `executePayment()`: gọi API MoMo lấy `payUrl`, set order → `AWAITING_PAYMENT`, ghi `momoRequestId` vào transaction
+- Dùng lại thuật toán HMAC-SHA256 từ `MomoPaymentServiceImpl` (copy, không import)
+
+##### `CheckoutControllerV2.java` *(Controller mới)*
+- Endpoint: `POST /checkout/v2?orderId={uuid}&method=CASH|MOMO`
+- Chọn processor qua `switch(method)` + `@Qualifier`
+- **Kill switch BE:** comment `@RestController` → Spring không đăng ký route → hệ thống cũ chạy bình thường
+
+##### `CheckoutResult.java` *(DTO)*
+- Fields: `orderId`, `paymentMethod`, `message`, `payUrl` (null với CASH), `totalAmount`
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/apiService.js`
+- **Thêm** nhóm `checkoutV2`:
+  ```js
+  checkoutV2: {
+    checkout: (orderId, method) =>
+      request('POST', `/checkout/v2?orderId=${orderId}&method=${method}`),
+  }
+  ```
+- **Thêm** `checkoutV2` vào export `api`
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Thêm** kill switch ở dòng đầu file:
+  ```js
+  const USE_TEMPLATE_METHOD = true; // false → fallback về luồng cũ
+  ```
+- **Thêm** hàm `handleCheckoutV2(method)` sau `handleInitMomo`:
+  - Gọi `api.checkoutV2.checkout(orderId, method)`
+  - MOMO: lưu `payUrl` vào state
+  - Refresh order sau đó, nếu `PAID` → reload reservation
+  - Toast thành công / thất bại
+- **Sửa** nút "Thanh toán tiền mặt" — rẽ nhánh qua kill switch:
+  - `true` → `handleCheckoutV2('CASH')`
+  - `false` → `handleChangeOrderStatus('PAID')` (cũ)
+- **Sửa** nút "Tạo link MoMo" — rẽ nhánh qua kill switch:
+  - `true` → `handleCheckoutV2('MOMO')`
+  - `false` → `handleInitMomo()` (cũ)
+
+### Luồng Template Method so với luồng cũ
+
+| Hành động | Luồng cũ | Template Method (`/checkout/v2`) |
+|---|---|---|
+| Thanh toán tiền mặt | `PATCH /orders/{id}/changeStatus {PAID}` | `POST /checkout/v2?method=CASH` |
+| Khởi tạo MoMo | `POST /payment/momo/initiate` | `POST /checkout/v2?method=MOMO` |
+| Bước validate order | nằm rải rác trong `OrderServiceImpl` | `loadAndValidateOrder()` — tập trung trong abstract class |
+| Thêm phương thức mới (ZaloPay…) | phải sửa `OrderServiceImpl` | tạo class mới extend `OrderCheckoutTemplate` |
+
+### Kill switch — tắt an toàn
+- **BE:** comment `@RestController` trong `CheckoutControllerV2.java` → route không được đăng ký
+- **FE:** đổi `USE_TEMPLATE_METHOD = false` → 2 nút CASH/MOMO tự động fallback về luồng cũ
+- Không có file gốc nào bị ảnh hưởng khi tắt
+
+---
+
 ## [2026-06-07 #16] — Fix MoMo: HMAC-SHA256 null key + redirect về trang đặt món sau thanh toán
 
 ### Backend (`restaurant/`)

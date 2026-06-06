@@ -138,6 +138,26 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('ADMIN','CUSTOMER')")
+    public void changePassword(String oldPassword, String newPassword) {
+        String userName = SecurityContextHolder.getContext().getAuthentication().getName();
+        UserEntity user = userRepository.findByUserName(userName);
+
+        if (user == null) {
+            throw new AppException(ErrorCode.USER_NOT_EXISTED);
+        }
+        if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
+            throw new AppException(ErrorCode.WRONG_PASSWORD);
+        }
+        if (passwordEncoder.matches(newPassword, user.getPassword())) {
+            throw new AppException(ErrorCode.NEW_PASSWORD_SAME);
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+    }
+
+    @Override
     public void delete(UUID userId) {
 
         if(!userRepository.existsById(userId)){

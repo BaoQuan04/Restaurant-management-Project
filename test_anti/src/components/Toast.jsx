@@ -29,11 +29,6 @@ export default function Toast({ message, type = 'error', duration = 3500, onClos
 
   return (
     <div className={`toast toast-${type}`} role="alert">
-      <span className="toast-icon">
-        {type === 'error'   && '✕'}
-        {type === 'success' && '✓'}
-        {type === 'warning' && '⚠'}
-      </span>
       <span className="toast-text">{resolveMessage(message)}</span>
       <button className="toast-close" onClick={onClose}>✕</button>
     </div>

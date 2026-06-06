@@ -21,6 +21,8 @@ public interface UserService {
     // Admin-only: cập nhật thông tin user bất kỳ theo userId
     UserEntity partialUpdateByAdmin(UUID userId, UserEntity userEntity);
 
+    void changePassword(String oldPassword, String newPassword);
+
     void delete(UUID userId);
 
     UserEntity getMyInfo();

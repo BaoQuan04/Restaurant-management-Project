@@ -34,6 +34,8 @@ public enum ErrorCode {
     CANNOT_ORDER(1017, "User cannot place an order", HttpStatus.BAD_REQUEST),
     EMAIL_EXISTED(1018, "Email already in use", HttpStatus.BAD_REQUEST),
     PHONE_EXISTED(1019, "Phone number already in use", HttpStatus.BAD_REQUEST),
+    WRONG_PASSWORD(1020, "Current password is incorrect", HttpStatus.BAD_REQUEST),
+    NEW_PASSWORD_SAME(1021, "New password must be different from current password", HttpStatus.BAD_REQUEST),
 
 
     //===================CATEGORY======================

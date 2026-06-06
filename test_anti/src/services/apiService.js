@@ -319,6 +319,10 @@ const users = {
 
   /** Lấy danh sách tất cả user (cần ADMIN) */
   getAll: () => request('GET', '/users'),
+
+  /** Đổi mật khẩu — phải cung cấp mật khẩu hiện tại để xác nhận */
+  changePassword: (oldPassword, newPassword) =>
+    request('POST', '/users/change-password', { oldPassword, newPassword }),
 };
 
 // ─────────────────────────────────────────────────────
@@ -390,6 +394,15 @@ const orderItems = {
 };
 
 // ─────────────────────────────────────────────────────
+//  CHECKOUT V2 — Template Method Pattern
+// ─────────────────────────────────────────────────────
+const checkoutV2 = {
+  /** POST /checkout/v2?orderId=...&method=CASH|MOMO */
+  checkout: (orderId, method) =>
+    request('POST', `/checkout/v2?orderId=${orderId}&method=${method}`),
+};
+
+// ─────────────────────────────────────────────────────
 //  PAYMENT
 // ─────────────────────────────────────────────────────
 const payment = {
@@ -422,5 +435,5 @@ const uploads = {
 // ─────────────────────────────────────────────────────
 //  EXPORT
 // ─────────────────────────────────────────────────────
-const api = { auth, categories, products, reviews, ingredients, orders, orderItems, users, reservations, tables, transactions, payment, uploads };
+const api = { auth, categories, products, reviews, ingredients, orders, orderItems, users, reservations, tables, transactions, payment, checkoutV2, uploads };
 export default api;

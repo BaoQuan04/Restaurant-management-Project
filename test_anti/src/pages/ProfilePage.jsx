@@ -75,24 +75,67 @@ function ReservationIcon({ status }) {
   );
 }
 
-/* ─── Edit Profile Modal ─── */
+/* ─── Edit Profile Modal (gộp đổi mật khẩu) ─── */
 function EditProfileModal({ user, onClose, onSaved }) {
   const [displayName, setDisplayName] = useState(user?.displayName || '');
-  const [email, setEmail] = useState(user?.email || '');
-  const [phone, setPhone] = useState(user?.phone || '');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [email, setEmail]             = useState(user?.email || '');
+  const [phone, setPhone]             = useState(user?.phone || '');
+
+  // Phần đổi mật khẩu — chỉ gửi khi user điền vào
+  const [oldPassword, setOldPassword]   = useState('');
+  const [newPassword, setNewPassword]   = useState('');
+  const [confirmPw, setConfirmPw]       = useState('');
+  const [showOld, setShowOld]           = useState(false);
+  const [showNew, setShowNew]           = useState(false);
+  const [showConfirm, setShowConfirm]   = useState(false);
+
+  const [saving, setSaving]   = useState(false);
+  const [error, setError]     = useState('');
+
+  const PW_ERROR_MAP = {
+    'Current password is incorrect': 'Mật khẩu hiện tại không đúng.',
+    'New password must be different': 'Mật khẩu mới phải khác mật khẩu hiện tại.',
+    'at least 8': 'Mật khẩu mới phải có ít nhất 8 ký tự.',
+  };
+  const sanitizePwError = (msg = '') => {
+    for (const [key, val] of Object.entries(PW_ERROR_MAP)) {
+      if (msg.includes(key)) return val;
+    }
+    return msg.length > 120 ? 'Đổi mật khẩu thất bại.' : msg;
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
-    setSaving(true);
     setError('');
+
+    // Validate mật khẩu nếu user có điền
+    const wantsChangePw = oldPassword || newPassword || confirmPw;
+    if (wantsChangePw) {
+      if (!oldPassword) { setError('Vui lòng nhập mật khẩu hiện tại.'); return; }
+      if (newPassword.length < 8) { setError('Mật khẩu mới phải có ít nhất 8 ký tự.'); return; }
+      if (newPassword !== confirmPw) { setError('Xác nhận mật khẩu không khớp.'); return; }
+    }
+
+    setSaving(true);
     try {
+      // Cập nhật thông tin hồ sơ
       const updated = await api.users.update({ displayName, email, phone });
       onSaved(updated);
+
+      // Đổi mật khẩu nếu cần (gọi riêng sau khi profile đã lưu)
+      if (wantsChangePw) {
+        await api.users.changePassword(oldPassword, newPassword);
+      }
+
       onClose();
     } catch (err) {
-      setError(err.message || 'Lưu thất bại');
+      // Phân biệt lỗi profile vs lỗi mật khẩu
+      const msg = err.message || '';
+      setError(
+        msg.includes('password') || msg.includes('Password')
+          ? sanitizePwError(msg)
+          : msg || 'Lưu thất bại'
+      );
     } finally {
       setSaving(false);
     }
@@ -106,6 +149,7 @@ function EditProfileModal({ user, onClose, onSaved }) {
           <button className="prof-modal-close" onClick={onClose}>✕</button>
         </div>
         <form className="prof-modal-body" onSubmit={handleSave}>
+          {/* ── Thông tin cá nhân ── */}
           <div className="prof-field">
             <label>Tên hiển thị</label>
             <input
@@ -133,6 +177,79 @@ function EditProfileModal({ user, onClose, onSaved }) {
               placeholder="090 123 4567"
             />
           </div>
+
+          {/* ── Đổi mật khẩu (tùy chọn) ── */}
+          <div className="prof-section-divider">Đổi mật khẩu <span>(để trống nếu không muốn đổi)</span></div>
+          <div className="prof-field">
+            <label>Mật khẩu hiện tại</label>
+            <div className="prof-pw-wrap">
+              <input
+                type={showOld ? 'text' : 'password'}
+                value={oldPassword}
+                onChange={(e) => setOldPassword(e.target.value)}
+                placeholder="Nhập mật khẩu hiện tại"
+                autoComplete="current-password"
+              />
+              <button type="button" className="prof-pw-toggle" onClick={() => setShowOld(v => !v)}>
+                {showOld ? (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><line x1="1" y1="1" x2="23" y2="23" />
+                  </svg>
+                ) : (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          </div>
+          <div className="prof-field">
+            <label>Mật khẩu mới</label>
+            <div className="prof-pw-wrap">
+              <input
+                type={showNew ? 'text' : 'password'}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Ít nhất 8 ký tự"
+                autoComplete="new-password"
+              />
+              <button type="button" className="prof-pw-toggle" onClick={() => setShowNew(v => !v)}>
+                {showNew ? (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><line x1="1" y1="1" x2="23" y2="23" />
+                  </svg>
+                ) : (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          </div>
+          <div className="prof-field">
+            <label>Xác nhận mật khẩu mới</label>
+            <div className="prof-pw-wrap">
+              <input
+                type={showConfirm ? 'text' : 'password'}
+                value={confirmPw}
+                onChange={(e) => setConfirmPw(e.target.value)}
+                placeholder="Nhập lại mật khẩu mới"
+                autoComplete="new-password"
+              />
+              <button type="button" className="prof-pw-toggle" onClick={() => setShowConfirm(v => !v)}>
+                {showConfirm ? (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><line x1="1" y1="1" x2="23" y2="23" />
+                  </svg>
+                ) : (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          </div>
+
           {error && <p className="prof-modal-error">{error}</p>}
           <div className="prof-modal-actions">
             <button type="button" className="prof-btn-cancel" onClick={onClose}>Hủy</button>

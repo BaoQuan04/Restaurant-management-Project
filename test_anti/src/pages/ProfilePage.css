@@ -597,6 +597,48 @@
 .prof-btn-save:hover { opacity: 0.9; }
 .prof-btn-save:disabled { opacity: 0.6; cursor: not-allowed; }
 
+/* ─── Section divider trong modal ─── */
+.prof-section-divider {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #4b5563;
+  border-top: 1px solid #e5e7eb;
+  padding-top: 14px;
+  margin-top: 4px;
+  margin-bottom: 2px;
+}
+.prof-section-divider span {
+  font-weight: 400;
+  text-transform: none;
+  color: #9ca3af;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+/* ─── Password input với nút ẩn/hiện ─── */
+.prof-pw-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.prof-pw-wrap input {
+  flex: 1;
+  padding-right: 40px;
+}
+.prof-pw-toggle {
+  position: absolute;
+  right: 10px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0;
+  color: #6b7280;
+}
+
 /* ─── Reservation Detail Modal ─── */
 .prof-detail-modal {
   max-width: 520px;

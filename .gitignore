@@ -1,6 +1,7 @@
 restaurant/*
 !restaurant/src/
 !restaurant/src/**
+!restaurant/.env.example
 
 restaurant/src/**/*.properties
 restaurant/src/**/*.yml

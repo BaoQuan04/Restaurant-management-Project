@@ -271,6 +271,12 @@ export default function HomePage() {
           <div style={{ textAlign: 'center', marginBottom: 40 }}>
             <span className="section-eyebrow">What Our Guests Say</span>
             <h2 className="section-title" style={{ marginTop: 8 }}>Guest Experiences</h2>
+            <button className="btn-green-outline" style={{ marginTop: 16, color: '#fff', borderColor: '#fff' }} onClick={() => navigate('/reviews')}>
+              Xem tất cả đánh giá
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
+              </svg>
+            </button>
           </div>
           <div className="reviews-home-grid">
             {loadingReviews

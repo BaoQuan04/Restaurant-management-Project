@@ -394,51 +394,24 @@ function DetailPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
 }
 
 function ReviewsPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
-  const { itemId } = useParams();
   const navigate = useNavigate();
-  const [item, setItem] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([
-      api.products.getById(itemId),
-      api.reviews.getByProduct(itemId),
-    ])
-      .then(([p, r]) => {
-        setItem({ id: p.productId, name: p.name, rating: 4.5, reviewCount: Array.isArray(r) ? r.length : 0 });
-        setReviews(Array.isArray(r) ? r : []);
-      })
-      .catch(() => { })
+    api.reviews.getAll()
+      .then(data => setReviews(Array.isArray(data) ? data : []))
+      .catch(() => {})
       .finally(() => setLoading(false));
-  }, [itemId]);
-
-  if (loading) {
-    return (
-      <>
-        <Navbar currentPage="menu" currentUser={currentUser} onLoginSuccess={onLoginSuccess} onLogout={onLogout} />
-        <div className="no-results" style={{ paddingTop: 80 }}><span>⏳</span><p>Đang tải...</p></div>
-      </>
-    );
-  }
-
-  if (!item) {
-    return (
-      <>
-        <Navbar currentPage="menu" currentUser={currentUser} onLoginSuccess={onLoginSuccess} onLogout={onLogout} />
-        <div className="no-results" style={{ paddingTop: 80 }}><span>😕</span><p>Không tìm thấy món ăn này.</p></div>
-      </>
-    );
-  }
+  }, []);
 
   return (
     <>
-      <Navbar currentPage="menu" currentUser={currentUser} onLoginSuccess={onLoginSuccess} onLogout={onLogout} />
+      <Navbar currentPage="home" currentUser={currentUser} onLoginSuccess={onLoginSuccess} onLogout={onLogout} />
       <AllReviews
-        item={item}
         reviews={reviews}
-        onBack={() => navigate('/menu')}
-        onBackToDetail={() => navigate(`/menu/${itemId}`)}
+        loading={loading}
+        onBack={() => navigate('/')}
       />
       <CartFloating cart={cart} />
       {cart.cartOpen && <Cart items={cart.cartItems} onClose={() => cart.setCartOpen(false)} onRemove={cart.removeFromCart} onClear={cart.clearCart} onOrder={cart.placeOrder} onQtyChange={cart.changeQty} tables={cart.allTables} selectedTableId={cart.selectedTableId} onTableChange={cart.setSelectedTableId} />}
@@ -573,7 +546,7 @@ export default function App() {
         <Route path="/" element={<HomePageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
         <Route path="/menu" element={<MenuPageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
         <Route path="/menu/:itemId" element={<DetailPageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
-        <Route path="/menu/:itemId/reviews" element={<ReviewsPageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
+        <Route path="/reviews" element={<ReviewsPageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
         <Route path="/reservation" element={<ReservationPageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
         <Route path="/profile" element={<ProfilePageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
         <Route path="/table/:tableName" element={<TestTablePage />} />

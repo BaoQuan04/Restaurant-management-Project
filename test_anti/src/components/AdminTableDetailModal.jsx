@@ -39,8 +39,12 @@ const STATUS_CONFIG = {
 };
 
 /* ─── Helpers ─── */
+function localDateStr(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
 function todayStr() {
-  return new Date().toISOString().split('T')[0];
+  return localDateStr(new Date());
 }
 
 function formatDateVN(dateStr) {
@@ -60,7 +64,7 @@ function getNowPx() {
 
 function dateOf(dateStr) {
   if (!dateStr) return '';
-  return new Date(dateStr).toISOString().split('T')[0];
+  return localDateStr(new Date(dateStr));
 }
 
 function hourOf(dateStr) {
@@ -170,7 +174,7 @@ export default function AdminTableDetailModal({
   const navigateDate = (delta) => {
     const d = new Date(date + 'T00:00:00');
     d.setDate(d.getDate() + delta);
-    setDate(d.toISOString().split('T')[0]);
+    setDate(localDateStr(d));
   };
 
   const handleBook = async (e) => {

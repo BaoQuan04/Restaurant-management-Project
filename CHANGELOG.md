@@ -3,6 +3,38 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-05 #7] — Trang AllReviews chuyển thành đánh giá quán + fix timezone nút chuyển ngày Admin
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AllReviews.jsx`
+- **Refactor** toàn bộ thành trang đánh giá quán (không còn gắn với món ăn cụ thể)
+- **Xóa** props `item`, `onBackToDetail`, nút "Helpful" (không phù hợp với review quán)
+- **Cập nhật** `mapReview()`: đọc đúng field từ BE — `r.userDto` (thay vì `r.user`), `r.reviewId`, `r.rating`, `r.comment`, `r.title`
+- **Breadcrumb** đổi thành: Trang chủ › Đánh giá
+- **Việt hóa** toàn bộ: "ĐÁNH GIÁ TRUNG BÌNH", "Dựa trên X đánh giá", "Xem thêm đánh giá", "Sắp xếp", "Lọc", v.v.
+- **Thêm** prop `loading` — hiển thị trạng thái tải khi fetch
+- **Sort options** đổi thành: Mới nhất / Điểm cao nhất / Điểm thấp nhất
+
+#### `test_anti/src/App.jsx`
+- **Refactor** `ReviewsPageRoute`: bỏ fetch product reviews (`api.reviews.getByProduct`) → fetch `api.reviews.getAll()` (review quán)
+- **Đổi route** từ `/menu/:itemId/reviews` → `/reviews` (standalone page)
+- **Truyền** `reviews`, `loading`, `onBack={() => navigate('/')}` vào `<AllReviews>`
+
+#### `test_anti/src/pages/HomePage.jsx`
+- **Thêm** nút **"Xem tất cả đánh giá →"** trong section Guest Reviews, nằm dưới tiêu đề
+- **Style** `color: '#fff', borderColor: '#fff'` để tương phản với nền xanh tối của section
+
+#### `test_anti/src/components/AdminTableDetailModal.jsx`
+- **Fix timezone bug** — nút `‹ ›` chuyển ngày trên sơ đồ bàn Admin trả về ngày sai ở UTC+7
+- **Thêm** helper `localDateStr(d)` — format ngày theo giờ địa phương (y hệt `TableBookingModal.jsx`)
+- **Sửa** `todayStr()`: `new Date().toISOString().split('T')[0]` → `localDateStr(new Date())`
+- **Sửa** `dateOf(dateStr)`: `new Date(dateStr).toISOString()...` → `localDateStr(new Date(dateStr))`
+- **Sửa** `navigateDate(delta)`: `d.toISOString().split('T')[0]` → `localDateStr(d)`
+- **Nguyên nhân gốc:** `toISOString()` trả về UTC — ở UTC+7, nửa đêm local = 17:00 ngày hôm trước theo UTC → chuyển ngày +1 thực ra cho ra cùng ngày hoặc lùi 1 ngày
+
+---
+
 ## [2026-06-05 #5] — Xóa unit controller tests
 
 ### Testing (`restaurant/src/test/`)

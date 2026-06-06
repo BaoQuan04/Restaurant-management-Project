@@ -8,7 +8,7 @@
  *   const products = await api.products.getAll();
  */
 
-const BASE = '/api';
+const BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 /** Lấy JWT token từ localStorage (sau khi đăng nhập) */
 function getToken() {

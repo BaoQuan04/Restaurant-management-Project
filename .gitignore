@@ -25,6 +25,7 @@ test_anti/*
 !test_anti/vite.config.js
 !test_anti/index.html
 !test_anti/eslint.config.js
+!test_anti/vercel.json
 *.md
 !CHANGELOG.md
 !FLOW.md

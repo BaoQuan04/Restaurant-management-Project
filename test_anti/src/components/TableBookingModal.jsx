@@ -187,6 +187,12 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
   const myHeightPx = (myEnd - myStart) * PX_PER_HOUR;
   const endTime = addHours(time, duration);
 
+  const hasConflict = bookings.some((b) => {
+    const bStart = parseTime(b.start);
+    const bEnd   = parseTime(b.end);
+    return myStart < bEnd && myEnd > bStart;
+  });
+
   const handleConfirm = async (e) => {
     e.preventDefault();
     if (!name || !phone) return;
@@ -474,13 +480,20 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
                 );
               })()}
 
+              {/* Conflict warning */}
+              {hasConflict && (
+                <p className="tbm-submit-error">
+                  Khung giờ trùng với lịch đặt bàn khác, vui lòng chọn lại.
+                </p>
+              )}
+
               {/* Error message */}
               {submitError && (
                 <p className="tbm-submit-error">{submitError}</p>
               )}
 
               {/* Confirm */}
-              <button type="submit" className="tbm-confirm-btn" disabled={submitting}>
+              <button type="submit" className="tbm-confirm-btn" disabled={submitting || hasConflict}>
                 {submitting ? 'Đang xử lý...' : 'Xác nhận đặt bàn'}
               </button>
 

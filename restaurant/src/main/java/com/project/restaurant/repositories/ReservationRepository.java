@@ -54,22 +54,8 @@ public interface ReservationRepository extends JpaRepository<ReservationEntity, 
                 @Param("tableIds") List<UUID> tableIds,
                 @Param("status") ReservationStatus status);
 
-        /**
-         * Lấy reservation của user có phân trang, sắp xếp mới nhất trước.
-         * Nếu startOfDay/endOfDay null → không lọc theo ngày (lấy tất cả).
-         * Dùng cho GET /reservations/my?page=&size=&date= của customer.
-         */
-        /**
-         * Không có ORDER BY cứng — thứ tự do Pageable.sort quyết định.
-         * Gọi với PageRequest.of(page, size, Sort.by(direction, "startTime")).
-         */
-        @Query("SELECT r FROM ReservationEntity r " +
-                "WHERE r.user.userName = :userName " +
-                "AND (:startOfDay IS NULL OR r.startTime >= :startOfDay) " +
-                "AND (:endOfDay IS NULL OR r.startTime < :endOfDay)")
+        @Query("SELECT r FROM ReservationEntity r WHERE r.user.userName = :userName")
         Page<ReservationEntity> findByUserNamePaged(
                 @Param("userName") String userName,
-                @Param("startOfDay") LocalDateTime startOfDay,
-                @Param("endOfDay") LocalDateTime endOfDay,
                 Pageable pageable);
 }

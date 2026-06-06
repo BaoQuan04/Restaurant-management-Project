@@ -87,26 +87,14 @@ public class ReservationController {
                 , HttpStatus.OK);
     }
 
-    /**
-     * GET /reservations/my?page=0&size=10&date=2026-06-02
-     * date là optional; không truyền hoặc để trống = lấy tất cả (chỉ phân trang).
-     * Trả về Page<ReservationDto> để FE lấy totalPages, totalElements, content.
-     */
-    /**
-     * GET /reservations/my?page=0&size=10&date=2026-06-02&sort=desc
-     * sort: "desc" = mới nhất trước (default), "asc" = cũ nhất trước.
-     */
     @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
     @GetMapping("/reservations/my")
     public ResponseEntity<ApiResponse<Page<ReservationDto>>> getMyReservations(
             @RequestParam(defaultValue = "0")    int page,
             @RequestParam(defaultValue = "10")   int size,
-            @RequestParam(required = false)      String date,
             @RequestParam(defaultValue = "desc") String sort
     ) {
-        LocalDate localDate = (date != null && !date.isBlank()) ? LocalDate.parse(date) : null;
-
-        Page<ReservationEntity> resultPage = reservationService.getMyReservationsPaged(page, size, localDate, sort);
+        Page<ReservationEntity> resultPage = reservationService.getMyReservationsPaged(page, size, sort);
 
         Page<ReservationDto> dtoPage = resultPage.map(reservationMapper::mapTo);
 

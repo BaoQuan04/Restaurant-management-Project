@@ -510,7 +510,7 @@ export default function ProfilePage() {
   useEffect(() => {
     if (activeTab !== 'history') return;
     setLoadingRes(true);
-    api.reservations.getMyReservations(currentPage, 10, '', sortDir)
+    api.reservations.getMyReservations(currentPage, 10, sortDir)
       .then((pageData) => {
         const sortList = (list) => [...list].sort((a, b) => {
           const tA = new Date(a.startTime).getTime();

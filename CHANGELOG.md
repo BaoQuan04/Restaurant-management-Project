@@ -3,6 +3,160 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-06 #4] — Màu card reservation khớp màu bàn + Check conflict bên user
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Thay** bộ màu header card reservation bằng đúng màu bàn trên sơ đồ:
+  - STANDARD (N-xx): nền `#2E7D32` xanh đậm, chữ trắng
+  - SPECIAL (S-xx): nền `#43A047` xanh vừa, chữ trắng
+  - VIP (V-xx): nền `#FFC107` vàng, chữ đen `#222`
+- **Màu cố định** — không phân biệt card đang mở hay đóng; border card cũng theo loại bàn (`#1b5e20` / `#2e7d32` / `#f9a800`)
+- **Hover** dùng `filter: brightness(0.93)` thay vì hardcode màu cụ thể
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.css`
+- **Xoá** rule `.admin-res-booking-card.active .admin-res-card-header { background: #21833a; color: #ffffff }` — background nay set qua inline style
+- **Sửa** `.admin-res-card-meta`: dùng `color: inherit; opacity: 0.85` để chữ sub tự kế thừa màu text của loại bàn
+- **Sửa** hover header: `filter: brightness(0.93)` thay `background: #e8f5ec`
+
+#### `test_anti/src/components/AdminTableDetailModal.jsx`
+- **Sửa** banner cảnh báo conflict: bỏ icon `⚠`, đổi text thành "Khung giờ trùng với lịch đặt bàn khác, vui lòng chọn lại."
+- **Thêm** `disabled={bookLoading || hasConflict}` vào nút "Xác nhận đặt bàn" — không cho submit khi đang có conflict
+
+#### `test_anti/src/components/TableBookingModal.jsx`
+- **Thêm** `hasConflict` — kiểm tra slot người dùng chọn có đè lên booking active (PENDING/CONFIRMED/ARRIVED) không: `myStart < bEnd && myEnd > bStart`
+- **Thêm** banner cảnh báo "Khung giờ trùng với lịch đặt bàn khác, vui lòng chọn lại." khi `hasConflict = true`
+- **Thêm** `disabled={submitting || hasConflict}` vào nút "Xác nhận đặt bàn"
+- **Trước đây:** bên user không có check conflict — chỉ hiển thị timeline trực quan, backend mới từ chối
+
+---
+
+## [2026-06-06 #3] — Fix UI accordion Admin + Màu card theo loại bàn
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.css`
+- **Xóa** `max-height: 440px` khỏi `.admin-res-card-list` — list card giờ tự co giãn theo nội dung thực tế, không còn khoảng trống trắng phía dưới khi accordion đang mở
+- **Xóa** rule `.admin-res-booking-card .admin-res-mini-icon { position: absolute; top: 22px; right: 14px; }` — rule này đang kéo tất cả icon trong card body lên góc trên phải, gây lỗi hiển thị
+- **Xóa** rule `.admin-res-booking-card:nth-child(even) .admin-res-card-header { background: #fffbea; }` — thay thế bằng màu theo loại bàn
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Thêm** helper `getReservationTableStyle(res)`: đọc `tableName` của bàn đầu tiên trong reservation — prefix `V` → VIP, `S` → SPECIAL, `N` → STANDARD
+- **Thêm** constant `TABLE_STYLE_HEADER_BG`: map loại bàn → màu nền header card
+
+| Loại bàn | Tên bàn | Màu nền |
+|---|---|---|
+| STANDARD | N-01 → N-09 | Xanh lá nhạt `#f4fbf6` |
+| SPECIAL | S-01 → S-05 | Cam nhạt `#fff3e0` |
+| VIP | V-01 → V-06 | Vàng nhạt `#fdfbee` |
+
+- **Áp dụng** `style={{ background: headerBg }}` vào button `.admin-res-card-header` theo loại bàn; khi card đang mở (active) giữ nguyên nền xanh đậm `#21833a`
+
+---
+
+## [2026-06-06 #2] — Việt hóa HomePage + Accordion panel đặt bàn Admin
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/HomePage.jsx`
+- **Đổi theme** toàn bộ từ nhà hàng Việt → nhà hàng Ý (**La Verde Ristorante**)
+- **Việt hóa** 100% text tiếng Anh còn sót lại trên trang
+
+| Khu vực | Trước | Sau |
+|---|---|---|
+| Hero label | `Authentic Vietnamese Cuisine` | `Ẩm Thực Ý Chính Hiệu` |
+| Hero title | `Viet Green Restaurant` | `La Verde Ristorante` |
+| Hero buttons | `View Menu / Reserve Table` | `Xem Thực Đơn / Đặt Bàn Ngay` |
+| Scroll hint | `Scroll to explore` | `Cuộn để khám phá` |
+| Stats | `Years of Experience / Signature Dishes / Happy Customers / Average Rating` | `Năm Kinh Nghiệm / Món Ý Đặc Sắc / Thực Khách Hài Lòng / Đánh Giá Trung Bình` |
+| About eyebrow | `About Us` | `Về Chúng Tôi` |
+| About title | `A Culinary Journey Through Vietnam` | `Hành Trình Ẩm Thực Đến Nước Ý` |
+| Story badge | `Award Winning Chef` | `Đầu Bếp Đạt Giải Thưởng` |
+| Story eyebrow | `Our Story` | `Câu Chuyện Của Chúng Tôi` |
+| Story chef | `Nguyễn Văn Phúc (Việt Nam)` | `Marco Rossi (Rome & Florence)` |
+| Story features | `Farm-to-table / natural broths / no MSG` | `Nguyên liệu nhập từ Ý / lò nướng củi / không chất bảo quản` |
+| Signature eyebrow | `Our Specialties` | `Món Đặc Biệt` |
+| Signature title | `Signature Selection` | `Tinh Hoa Ẩm Thực Ý` |
+| Reviews eyebrow | `What Our Guests Say` | `Thực Khách Nói Gì` |
+| Reviews title | `Guest Experiences` | `Cảm Nhận Của Thực Khách` |
+| CTA title | `Ready for an Authentic Vietnamese Experience?` | `Sẵn Sàng Cho Một Trải Nghiệm Ẩm Thực Ý Chính Hiệu?` |
+| CTA buttons | `Order Now / Make a Reservation` | `Đặt Món Ngay / Đặt Bàn Trước` |
+| Footer logo | `🌿 Viet Green` | `🍕 La Verde` |
+| Footer tagline | `Authentic Vietnamese cuisine from the heart of Hanoi` | `Ẩm thực Ý chính hiệu giữa lòng Hà Nội` |
+| Footer nav header | `Navigate` | `Điều Hướng` |
+| Footer contact | `Contact` | `Liên Hệ` |
+| Footer contact details | Địa chỉ/email Viet Green | `18 Tràng Tiền / hello@laverde.vn` |
+| Footer reserve | `Reserve a Table / Reserve Now` | `Đặt Bàn Trước / Đặt Bàn Ngay` |
+| Footer copyright | `© 2026 Viet Green Restaurant` | `© 2026 La Verde Ristorante` |
+
+- **Cập nhật** `FALLBACK_REVIEWS`: 3 đánh giá mới về pasta carbonara, pizza lò củi, tiramisu
+- **Cập nhật** Stats: giá trị `24+` năm / `150+` món → `15+` năm / `80+` món phù hợp nhà hàng Ý
+- **Fix** nút "Xem Tất Cả Đánh Giá": bỏ ký tự `→` thừa trong text (đã có SVG arrow icon)
+
+---
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Bỏ auto-select**: xóa logic tự động chọn reservation đầu tiên khi fetch — panel sắp tới luôn bắt đầu ở trạng thái đóng
+- **Chuyển sang Accordion**: mỗi reservation card giờ gồm 2 phần:
+  - **Header** (luôn hiện): mã ID rút gọn + badge trạng thái + tên khách · ngày + mũi tên `▾` xoay khi mở
+  - **Body** (ẩn/hiện theo toggle): toàn bộ chi tiết (bàn, ngày giờ, thời lượng, số khách, khách hàng, SĐT) + nút "Xem chi tiết" / "Đổi trạng thái"
+  - Click card đang mở → đóng lại; click card khác → mở card đó; chỉ 1 card mở cùng lúc
+- **Bỏ giới hạn** `slice(0, 5)` — hiện toàn bộ reservation trong danh sách
+- **Xóa** `admin-res-detail-card` riêng biệt bên dưới — chi tiết nay nằm inline trong accordion body
+- **Animation**: body mở có hiệu ứng `fadeIn + translateY` 0.18s
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.css`
+- **Sửa** `.admin-res-card-list`: thêm `max-height: 440px` + `overflow-y: auto` + scrollbar mảnh màu xanh lá (`scrollbar-width: thin`)
+- **Sửa** `.admin-res-booking-card`: từ `<button>` full-width → `<div>` container với `border`, `border-radius`, `overflow: hidden`; card chẵn đổi nền header thành `#fffbea` (vàng nhạt)
+- **Thêm** `.admin-res-card-header`: nút clickable bên trong card, nền `#f4fbf6`, hover `#e8f5ec`; khi card active → nền xanh `#21833a` chữ trắng
+- **Thêm** `.admin-res-card-header-top`: flex row chứa ID + badge + chevron
+- **Thêm** `.admin-res-card-meta`: text phụ (tên · ngày), xám khi đóng / xanh nhạt khi mở
+- **Thêm** `.admin-res-chevron` + `.admin-res-chevron.open`: mũi tên `▾` xoay 180° khi accordion mở
+- **Thêm** `.admin-res-card-body`: vùng chi tiết mở rộng, nền trắng, animation `cardBodyOpen`
+
+---
+
+## [2026-06-06] — Xóa bộ lọc `date` khỏi `GET /reservations/my`
+
+### Nguyên nhân
+PostgreSQL không xác định được kiểu dữ liệu của parameter `null` trong câu JPQL:
+```sql
+AND (:startOfDay IS NULL OR r.startTime >= :startOfDay)
+```
+Khi không truyền `date`, cả hai param đều `null` → `500 Internal Server Error: could not determine data type of parameter $2`.
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/repositories/ReservationRepository.java`
+- **Xóa** params `startOfDay`, `endOfDay` khỏi `findByUserNamePaged()`
+- **Đơn giản hóa** JPQL: `SELECT r FROM ReservationEntity r WHERE r.user.userName = :userName` — thứ tự do `Pageable.sort` quyết định
+
+#### `restaurant/src/main/java/com/project/restaurant/services/ReservationService.java`
+- **Xóa** param `LocalDate date` khỏi signature `getMyReservationsPaged()`
+- **Thêm lại** import `java.time.LocalDate` (vẫn cần cho `getByTableNameAndDate`)
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/ReservationServiceImpl.java`
+- **Xóa** logic tính `startOfDay` / `endOfDay` từ `date`
+- **Cập nhật** call: `findByUserNamePaged(userName, PageRequest.of(page, size, sort))`
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/ReservationController.java`
+- **Xóa** `@RequestParam(required = false) String date`
+- **Xóa** dòng `LocalDate localDate = ...`
+- **Cập nhật** call: `getMyReservationsPaged(page, size, sort)`
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/apiService.js`
+- **Xóa** param `date` khỏi `reservations.getMyReservations()`
+- **Xóa** logic `if (date) url += &date=...`
+- Signature mới: `getMyReservations(page = 0, size = 10, sort = 'desc')`
+
+#### `test_anti/src/pages/ProfilePage.jsx`
+- **Cập nhật** call trong `useEffect` tab history: bỏ argument `''` (date rỗng)
+
+---
+
 ## [2026-06-05 #7] — Trang AllReviews chuyển thành đánh giá quán + fix timezone nút chuyển ngày Admin
 
 ### Frontend (`test_anti/`)

@@ -29,16 +29,16 @@ function mapMenuDish(item) {
 }
 
 const FALLBACK_REVIEWS = [
-  { id: 1, name: 'Nguyễn Minh Anh', rating: 5, text: '"Best pho in the city. The broth is incredibly rich and authentic. Tastes just like my grandmother\'s recipe back home in Hanoi!"' },
-  { id: 2, name: 'Sarah Thompson',   rating: 5, text: '"A hidden gem! The Viet Green experience is unlike no other. Every dish tells a story of Vietnamese heritage. My favourite is the Pho Dac Biet!"' },
-  { id: 3, name: 'Trần Hoàng Long',  rating: 5, text: '"Mình đã thử qua rất nhiều quán phở ở Hà Nội nhưng Viet Green vẫn là số 1. Không khí ấm cúng, phục vụ nhanh và món ăn cực ngon!"' },
+  { id: 1, name: 'Nguyễn Minh Anh', rating: 5, text: '"Pasta ở đây ngon nhất Hà Nội! Sốt carbonara đậm đà, mỳ vừa chín tới, không thể tin được đây là ẩm thực Ý chính hiệu ngay giữa lòng thành phố."' },
+  { id: 2, name: 'Trần Thu Hà',   rating: 5, text: '"Một trải nghiệm tuyệt vời! Pizza từ lò nướng củi thơm lừng, đế giòn rụm nhưng phần nhân lại mềm và đầy ắp topping. Sẽ quay lại nhiều lần nữa!"' },
+  { id: 3, name: 'Lê Hoàng Phúc',  rating: 5, text: '"Không gian nhà hàng rất lãng mạn, thích hợp cho các buổi hẹn hò. Tiramisu ở đây là món tráng miệng ngon nhất mình từng ăn, không hề bị ngấy!"' },
 ];
 
 const stats = [
-  { value: '24+', label: 'Years of Experience' },
-  { value: '150+', label: 'Signature Dishes' },
-  { value: '50K+', label: 'Happy Customers' },
-  { value: '4.9★', label: 'Average Rating' },
+  { value: '15+', label: 'Năm Kinh Nghiệm' },
+  { value: '80+', label: 'Món Ý Đặc Sắc' },
+  { value: '30K+', label: 'Thực Khách Hài Lòng' },
+  { value: '4.9★', label: 'Đánh Giá Trung Bình' },
 ];
 
 function StarRow({ count = 5 }) {
@@ -126,11 +126,11 @@ export default function HomePage() {
         <div className="hero-bg" style={{ backgroundImage: 'url(/canva-bustling-hanoi-street-scene-with-rickshaw-MAG69eFCJ68.jpg)' }} />
         <div className="hero-overlay" />
         <div className={`hero-content ${heroVisible ? 'visible' : ''}`}>
-          <p className="hero-sub-label">✦ Authentic Vietnamese Cuisine</p>
-          <h1 className="hero-title">Viet Green<br />Restaurant</h1>
+          <p className="hero-sub-label">✦ Ẩm Thực Ý Chính Hiệu</p>
+          <h1 className="hero-title">La Verde<br />Ristorante</h1>
           <p className="hero-desc">
-            A culinary journey through the heart of Hanoi —<br />
-            where every bowl tells a story of tradition and love.
+            Hành trình ẩm thực đến trái tim nước Ý —<br />
+            nơi mỗi món ăn kể câu chuyện về truyền thống và đam mê.
           </p>
           <div className="hero-btns">
             <button className="btn-primary" onClick={() => navigate('/menu')}>
@@ -138,20 +138,20 @@ export default function HomePage() {
                 <path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17" />
                 <circle cx="9" cy="20" r="1" /><circle cx="20" cy="20" r="1" />
               </svg>
-              View Menu
+              Xem Thực Đơn
             </button>
             <button className="btn-outline" onClick={() => navigate('/reservation')}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
               </svg>
-              Reserve Table
+              Đặt Bàn Ngay
             </button>
           </div>
         </div>
 
         {/* Scroll indicator */}
         <div className="hero-scroll">
-          <span>Scroll to explore</span>
+          <span>Cuộn để khám phá</span>
           <div className="scroll-dot" />
         </div>
       </section>
@@ -170,26 +170,26 @@ export default function HomePage() {
       <section className="about-section">
         <div className="about-inner">
           <div className="about-text">
-            <span className="section-eyebrow">About Us</span>
-            <h2 className="section-title">A Culinary Journey<br />Through Vietnam</h2>
+            <span className="section-eyebrow">Về Chúng Tôi</span>
+            <h2 className="section-title">Hành Trình Ẩm Thực<br />Đến Nước Ý</h2>
             <p className="about-para">
-              Founded in the heart of Hanoi's Old Quarter, Viet Green was born from a simple belief — that great food connects people. Our chefs have spent decades perfecting recipes passed down through generations, using only the freshest local ingredients and time-honoured techniques.
+              Ra đời với niềm tin rằng ẩm thực Ý chính hiệu có thể chạm đến trái tim mọi người, La Verde được thành lập bởi những người yêu mến văn hóa Địa Trung Hải. Đội ngũ đầu bếp của chúng tôi đã trải qua nhiều năm tu nghiệp tại Ý để mang về những công thức cổ điển được truyền qua nhiều thế hệ.
             </p>
             <p className="about-para">
-              From the fragrant depths of our signature pho broth, slow-simmered for 24 hours, to the delicate balance of herbs in our summer rolls, every dish is an invitation to experience the soul of Vietnamese cuisine.
+              Từ những chiếc pizza nướng trong lò củi truyền thống giòn rụm thơm lừng, đến những đĩa pasta tươi trộn sốt carbonara béo ngậy — mỗi món ăn là một lời mời khám phá linh hồn của ẩm thực Ý.
             </p>
             <button className="btn-green-outline" onClick={() => navigate('/menu')}>
-              Explore Menu
+              Khám Phá Thực Đơn
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
               </svg>
             </button>
           </div>
           <div className="about-image-wrap">
-            <img src="/pexels-quang-nguyen-vinh-222549-29000057.jpg" alt="Restaurant interior with lanterns" className="about-image" />
+            <img src="/pexels-quang-nguyen-vinh-222549-29000057.jpg" alt="Không gian nhà hàng Ý ấm cúng" className="about-image" />
             <div className="about-image-badge">
-              <span className="badge-number">24+</span>
-              <span className="badge-text">Years of<br />Excellence</span>
+              <span className="badge-number">15+</span>
+              <span className="badge-text">Năm<br />Kinh Nghiệm</span>
             </div>
           </div>
         </div>
@@ -199,25 +199,25 @@ export default function HomePage() {
       <section className="story-section">
         <div className="story-inner">
           <div className="story-image-wrap">
-            <img src="/images2362953_11a.jpg" alt="Chef cooking traditional Vietnamese food" className="story-image" />
+            <img src="/images2362953_11a.jpg" alt="Đầu bếp chế biến món Ý truyền thống" className="story-image" />
             <div className="story-tag-badge">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
               </svg>
-              Award Winning Chef
+              Đầu Bếp Đạt Giải Thưởng
             </div>
           </div>
           <div className="story-text">
-            <span className="section-eyebrow">Our Story</span>
-            <h2 className="section-title">A Story of Tradition<br />and Freshness</h2>
+            <span className="section-eyebrow">Câu Chuyện Của Chúng Tôi</span>
+            <h2 className="section-title">Truyền Thống Ẩm Thực Ý<br />Và Nguyên Liệu Tươi Ngon</h2>
             <p className="story-para">
-              Head Chef Nguyễn Văn Phúc brings over 20 years of culinary mastery to every bowl and plate. Trained in Hanoi's finest restaurants and enriched by travels across Vietnam's diverse regions, he has crafted a menu that honours the past while embracing the present.
+              Bếp trưởng Marco Rossi mang đến hơn 20 năm kinh nghiệm ẩm thực từ các nhà hàng danh tiếng tại Rome và Florence. Được đào tạo bài bản tại Học viện Ẩm thực Ý, ông đã tạo nên một thực đơn tôn vinh di sản culinary lâu đời của đất nước hình chiếc ủng.
             </p>
             <p className="story-para">
-              "Food is memory. Every spoonful of pho should bring you home," says Chef Phúc. That philosophy drives our kitchen each and every day — from the first simmer at 4:00 AM to the last table served at night.
+              "Ẩm thực Ý không chỉ là đồ ăn — đó là cách người Ý yêu thương nhau," Chef Marco chia sẻ. Triết lý đó thắp sáng bếp của chúng tôi mỗi ngày — từ mẻ bột pasta được nhào lúc 5 giờ sáng đến chiếc pizza cuối cùng ra lò lúc đêm muộn.
             </p>
             <div className="story-features">
-              {['Farm-to-table ingredients', 'Traditional family recipes', '100% natural broths', 'No MSG, no shortcuts'].map(f => (
+              {['Nguyên liệu nhập khẩu từ Ý', 'Công thức gia truyền chính gốc', 'Lò nướng củi truyền thống', 'Không dùng chất bảo quản'].map(f => (
                 <div key={f} className="story-feature">
                   <span className="feature-check">✓</span>
                   {f}
@@ -233,11 +233,11 @@ export default function HomePage() {
         <div className="signature-inner">
           <div className="signature-header">
             <div>
-              <span className="section-eyebrow">Our Specialties</span>
-              <h2 className="section-title" style={{ marginTop: 6 }}>Signature Selection</h2>
+              <span className="section-eyebrow">Món Đặc Biệt</span>
+              <h2 className="section-title" style={{ marginTop: 6 }}>Tinh Hoa Ẩm Thực Ý</h2>
             </div>
             <button className="btn-green-outline" onClick={() => navigate('/menu')}>
-              View All
+              Xem Tất Cả
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
               </svg>
@@ -269,10 +269,10 @@ export default function HomePage() {
       <section className="reviews-home-section">
         <div className="reviews-home-inner">
           <div style={{ textAlign: 'center', marginBottom: 40 }}>
-            <span className="section-eyebrow">What Our Guests Say</span>
-            <h2 className="section-title" style={{ marginTop: 8 }}>Guest Experiences</h2>
+            <span className="section-eyebrow">Thực Khách Nói Gì</span>
+            <h2 className="section-title" style={{ marginTop: 8 }}>Cảm Nhận Của Thực Khách</h2>
             <button className="btn-green-outline" style={{ marginTop: 16, color: '#fff', borderColor: '#fff' }} onClick={() => navigate('/reviews')}>
-              Xem tất cả đánh giá
+              Xem Tất Cả Đánh Giá
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
               </svg>
@@ -308,14 +308,14 @@ export default function HomePage() {
       {/* ── CTA BANNER ── */}
       <section className="cta-section">
         <div className="cta-inner">
-          <h2 className="cta-title">Ready for an Authentic<br />Vietnamese Experience?</h2>
-          <p className="cta-sub">Book your table today and let us take you on a journey through the flavours of Vietnam.</p>
+          <h2 className="cta-title">Sẵn Sàng Cho Một Trải Nghiệm<br />Ẩm Thực Ý Chính Hiệu?</h2>
+          <p className="cta-sub">Đặt bàn ngay hôm nay và để chúng tôi đưa bạn vào hành trình khám phá hương vị Địa Trung Hải đích thực.</p>
           <div className="cta-btns">
             <button className="btn-primary" onClick={() => navigate('/menu')}>
-              Order Now
+              Đặt Món Ngay
             </button>
             <button className="btn-outline-white" onClick={() => navigate('/reservation')}>
-              Make a Reservation
+              Đặt Bàn Trước
             </button>
           </div>
         </div>
@@ -326,10 +326,10 @@ export default function HomePage() {
         <div className="footer-inner">
           <div className="footer-brand">
             <div className="footer-logo">
-              <span>🌿</span>
-              <span className="footer-logo-text">Viet Green</span>
+              <span>🍕</span>
+              <span className="footer-logo-text">La Verde</span>
             </div>
-            <p className="footer-tagline">Authentic Vietnamese cuisine<br />from the heart of Hanoi.</p>
+            <p className="footer-tagline">Ẩm thực Ý chính hiệu<br />giữa lòng Hà Nội.</p>
             <div className="footer-socials">
               {['f', 'in', 'ig'].map(s => (
                 <button key={s} className="social-btn">{s}</button>
@@ -338,35 +338,35 @@ export default function HomePage() {
           </div>
 
           <div className="footer-links-group">
-            <h4>Navigate</h4>
+            <h4>Điều Hướng</h4>
             <ul>
-              <li><button onClick={() => navigate('/')}>Trang chủ</button></li>
-              <li><button onClick={() => navigate('/menu')}>Thực đơn</button></li>
-              <li><button onClick={() => navigate('/reservation')}>Đặt bàn</button></li>
-              <li><button>About</button></li>
+              <li><button onClick={() => navigate('/')}>Trang Chủ</button></li>
+              <li><button onClick={() => navigate('/menu')}>Thực Đơn</button></li>
+              <li><button onClick={() => navigate('/reservation')}>Đặt Bàn</button></li>
+              <li><button onClick={() => navigate('/reviews')}>Đánh Giá</button></li>
             </ul>
           </div>
 
           <div className="footer-links-group">
-            <h4>Contact</h4>
+            <h4>Liên Hệ</h4>
             <ul>
-              <li>📍 12 Hàng Gai, Hoàn Kiếm, Hà Nội</li>
-              <li>📞 +84 24 3825 1234</li>
-              <li>✉️ hello@vietgreen.vn</li>
-              <li>🕐 7:00 AM – 10:00 PM daily</li>
+              <li>📍 18 Tràng Tiền, Hoàn Kiếm, Hà Nội</li>
+              <li>📞 +84 24 3936 5678</li>
+              <li>✉️ hello@laverde.vn</li>
+              <li>🕐 11:00 – 22:00 hàng ngày</li>
             </ul>
           </div>
 
           <div className="footer-reserve">
-            <h4>Reserve a Table</h4>
-            <p>Experience authentic Vietnamese cuisine in a warm, welcoming atmosphere.</p>
+            <h4>Đặt Bàn Trước</h4>
+            <p>Trải nghiệm ẩm thực Ý đích thực trong không gian ấm cúng và lãng mạn.</p>
             <button className="btn-primary" style={{ marginTop: 14, padding: '10px 24px' }} onClick={() => navigate('/reservation')}>
-              Reserve Now
+              Đặt Bàn Ngay
             </button>
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© 2026 Viet Green Restaurant. All rights reserved.</span>
+          <span>© 2026 La Verde Ristorante. Bảo lưu mọi quyền.</span>
         </div>
       </footer>
     </div>

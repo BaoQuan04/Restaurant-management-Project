@@ -518,8 +518,8 @@ export default function AdminTableDetailModal({
                   </div>
 
                   {hasConflict && (
-                    <p className="tbm-submit-error" style={{ background: '#fff7ed', color: '#c2410c', borderColor: '#fed7aa' }}>
-                      ⚠ Khung giờ này trùng với đặt bàn đang active. Vẫn có thể xác nhận nhưng BE sẽ từ chối nếu bị conflict.
+                    <p className="tbm-submit-error">
+                      Khung giờ trùng với lịch đặt bàn khác, vui lòng chọn lại.
                     </p>
                   )}
 
@@ -527,7 +527,7 @@ export default function AdminTableDetailModal({
                     <p className="tbm-submit-error">{bookError}</p>
                   )}
 
-                  <button type="submit" className="tbm-confirm-btn" disabled={bookLoading}>
+                  <button type="submit" className="tbm-confirm-btn" disabled={bookLoading || hasConflict}>
                     {bookLoading ? 'Đang xử lý...' : 'Xác nhận đặt bàn'}
                   </button>
 

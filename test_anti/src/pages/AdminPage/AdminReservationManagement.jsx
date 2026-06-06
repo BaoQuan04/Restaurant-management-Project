@@ -74,6 +74,32 @@ function getTableKind(table) {
   return raw.includes('vip') || raw.includes('room') || raw.includes('phòng') ? 'vip' : 'normal';
 }
 
+function getReservationTableStyle(res) {
+  const first = getReservationTables(res)[0];
+  const name = (first?.tableName || '').toUpperCase();
+  if (name.startsWith('V')) return 'VIP';
+  if (name.startsWith('S')) return 'SPECIAL';
+  return 'STANDARD';
+}
+
+const TABLE_STYLE_BG = {
+  STANDARD: '#2E7D32',
+  SPECIAL:  '#43A047',
+  VIP:      '#FFC107',
+};
+
+const TABLE_STYLE_TEXT = {
+  STANDARD: '#ffffff',
+  SPECIAL:  '#ffffff',
+  VIP:      '#222222',
+};
+
+const TABLE_STYLE_BORDER = {
+  STANDARD: '#1b5e20',
+  SPECIAL:  '#2e7d32',
+  VIP:      '#f9a800',
+};
+
 
 
 const TABLE_GROUP_ORDER = { N: 0, V: 1, S: 2 };
@@ -386,7 +412,7 @@ export default function AdminReservationManagement({ currentUser }) {
       const nextReservations = Array.isArray(content) ? content : [];
       setReservations(nextReservations);
       setTables(Array.isArray(tableResponse) ? tableResponse : []);
-      setSelectedReservationId(prev => prev || nextReservations.find(isActiveReservation)?.reservationId || nextReservations[0]?.reservationId || '');
+      // Không tự động chọn — người dùng phải nhấn vào card để mở
     } catch (err) {
       setError(err.message || 'Lỗi khi tải dữ liệu đặt bàn.');
     } finally {
@@ -660,65 +686,83 @@ export default function AdminReservationManagement({ currentUser }) {
               {activeReservations.length === 0 ? (
                 <p className="admin-res-empty">Không có reservation nào sắp tới.</p>
               ) : (
-                (searchTerm ? searchedReservations : activeReservations).slice(0, 5).map(res => (
-                  <button
-                    key={res.reservationId}
-                    className={`admin-res-booking-card ${selectedReservation?.reservationId === res.reservationId ? 'active' : ''}`}
-                    onClick={() => {
-                      setSelectedReservationId(res.reservationId);
-                      setSelectedTableId(getReservationTables(res)[0]?.tableId || '');
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                      <strong style={{ fontSize: 12 }}>{String(res.reservationId).slice(0, 8)}</strong>
-                      <StatusBadge status={res.reservationStatus} />
+                (searchTerm ? searchedReservations : activeReservations).map(res => {
+                  const isOpen = selectedReservationId === res.reservationId;
+                  const tableStyle = getReservationTableStyle(res);
+                  const cardBg     = TABLE_STYLE_BG[tableStyle];
+                  const cardText   = TABLE_STYLE_TEXT[tableStyle];
+                  const cardBorder = TABLE_STYLE_BORDER[tableStyle];
+                  return (
+                    <div
+                      key={res.reservationId}
+                      className={`admin-res-booking-card ${isOpen ? 'active' : ''}`}
+                      style={{ borderColor: cardBorder }}
+                    >
+                      {/* Header — luôn hiện, click để toggle */}
+                      <button
+                        className="admin-res-card-header"
+                        style={{ background: cardBg, color: cardText }}
+                        onClick={() => {
+                          const nextId = isOpen ? '' : res.reservationId;
+                          setSelectedReservationId(nextId);
+                          setSelectedTableId(isOpen ? '' : (getReservationTables(res)[0]?.tableId || ''));
+                        }}
+                      >
+                        <div className="admin-res-card-header-top">
+                          <strong>{String(res.reservationId).slice(0, 8)}</strong>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <StatusBadge status={res.reservationStatus} />
+                            <span className={`admin-res-chevron ${isOpen ? 'open' : ''}`}>▾</span>
+                          </div>
+                        </div>
+                        <span className="admin-res-card-meta">
+                          {res.user?.displayName || 'Khách'} · {formatDateOnly(res.startTime)}
+                        </span>
+                      </button>
+
+                      {/* Body — chỉ hiện khi mở */}
+                      {isOpen && (
+                        <div className="admin-res-card-body">
+                          <div className="admin-res-detail-top">
+                            <span className="admin-res-table-icon"><ReservationMiniIcon name="table" /></span>
+                            <div>
+                              <p>Bàn</p>
+                              <strong>{getReservationTableNames(res).join(', ') || 'Chưa gán bàn'}</strong>
+                            </div>
+                          </div>
+                          <div className="admin-res-detail-field">
+                            <ReservationMiniIcon name="calendar" />
+                            <div><span>Ngày và giờ</span><strong>{formatDateTime(res.startTime)}</strong></div>
+                          </div>
+                          <div className="admin-res-detail-field">
+                            <ReservationMiniIcon name="clock" />
+                            <div><span>Thời lượng</span><strong>{formatDuration(res.startTime, res.endTime)}</strong></div>
+                          </div>
+                          <div className="admin-res-detail-field">
+                            <ReservationMiniIcon name="users" />
+                            <div><span>Số khách</span><strong>{res.numberOfGuests} người</strong></div>
+                          </div>
+                          <div className="admin-res-detail-field">
+                            <ReservationMiniIcon name="user" />
+                            <div><span>Khách hàng</span><strong>{res.user?.displayName || 'Chưa có tên'}</strong></div>
+                          </div>
+                          <div className="admin-res-detail-field">
+                            <ReservationMiniIcon name="phone" />
+                            <div><span>Số điện thoại</span><strong>{res.user?.phone || 'Chưa có SĐT'}</strong></div>
+                          </div>
+                          <div className="admin-res-detail-actions">
+                            <button className="admin-res-btn admin-res-btn-secondary" onClick={() => setDetailModal({ open: true, reservation: res })}>Xem chi tiết</button>
+                            {!TERMINAL_STATUSES.has(res.reservationStatus) && (
+                              <button className="admin-res-btn admin-res-btn-primary" onClick={() => setStatusModal({ open: true, reservation: res })}>Đổi trạng thái</button>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <span style={{ fontSize: 11, color: '#6b7280', marginTop: 2 }}>
-                      {res.user?.displayName || 'Khách'} · {formatDateOnly(res.startTime)}
-                    </span>
-                  </button>
-                ))
+                  );
+                })
               )}
             </div>
-
-            {selectedReservation && (activeReservations.length > 0 || searchTerm) && (
-              <div className="admin-res-detail-card">
-                <div className="admin-res-detail-top">
-                  <span className="admin-res-table-icon"><ReservationMiniIcon name="table" /></span>
-                  <div>
-                    <p>Bàn</p>
-                    <strong>{getReservationTableNames(selectedReservation).join(', ') || 'Chưa gán bàn'}</strong>
-                  </div>
-                </div>
-                <div className="admin-res-detail-field">
-                  <ReservationMiniIcon name="calendar" />
-                  <div><span>Ngày và giờ</span><strong>{formatDateTime(selectedReservation.startTime)}</strong></div>
-                </div>
-                <div className="admin-res-detail-field">
-                  <ReservationMiniIcon name="clock" />
-                  <div><span>Thời lượng</span><strong>{formatDuration(selectedReservation.startTime, selectedReservation.endTime)}</strong></div>
-                </div>
-                <div className="admin-res-detail-field">
-                  <ReservationMiniIcon name="users" />
-                  <div><span>Số khách</span><strong>{selectedReservation.numberOfGuests} người</strong></div>
-                </div>
-                <div className="admin-res-detail-field">
-                  <ReservationMiniIcon name="user" />
-                  <div><span>Khách hàng</span><strong>{selectedReservation.user?.displayName || 'Chưa có tên'}</strong></div>
-                </div>
-                <div className="admin-res-detail-field">
-                  <ReservationMiniIcon name="phone" />
-                  <div><span>Số điện thoại</span><strong>{selectedReservation.user?.phone || 'Chưa có SĐT'}</strong></div>
-                </div>
-                <StatusBadge status={selectedReservation.reservationStatus} />
-                <div className="admin-res-detail-actions">
-                  <button className="admin-res-btn admin-res-btn-secondary" onClick={() => setDetailModal({ open: true, reservation: selectedReservation })}>Xem chi tiết</button>
-                  {!TERMINAL_STATUSES.has(selectedReservation.reservationStatus) && (
-                    <button className="admin-res-btn admin-res-btn-primary" onClick={() => setStatusModal({ open: true, reservation: selectedReservation })}>Đổi trạng thái</button>
-                  )}
-                </div>
-              </div>
-            )}
           </aside>
         </section>
       )}

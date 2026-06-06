@@ -427,39 +427,113 @@
 
 .admin-res-card-list {
   display: grid;
-  gap: 12px;
+  gap: 8px;
   margin-bottom: 18px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c8dece #f0f7f2;
+  padding-right: 4px;
+}
+
+.admin-res-card-list::-webkit-scrollbar {
+  width: 5px;
+}
+.admin-res-card-list::-webkit-scrollbar-track {
+  background: #f0f7f2;
+  border-radius: 4px;
+}
+.admin-res-card-list::-webkit-scrollbar-thumb {
+  background: #c8dece;
+  border-radius: 4px;
 }
 
 .admin-res-booking-card {
   position: relative;
-  min-height: 68px;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 3px;
-  padding: 12px 46px 12px 14px;
-  border: 0;
+  border: 1px solid #e2ebe4;
   border-radius: 8px;
-  background: #21833a;
-  color: #ffffff;
-  cursor: pointer;
-  box-shadow: 0 8px 18px rgba(33, 131, 58, 0.18);
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(20, 48, 28, 0.06);
+  transition: box-shadow 0.15s ease;
 }
 
-.admin-res-booking-card:nth-child(even) {
-  background: #ffca16;
-  color: #122015;
-}
 
 .admin-res-booking-card.active {
-  outline: 3px solid rgba(33, 131, 58, 0.25);
+  border-color: #21833a;
+  box-shadow: 0 4px 14px rgba(33, 131, 58, 0.18);
 }
 
-.admin-res-booking-card span {
-  font-size: 12px;
+/* ── Card header (clickable) ── */
+.admin-res-card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  background: #f4fbf6;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.admin-res-card-header:hover {
+  filter: brightness(0.93);
+}
+
+/* active header — background is always set via inline style per table type */
+
+.admin-res-card-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-res-card-header-top strong {
+  font-size: 13px;
   font-weight: 800;
+  font-family: monospace;
+  letter-spacing: 0.04em;
+}
+
+.admin-res-card-meta {
+  font-size: 11px;
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.admin-res-booking-card .admin-res-card-meta {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.admin-res-chevron {
+  font-size: 16px;
+  line-height: 1;
+  transition: transform 0.2s ease;
+  display: inline-block;
+}
+
+.admin-res-chevron.open {
+  transform: rotate(180deg);
+}
+
+/* ── Card body (expanded) ── */
+.admin-res-card-body {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  background: #ffffff;
+  border-top: 1px solid #e2ebe4;
+  animation: cardBodyOpen 0.18s ease;
+}
+
+@keyframes cardBodyOpen {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 .admin-res-booking-card strong {
@@ -467,11 +541,6 @@
   font-weight: 900;
 }
 
-.admin-res-booking-card .admin-res-mini-icon {
-  position: absolute;
-  top: 22px;
-  right: 14px;
-}
 
 .admin-res-detail-card {
   display: grid;

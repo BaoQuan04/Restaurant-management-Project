@@ -24,14 +24,7 @@ public interface ReservationService {
 
     List<ReservationEntity> getMyReservations();
 
-    /**
-     * Lấy reservation của user hiện tại có phân trang, lọc ngày, và sắp xếp.
-     * @param page       trang (0-indexed)
-     * @param size       số item mỗi trang
-     * @param date       lọc theo ngày đặt (null = không lọc)
-     * @param sortDir    "asc" = cũ nhất trước, "desc" = mới nhất trước
-     */
-    Page<ReservationEntity> getMyReservationsPaged(int page, int size, LocalDate date, String sortDir);
+    Page<ReservationEntity> getMyReservationsPaged(int page, int size, String sortDir);
 
     List<ReservationEntity> getByTableNameAndDate(String tableName, LocalDate date);
 }

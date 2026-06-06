@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -25,9 +26,14 @@ import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.util.AntPathMatcher;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
+import java.util.Arrays;
+import java.util.List;
 
 @Configuration
 @EnableWebSecurity
@@ -57,6 +63,9 @@ public class SecurityConfig {
             "/payment/momo/return"
     };
 
+    @Value("${cors.allowed-origins}")
+    private String allowedOrigins;
+
     @Autowired
     private CustomJwtDecoder customJwtDecoder;
 
@@ -79,6 +88,7 @@ public class SecurityConfig {
           );
 
       httpSecurity.csrf(AbstractHttpConfigurer::disable);
+      httpSecurity.cors(Customizer.withDefaults());
       return httpSecurity.build();
     }
 
@@ -88,7 +98,26 @@ public class SecurityConfig {
     }
 
 
-    //chinh sua de Spring biet lay role theo dung dinh dang cua hasRole
+    // Khai báo CorsConfigurationSource để httpSecurity.cors(Customizer.withDefaults())
+    // tự động tìm và dùng bean này — Spring Security sẽ cho phép request từ các origin
+    // được liệt kê trong biến môi trường CORS_ALLOWED_ORIGINS (ví dụ: Vercel FE URL).
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        List<String> origins = Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .toList();
+
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(origins);
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("*"));
+        config.setAllowCredentials(true);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
+    }
+
     @Bean
     JwtAuthenticationConverter jwtAuthenticationConverter(){
         JwtGrantedAuthoritiesConverter converter = new JwtGrantedAuthoritiesConverter();

@@ -346,28 +346,26 @@ export default function AdminOrderManagement() {
         </div>
 
         <div className="adm-table-wrap">
-          <table className="adm-table" style={{ minWidth: 900 }}>
+          <table className="adm-table" style={{ minWidth: 950, tableLayout: 'fixed', width: '100%' }}>
             <thead>
               <tr>
-                <th style={{ width: 140 }}>Mã đơn hàng</th>
-                <th>Khách hàng</th>
-                <th>Bàn</th>
-                <th style={{ width: 60 }}>Số món</th>
-                <th>Tổng tiền</th>
-                <th>Trạng thái</th>
-                <th style={{ width: 100 }}>Thao tác</th>
+                <th style={{ width: 300, minWidth: 300 }}>Mã đơn hàng</th>
+                <th style={{ width: 160, minWidth: 160 }}>Khách hàng</th>
+                <th style={{ width: 80, minWidth: 80 }}>Bàn</th>
+                <th style={{ width: 160, minWidth: 160 }}>Tổng tiền</th>
+                <th style={{ width: 160, minWidth: 160 }}>Trạng thái</th>
+                <th style={{ width: 90, minWidth: 90 }}>Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan="7" className="adm-empty">Đang tải dữ liệu...</td></tr>
+                <tr><td colSpan="6" className="adm-empty">Đang tải dữ liệu...</td></tr>
               ) : filteredOrders.length === 0 ? (
-                <tr><td colSpan="7" className="adm-empty">Không có đơn hàng nào.</td></tr>
+                <tr><td colSpan="6" className="adm-empty">Không có đơn hàng nào.</td></tr>
               ) : filteredOrders.map(order => {
                 const tables = (order.orderTables || [])
                   .map(ot => ot.table?.tableName || ot.table?.tableId || '—')
                   .join(', ') || '—';
-                const itemCount = (order.items || []).length;
                 const status = String(order.orderStatus || '').toUpperCase();
                 const canAct = NEXT_STATUS[status]?.length > 0;
 
@@ -375,7 +373,7 @@ export default function AdminOrderManagement() {
                   <tr key={order.orderId}>
                     <td>
                       <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#4a6258' }}>
-                        {String(order.orderId || '').substring(0, 8)}…
+                        {order.orderId || '—'}
                       </span>
                     </td>
                     <td>
@@ -384,10 +382,7 @@ export default function AdminOrderManagement() {
                       </strong>
                     </td>
                     <td>
-                      <span style={{ fontSize: 13, color: '#607368', fontWeight: 600 }}>🪑 {tables}</span>
-                    </td>
-                    <td style={{ textAlign: 'center', fontWeight: 700, color: '#14351e' }}>
-                      {itemCount > 0 ? itemCount : '...'}
+                      <span style={{ fontSize: 13, color: '#607368', fontWeight: 600 }}>{tables}</span>
                     </td>
                     <td>
                       <strong style={{ color: '#1b7f2a' }}>{formatMoney(order.totalPrice)}</strong>
@@ -396,10 +391,10 @@ export default function AdminOrderManagement() {
                     <td>
                       <button
                         className="adm-btn primary"
-                        style={{ padding: '5px 12px', fontSize: 12 }}
+                        style={{ padding: '5px 12px', fontSize: 12, whiteSpace: 'nowrap' }}
                         onClick={() => handleViewDetails(order.orderId)}
                       >
-                        {canAct ? '✏️ Xử lý' : '👁 Xem'}
+                        Xem
                       </button>
                     </td>
                   </tr>

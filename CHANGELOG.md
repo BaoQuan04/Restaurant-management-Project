@@ -3,6 +3,91 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-07 #23] – Fix phân trang Admin User + cải thiện bảng Admin Order
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminUserManagement.jsx`
+- **Fix phân trang**: BE trả về plain `List<UserDto>` (không có server-side pagination) nên toàn bộ user được load 1 lần, trước đây `totalPages` bị set = 1 khiến không có nút chuyển trang
+- **Thêm** `pagedUsers` — slice `filteredUsers` theo trang hiện tại (`(page-1)*10` đến `page*10`)
+- **Tính** `totalPages = Math.ceil(filteredUsers.length / ITEMS_PER_PAGE)` thay vì lấy từ response
+- **Bỏ** `totalPages`, `totalElements` khỏi state — giờ tính trực tiếp từ `filteredUsers`
+- **Sửa** `loadUsers`: bỏ tham số `currentPage`, fetch 1 lần khi mount, không re-fetch khi đổi trang
+- Kết quả: 13 user → 2 trang, footer hiển thị đúng "1–10 trên 13" / "11–13 trên 13"
+
+#### `test_anti/src/pages/AdminPage/AdminOrderManagement.jsx`
+- **Xóa** cột "Số món" (`<th>` + `<td>`) — cập nhật `colSpan` từ 7 → 6
+- **Bỏ** icon `🪑` trước tên bàn — hiển thị tên bàn thuần
+- **Nút thao tác**: chỉ hiện "Xem" duy nhất (bỏ nhánnh `canAct ? '✏️ Xử lý' : '👁 Xem'`), thêm `whiteSpace: nowrap`
+- **Mã đơn hàng**: hiện full UUID (bỏ `substring`), thêm `title={order.orderId}` để xem full khi hover
+- **Bố cục cột**: thêm `tableLayout: fixed` + `width: 100%`, cố định width từng cột:
+  - Mã đơn hàng: 300px
+  - Khách hàng: 160px
+  - Bàn: 80px
+  - Tổng tiền: 160px
+  - Trạng thái: 160px
+  - Thao tác: 90px
+
+---
+
+## [2026-06-07 #22] – Fix production: `/api/*` bị Vercel catch-all rewrite về `index.html`
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/vercel.json`
+- **Thêm** rewrite `/api/(.*)` → `https://restaurant-management-project.onrender.com/$1` đặt **trước** catch-all
+- **Nguyên nhân gốc:** `vercel.json` chỉ có một rule duy nhất `"/(.*)" → /index.html`. Vercel xử lý rewrite server-side theo thứ tự từ trên xuống — rule này bắt **tất cả** path kể cả `/api/*`. Khi FE gọi `fetch('/api/users')`, Vercel trả về nội dung `index.html` với status 200 thay vì forward đến Render backend. `res.json()` fail (HTML không phải JSON) → `res.ok = true` → `request()` trả `{}` → component nhận `response = {}` → `Array.isArray({}) = false` → `content = []` → danh sách rỗng, **không có error message**
+- **Fix:** Thêm rule `/api/(.*)` → `https://restaurant-management-project.onrender.com/$1` trước catch-all. Vercel dùng rule đầu tiên khớp — `/api/*` được proxy đến Render (server-side, không bị CORS), mọi route React khác vẫn nhận `index.html`
+
+### Trước/sau fix
+
+| Tình huống | Trước fix | Sau fix |
+|---|---|---|
+| `fetch('/api/users')` trên Vercel | Nhận `index.html` (200) → parse fail → trả `{}` | Proxy đến Render → JSON thật |
+| Danh sách người dùng Admin | Luôn rỗng "0 người dùng" | Hiển thị đúng |
+| Error message | Không hiện (vì status 200) | Chỉ hiện khi Render thực sự lỗi |
+| Route React (`/admin/users`) | Vẫn hoạt động | Vẫn hoạt động |
+
+### Lý do không phát hiện sớm
+- Dev dùng Vite proxy (`vite.config.js`): `/api/*` → `http://localhost:8080` → hoạt động đúng
+- Production dùng Vercel rewrite: thiếu rule API → mọi thứ về `index.html`
+- Không có error nên khó debug: `request()` trả `{}` thay vì throw → component hiểu là "dữ liệu rỗng" chứ không phải lỗi mạng
+
+---
+
+## [2026-06-07 #21] – Fix Template Method: `orderRepository` null + thiếu cập nhật reservation sau CASH
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/pattern/payment/OrderCheckoutTemplate.java`
+- **Bỏ** từ khóa `final` khỏi `processCheckout()`
+- **Nguyên nhân gốc:** Spring Boot dùng CGLIB để proxy class con (`CashCheckoutProcessor`) nhằm xử lý `@Transactional`. CGLIB hoạt động bằng cách tạo một subclass và **override** các method để thêm logic transaction. Khi method là `final`, CGLIB không thể override → proxy object được tạo bởi `objenesis` (không gọi constructor) → tất cả fields kế thừa (`orderRepository`, `transactionRepository`, `userRepository`) đều `null` → `NullPointerException` khi gọi `orderRepository.save()`
+- **Fix:** Bỏ `final` → CGLIB override được → proxy hoạt động đúng → fields được inject qua constructor của `CashCheckoutProcessor`
+
+#### `restaurant/src/main/java/com/project/restaurant/pattern/payment/CashCheckoutProcessor.java`
+- **Thêm** dependency `ReservationRepository` vào constructor
+- **Thêm** method `completeArrivedReservation(OrderEntity order)` — port lại logic `updateReservationCOMPLETEIfPresent()` từ `OrderServiceImpl.handlePaid()` (luồng cũ):
+  - Lấy danh sách `tableId` từ order
+  - Tìm reservation có status `ARRIVED` gắn với các bàn đó qua `reservationRepository.findByTableIdsAndStatus()`
+  - Set `reservationStatus = COMPLETED` + `checkOutTime = now()`
+  - Set `user.validToReserve = true` + lưu DB
+  - `reservationRepository.saveAll()`
+- **Gọi** `completeArrivedReservation()` trong `executePayment()` sau bước giải phóng bàn và mở khoá user
+
+### Trạng thái sau thanh toán CASH (so sánh trước/sau fix)
+
+| Trường | Trước fix | Sau fix |
+|---|---|---|
+| `order.orderStatus` | PAID ✅ | PAID ✅ |
+| `table.tableStatus` | AVAILABLE ✅ | AVAILABLE ✅ |
+| `transaction.status` | SUCCESS ✅ | SUCCESS ✅ |
+| `user.validToOrder` | true ✅ | true ✅ |
+| `reservation.reservationStatus` | **ARRIVED ❌** | **COMPLETED ✅** |
+| `reservation.checkOutTime` | **null ❌** | **now() ✅** |
+| `user.validToReserve` | **false ❌** | **true ✅** |
+
+---
+
 ## [2026-06-07 #20] – Fix UX: ẩn/hiện mật khẩu confirm + đổi icon toast
 
 ### Frontend (`test_anti/`)

@@ -225,23 +225,19 @@ export default function AdminUserManagement() {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('Tất cả');
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editingUser, setEditingUser] = useState(null);
   const [savingUser, setSavingUser] = useState(false);
   const [toastVisible, setToastVisible] = useState(false);
 
-  const loadUsers = async (currentPage = page) => {
+  const loadUsers = async () => {
     setLoading(true);
     setError('');
     try {
       const response = await adminApi.users.getAll();
       const content = Array.isArray(response) ? response : (response?.content ?? []);
       setUsers(content.map(normalizeUser));
-      setTotalPages(response?.totalPages ?? 1);
-      setTotalElements(response?.totalElements ?? content.length);
     } catch (err) {
       setError(err.message || 'Không tải được danh sách người dùng.');
       setUsers([]);
@@ -251,15 +247,10 @@ export default function AdminUserManagement() {
   };
 
   useEffect(() => {
-    loadUsers(page);
-  }, [page]);
+    loadUsers();
+  }, []);
 
-  const stats = useMemo(() => ({
-    total: totalElements,
-    admin: users.filter(user => user.role === 'Admin').length,
-  }), [users, totalElements]);
-
-  // Client-side filter chỉ trên trang hiện tại (search/role filter)
+  // Client-side filter + pagination (BE trả về plain list, không có server-side pagination)
   const filteredUsers = useMemo(() => {
     const keyword = search.trim().toLowerCase();
     return users.filter(user => {
@@ -271,6 +262,13 @@ export default function AdminUserManagement() {
     });
   }, [roleFilter, search, users]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / ITEMS_PER_PAGE));
+
+  const pagedUsers = useMemo(() => {
+    const start = (page - 1) * ITEMS_PER_PAGE;
+    return filteredUsers.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredUsers, page]);
+
   const pageNumbers = useMemo(() => {
     const maxButtons = 5;
     const half = Math.floor(maxButtons / 2);
@@ -281,6 +279,7 @@ export default function AdminUserManagement() {
 
   useEffect(() => { setPage(1); }, [roleFilter, search]);
 
+  const totalElements = filteredUsers.length;
   const firstVisible = totalElements === 0 ? 0 : (page - 1) * ITEMS_PER_PAGE + 1;
   const lastVisible = Math.min(page * ITEMS_PER_PAGE, totalElements);
 
@@ -369,7 +368,7 @@ export default function AdminUserManagement() {
                 <tr>
                   <td colSpan="5" className="adm-empty">Đang tải danh sách người dùng...</td>
                 </tr>
-              ) : filteredUsers.map(user => (
+              ) : pagedUsers.map(user => (
                 <tr key={user.id}>
                   <td>
                     <div className="adm-user-cell">
@@ -392,7 +391,7 @@ export default function AdminUserManagement() {
                   </td>
                 </tr>
               ))}
-              {!loading && filteredUsers.length === 0 && (
+              {!loading && pagedUsers.length === 0 && (
                 <tr>
                   <td colSpan="5" className="adm-empty">Không có người dùng phù hợp.</td>
                 </tr>

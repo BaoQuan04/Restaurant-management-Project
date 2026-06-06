@@ -10,6 +10,7 @@ restaurant/*
 !restaurant/.mvn/**
 
 restaurant/src/**/*.properties
+!restaurant/src/**/application.properties
 restaurant/src/**/*.yml
 restaurant/src/**/*.yaml
 

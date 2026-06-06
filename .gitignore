@@ -2,6 +2,12 @@ restaurant/*
 !restaurant/src/
 !restaurant/src/**
 !restaurant/.env.example
+!restaurant/Dockerfile
+!restaurant/pom.xml
+!restaurant/mvnw
+!restaurant/mvnw.cmd
+!restaurant/.mvn/
+!restaurant/.mvn/**
 
 restaurant/src/**/*.properties
 restaurant/src/**/*.yml
@@ -12,6 +18,7 @@ test_anti/*
 !test_anti/src/**
 !test_anti/public/
 !test_anti/public/**
+!test_anti/.env.example
 *.md
 !CHANGELOG.md
 !FLOW.md

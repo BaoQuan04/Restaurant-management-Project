@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import LoginPanel from './LoginPanel';
+import api from '../services/apiService';
 import './Navbar.css';
 
 const navLinks = [
@@ -57,6 +58,137 @@ function normalizeUser(currentUser) {
   };
 }
 
+function fmtTime(d) {
+  return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+}
+
+function UserNotificationBell({ username }) {
+  const [notifs, setNotifs]   = useState([]);
+  const [open, setOpen]       = useState(false);
+  const seenRef               = useRef(null); // null = belum init
+  const wrapRef               = useRef(null);
+
+  const storageKey = `nb_cancelled_seen_${username}`;
+
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      seenRef.current = new Set(stored);
+    } catch {
+      seenRef.current = new Set();
+    }
+  }, [storageKey]);
+
+  const persistSeen = useCallback(() => {
+    try { localStorage.setItem(storageKey, JSON.stringify([...seenRef.current])); }
+    catch {}
+  }, [storageKey]);
+
+  const poll = useCallback(async () => {
+    if (!username || seenRef.current === null) return;
+    try {
+      const res = await api.reservations.getMyReservations(0, 50);
+      const list = res?.content ?? (Array.isArray(res) ? res : []);
+      const fresh = [];
+      for (const r of list) {
+        if (r.reservationStatus !== 'CANCELLED') continue;
+        if (seenRef.current.has(r.reservationId)) continue;
+        const note = r.note || '';
+        const match = note.match(/\[Admin hủy:\s*([^\]]+)\]/);
+        if (!match) continue;
+        seenRef.current.add(r.reservationId);
+        const tables = (r.reservationTables || [])
+          .map(rt => rt.table?.tableName).filter(Boolean).join(', ') || '—';
+        fresh.push({
+          id: r.reservationId,
+          tables,
+          reason: match[1].trim(),
+          ts: new Date(),
+          read: false,
+        });
+      }
+      persistSeen();
+      if (fresh.length) setNotifs(prev => [...fresh, ...prev].slice(0, 20));
+    } catch {}
+  }, [username, persistSeen]);
+
+  useEffect(() => {
+    if (!username) return;
+    poll();
+    const t = setInterval(poll, 30_000);
+    return () => clearInterval(t);
+  }, [username, poll]);
+
+  useEffect(() => {
+    const handler = e => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const unread = notifs.filter(n => !n.read).length;
+
+  const handleToggle = () => {
+    setOpen(v => {
+      if (!v) setNotifs(prev => prev.map(n => ({ ...n, read: true })));
+      return !v;
+    });
+  };
+
+  const handleDismiss = (id, e) => {
+    e.stopPropagation();
+    setNotifs(prev => prev.filter(n => n.id !== id));
+  };
+
+  if (!username) return null;
+
+  return (
+    <div className="user-bell-wrap" ref={wrapRef}>
+      <button className="user-bell-btn" onClick={handleToggle} title="Thông báo">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+        {unread > 0 && (
+          <span className="user-bell-badge">{unread > 9 ? '9+' : unread}</span>
+        )}
+      </button>
+
+      {open && (
+        <div className="user-bell-dropdown">
+          <div className="user-bell-header">
+            <span>Thông báo</span>
+            {notifs.length > 0 && (
+              <button className="user-bell-clear" onClick={() => setNotifs([])}>Xoá tất cả</button>
+            )}
+          </div>
+          {notifs.length === 0 ? (
+            <div className="user-bell-empty">Không có thông báo mới</div>
+          ) : (
+            <ul className="user-bell-list">
+              {notifs.map(n => (
+                <li key={n.id} className={`user-bell-item${n.read ? '' : ' unread'}`}>
+                  <span className="user-bell-dot" />
+                  <div className="user-bell-content">
+                    <strong>Đặt bàn bị hủy</strong>
+                    <span>Bàn <b>{n.tables}</b></span>
+                    <span className="user-bell-reason">Lý do: {n.reason}</span>
+                  </div>
+                  <div className="user-bell-right">
+                    <time className="user-bell-time">{fmtTime(n.ts)}</time>
+                    <button className="user-bell-dismiss" onClick={e => handleDismiss(n.id, e)} title="Xóa">✕</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Avatar({ avatarUrl, initials, className }) {
   if (avatarUrl) {
     return <img src={avatarUrl} alt={initials} className={className + '-img'} />;
@@ -64,7 +196,7 @@ function Avatar({ avatarUrl, initials, className }) {
   return <>{initials}</>;
 }
 
-export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, tabs, hideAuth = false }) {
+export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, tabs, hideAuth = false, disableDropdown = false }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -134,14 +266,22 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
         )}
 
         {!hideAuth && <div className="navbar-right">
+          {currentUser && <UserNotificationBell username={username} />}
           <div className="nb-auth-wrap" ref={dropdownRef}>
             {currentUser ? (
-              <button className="nb-user-btn" onClick={() => setDropdownOpen(prev => !prev)} aria-expanded={dropdownOpen}>
+              <button
+                className="nb-user-btn"
+                onClick={() => !disableDropdown && setDropdownOpen(prev => !prev)}
+                aria-expanded={dropdownOpen}
+                style={disableDropdown ? { cursor: 'default' } : undefined}
+              >
                 <div className="nb-avatar"><Avatar avatarUrl={avatarUrl} initials={initials} className="nb-avatar" /></div>
                 <span className="nb-username">{username}</span>
-                <svg className={`nb-chevron ${dropdownOpen ? 'open' : ''}`} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
+                {!disableDropdown && (
+                  <svg className={`nb-chevron ${dropdownOpen ? 'open' : ''}`} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                )}
               </button>
             ) : (
               <button className="nb-login-btn" onClick={() => setDropdownOpen(prev => !prev)} aria-expanded={dropdownOpen}>
@@ -149,7 +289,7 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
               </button>
             )}
 
-            {dropdownOpen && (
+            {dropdownOpen && !disableDropdown && (
               <div className="nb-dropdown">
                 {currentUser ? (
                   <div className="nb-dropdown-menu">

@@ -9,6 +9,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.util.List;
 import java.util.UUID;
@@ -19,6 +21,8 @@ import java.util.UUID;
 @Builder
 @Entity
 @Table(name = "products")
+@SQLDelete(sql = "UPDATE products SET is_deleted = extract(epoch from now()) * 1000 WHERE product_id = ?")
+@SQLRestriction("is_deleted = 0")
 public class ProductEntity {
 
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -57,4 +61,8 @@ public class ProductEntity {
     @OneToMany(mappedBy = "product",cascade = CascadeType.ALL,orphanRemoval = true)
     @JsonManagedReference("product-ingredients")
     private List<ProductIngredientEntity> productIngredients;
+
+    @Builder.Default
+    @Column(name = "is_deleted", nullable = false, columnDefinition = "bigint default 0")
+    private Long isDeleted = 0L;
 }

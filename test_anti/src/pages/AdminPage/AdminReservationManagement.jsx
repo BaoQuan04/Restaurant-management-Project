@@ -16,7 +16,7 @@ const ALL_ROWS = [
 ];
 
 const STATUS_CONFIG = {
-  PENDING: { label: 'Chờ xác nhận', color: '#e07a1c', bg: '#fff3e0' },
+  PENDING: { label: 'Chờ Thanh Toán', color: '#e07a1c', bg: '#fff3e0' },
   CONFIRMED: { label: 'Đã xác nhận', color: '#0077cc', bg: '#e3f0fb' },
   ARRIVED: { label: 'Đã tới', color: '#7c3aed', bg: '#f3e8ff' },
   COMPLETED: { label: 'Hoàn thành', color: '#3a8b46', bg: '#e8f5e9' },
@@ -47,6 +47,17 @@ function formatDuration(startStr, endStr) {
   const e = formatTimeOnly(endStr);
   if (!e || e === s) return `${s} - Chưa cập nhật`;
   return `${s} - ${e}`;
+}
+
+function getElapsedTime(startStr) {
+  if (!startStr) return '';
+  const diffMs = Date.now() - new Date(startStr).getTime();
+  if (diffMs < 0) return 'Chưa bắt đầu';
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 60) return `${mins} phút`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m > 0 ? `${h}g ${m}ph` : `${h} giờ`;
 }
 
 
@@ -204,7 +215,8 @@ function StatusBadge({ status }) {
 
 function AdminFloorSeat({ table, visualStatus, isSelected, onClick }) {
   let seatClass;
-  if (visualStatus === 'reserved') seatClass = 'rmap-seat-reserved';
+  if (visualStatus === 'cash') seatClass = 'rmap-seat-cash';
+  else if (visualStatus === 'reserved') seatClass = 'rmap-seat-reserved';
   else if (visualStatus === 'occupied' || visualStatus === 'unavailable') seatClass = 'rmap-seat-occupied';
   else {
     const style = table?.tableType?.tableStyle || '';
@@ -212,14 +224,14 @@ function AdminFloorSeat({ table, visualStatus, isSelected, onClick }) {
     else if (style === 'SPECIAL') seatClass = 'rmap-seat-special';
     else seatClass = 'rmap-seat-normal';
   }
-  const label = isSelected ? 'Đang chọn'
+  const label = visualStatus === 'cash'     ? 'Thu tiền'
     : visualStatus === 'available' ? 'Trống'
     : visualStatus === 'reserved'  ? 'Đã đặt'
     : visualStatus === 'occupied'  ? 'Đang dùng'
     : 'N/A';
   return (
     <div
-      className={`rmap-seat ${seatClass}${isSelected ? ' rmap-seat-selected' : ''} rmap-seat-clickable`}
+      className={`rmap-seat ${seatClass} rmap-seat-clickable`}
       onClick={onClick}
       title={`${table?.tableName} — ${table?.maxSlot ?? '?'} chỗ`}
     >
@@ -230,25 +242,19 @@ function AdminFloorSeat({ table, visualStatus, isSelected, onClick }) {
 }
 
 function StatusChangeModal({ reservation, onClose, onStatusChanged }) {
-  const [selectedStatus, setSelectedStatus] = useState(reservation.reservationStatus);
-  const [isChanging, setIsChanging] = useState(false);
-  const [error, setError] = useState('');
-  const availableStatuses = Object.keys(STATUS_CONFIG);
+  const [cancelNote, setCancelNote]         = useState('');
+  const [showCancelForm, setShowCancelForm] = useState(false);
+  const [isChanging, setIsChanging]         = useState(false);
+  const [error, setError]                   = useState('');
 
-  const handleChange = async () => {
-    if (selectedStatus === reservation.reservationStatus) {
-      onClose();
-      return;
-    }
+  const status = reservation.reservationStatus;
 
+  const doChange = async (newStatus) => {
     setIsChanging(true);
     setError('');
     try {
-      const response = await api.reservations.changeStatus(reservation.reservationId, selectedStatus);
-      if (response) {
-        onStatusChanged(response);
-        onClose();
-      }
+      const response = await api.reservations.changeStatus(reservation.reservationId, newStatus);
+      if (response) { onStatusChanged(response); onClose(); }
     } catch (err) {
       setError(err.message || 'Cập nhật trạng thái thất bại.');
     } finally {
@@ -256,47 +262,145 @@ function StatusChangeModal({ reservation, onClose, onStatusChanged }) {
     }
   };
 
+  const doCancel = async () => {
+    if (!cancelNote.trim()) { setError('Vui lòng nhập lý do hủy.'); return; }
+    setIsChanging(true);
+    setError('');
+    try {
+      const response = await api.reservations.cancelWithNote(
+        reservation.reservationId,
+        cancelNote.trim(),
+        reservation.note || ''
+      );
+      if (response) { onStatusChanged(response); onClose(); }
+    } catch (err) {
+      setError(err.message || 'Hủy đặt bàn thất bại.');
+    } finally {
+      setIsChanging(false);
+    }
+  };
+
+  /* ── Info summary shown in both phases ── */
+  const InfoSummary = () => (
+    <div className="admin-sc-info">
+      <div className="admin-sc-info-row">
+        <span>Khách hàng</span>
+        <strong>{reservation.user?.displayName || 'Chưa có tên'}</strong>
+      </div>
+      <div className="admin-sc-info-row">
+        <span>Bàn</span>
+        <strong>{getReservationTableNames(reservation).join(', ') || 'Chưa rõ'}</strong>
+      </div>
+      <div className="admin-sc-info-row">
+        <span>Thời gian</span>
+        <strong>{formatDateTime(reservation.startTime)}</strong>
+      </div>
+      <div className="admin-sc-info-row">
+        <span>Trạng thái</span>
+        <StatusBadge status={status} />
+      </div>
+    </div>
+  );
+
+  /* ── Cancel confirm form ── */
+  if (showCancelForm) {
+    return (
+      <div className="admin-res-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+        <div className="admin-res-modal admin-res-modal-small">
+          <div className="admin-res-modal-header">
+            <h3>Hủy đặt bàn</h3>
+            <button className="admin-res-modal-close" onClick={onClose}>✕</button>
+          </div>
+          <div className="admin-res-modal-body">
+            <InfoSummary />
+            <div className="admin-sc-cancel-form">
+              <label className="admin-sc-note-label">Lý do hủy <span className="admin-sc-required">*</span></label>
+              <textarea
+                className="admin-sc-note-input"
+                placeholder="Nhập lý do để thông báo cho khách hàng..."
+                value={cancelNote}
+                onChange={(e) => { setCancelNote(e.target.value); setError(''); }}
+                rows={3}
+                autoFocus
+              />
+              <p className="admin-sc-note-hint">Lý do này sẽ được ghi lại vào đặt bàn của khách.</p>
+            </div>
+            {error && <div className="admin-res-error">{error}</div>}
+          </div>
+          <div className="admin-res-modal-footer">
+            <button className="admin-res-btn admin-res-btn-secondary" onClick={() => { setShowCancelForm(false); setError(''); }}>
+              ← Quay lại
+            </button>
+            <button className="admin-res-btn admin-res-btn-danger" onClick={doCancel} disabled={isChanging || !cancelNote.trim()}>
+              {isChanging ? 'Đang hủy...' : 'Xác nhận hủy'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ── Main action panel ── */
   return (
     <div className="admin-res-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="admin-res-modal">
+      <div className="admin-res-modal admin-res-modal-small">
         <div className="admin-res-modal-header">
-          <h3>Cập nhật trạng thái đặt bàn</h3>
-          <button className="admin-res-modal-close" onClick={onClose}>x</button>
+          <h3>Cập nhật đặt bàn</h3>
+          <button className="admin-res-modal-close" onClick={onClose}>✕</button>
         </div>
 
         <div className="admin-res-modal-body">
-          <div className="admin-res-info-group">
-            <label>Mã đặt bàn:</label>
-            <span className="admin-res-info-value">{reservation.reservationId}</span>
+          <InfoSummary />
+
+          <div className="admin-sc-actions">
+            {status === 'PENDING' && (
+              <button
+                className="admin-sc-action-btn admin-sc-action-confirm"
+                onClick={() => doChange('CONFIRMED')}
+                disabled={isChanging}
+              >
+                <span className="admin-sc-action-icon">✓</span>
+                <div>
+                  <strong>Xác nhận đặt bàn</strong>
+                  <span>Chấp nhận yêu cầu đặt bàn của khách</span>
+                </div>
+              </button>
+            )}
+
+            {status === 'CONFIRMED' && (
+              <button
+                className="admin-sc-action-btn admin-sc-action-arrived"
+                onClick={() => doChange('ARRIVED')}
+                disabled={isChanging}
+              >
+                <span className="admin-sc-action-icon">👋</span>
+                <div>
+                  <strong>Khách đã đến</strong>
+                  <span>Khách đã có mặt tại nhà hàng</span>
+                </div>
+              </button>
+            )}
+
+            {(status === 'PENDING' || status === 'CONFIRMED' || status === 'ARRIVED') && (
+              <button
+                className="admin-sc-action-btn admin-sc-action-cancel"
+                onClick={() => { setShowCancelForm(true); setError(''); }}
+                disabled={isChanging}
+              >
+                <span className="admin-sc-action-icon">✕</span>
+                <div>
+                  <strong>Hủy đặt bàn</strong>
+                  <span>Hủy và ghi lý do thông báo cho khách</span>
+                </div>
+              </button>
+            )}
           </div>
-          <div className="admin-res-info-group">
-            <label>Khách hàng:</label>
-            <span className="admin-res-info-value">{reservation.user?.displayName || 'Chưa có tên'}</span>
-          </div>
-          <div className="admin-res-info-group">
-            <label>Thời gian đặt:</label>
-            <span className="admin-res-info-value">{formatDateTime(reservation.startTime)}</span>
-          </div>
-          <div className="admin-res-info-group">
-            <label>Trạng thái hiện tại:</label>
-            <StatusBadge status={reservation.reservationStatus} />
-          </div>
-          <div className="admin-res-form-group">
-            <label>Trạng thái mới:</label>
-            <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="admin-res-select">
-              {availableStatuses.map((status) => (
-                <option key={status} value={status}>{STATUS_CONFIG[status].label}</option>
-              ))}
-            </select>
-          </div>
-          {error && <div className="admin-res-error">{error}</div>}
+
+          {error && <div className="admin-res-error" style={{ marginTop: 12 }}>{error}</div>}
         </div>
 
         <div className="admin-res-modal-footer">
-          <button className="admin-res-btn admin-res-btn-secondary" onClick={onClose}>Hủy</button>
-          <button className="admin-res-btn admin-res-btn-primary" onClick={handleChange} disabled={isChanging}>
-            {isChanging ? 'Đang cập nhật...' : 'Cập nhật'}
-          </button>
+          <button className="admin-res-btn admin-res-btn-secondary" onClick={onClose}>Đóng</button>
         </div>
       </div>
     </div>
@@ -387,11 +491,72 @@ function ReservationDetailModal({ reservation, onClose, onStatusClick }) {
 }
 
 
+function OrderItemsList({ items, orderId, snapRef }) {
+  const snap = snapRef.current[orderId];
+  const unchanged = items.filter(item => {
+    const prevQty = snap?.get(item.product?.productId);
+    return !snap || (prevQty !== undefined && item.quantity <= prevQty);
+  });
+  const changed = items.filter(item => {
+    if (!snap) return false;
+    const prevQty = snap.get(item.product?.productId);
+    return prevQty === undefined || item.quantity > prevQty;
+  });
+  const hasChanged = snap && changed.length > 0;
+
+  const renderRow = (item, idx) => {
+    const prevQty = snap?.get(item.product?.productId);
+    const isNew = snap !== undefined && prevQty === undefined;
+    const added = snap !== undefined && prevQty !== undefined && item.quantity > prevQty
+      ? item.quantity - prevQty : 0;
+    return (
+      <div
+        key={item.orderItemId || item.product?.productId || idx}
+        className={`admin-serving-order-item-row${isNew ? ' admin-order-item-new' : added > 0 ? ' admin-order-item-increased' : ''}`}
+      >
+        <span className="admin-serving-order-item-name">{item.product?.name}</span>
+        <span className="admin-serving-order-item-qty">×{item.quantity}</span>
+        {(isNew || added > 0) && (
+          <span className="admin-order-item-badge">
+            {isNew ? 'MỚI' : `+${added}`}
+          </span>
+        )}
+        <span className="admin-serving-order-item-price">
+          {(item.priceInPurchase * item.quantity).toLocaleString('vi-VN')} đ
+        </span>
+      </div>
+    );
+  };
+
+  return (
+    <>
+      {(hasChanged ? unchanged : items).map((item, idx) => renderRow(item, idx))}
+      {hasChanged && (
+        <>
+          <div className="admin-order-separator"><span>Gọi thêm</span></div>
+          {changed.map((item, idx) => renderRow(item, idx))}
+        </>
+      )}
+    </>
+  );
+}
+
 export default function AdminReservationManagement({ currentUser }) {
   const [reservations, setReservations] = useState([]);
   const [tables, setTables] = useState([]);
+  const [prepareOrders, setPrepareOrders] = useState([]);
+  const [pendingOrders, setPendingOrders] = useState([]);
+  const [cashConfirmLoading, setCashConfirmLoading] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  // ── Inline serving card expansion ──────────────────────
+  const [expandedServingKey, setExpandedServingKey] = useState(null);
+  const [expandedOrder, setExpandedOrder] = useState(null);
+  const [expandedOrderLoading, setExpandedOrderLoading] = useState(false);
+  const expandedServingInfoRef = React.useRef(null);
+  // orderId → Map<productId, quantity> — snapshot lúc admin mở panel lần gần nhất
+  const orderSnapshotRef = React.useRef({});
   const [searchTerm, setSearchTerm] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [selectedReservationId, setSelectedReservationId] = useState('');
@@ -399,6 +564,19 @@ export default function AdminReservationManagement({ currentUser }) {
   const [detailModal, setDetailModal] = useState({ open: false, reservation: null });
   const [statusModal, setStatusModal] = useState({ open: false, reservation: null });
   const [tableDetailModal, setTableDetailModal] = useState({ open: false, table: null, reservation: null });
+
+  const fetchPrepareOrders = useCallback(async () => {
+    try {
+      const [prepData, pendData] = await Promise.all([
+        api.orders.getAll(0, 200, 'PREPARE'),
+        api.orders.getAll(0, 200, 'PENDING'),
+      ]);
+      const prepList = prepData?.content ?? prepData;
+      const pendList = pendData?.content ?? pendData;
+      setPrepareOrders(Array.isArray(prepList) ? prepList : []);
+      setPendingOrders(Array.isArray(pendList) ? pendList : []);
+    } catch { /* ignore */ }
+  }, []);
 
   const fetchReservations = useCallback(async () => {
     setLoading(true);
@@ -418,10 +596,15 @@ export default function AdminReservationManagement({ currentUser }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+    // Also refresh prepare orders
+    fetchPrepareOrders();
+  }, [fetchPrepareOrders]);
 
   useEffect(() => {
     fetchReservations();
+
+    // Poll PREPARE orders every 15 s to detect new cash payment requests
+    const pollInterval = setInterval(fetchPrepareOrders, 15000);
 
     const handleRefresh = () => {
       if (document.visibilityState === 'visible') {
@@ -455,6 +638,7 @@ export default function AdminReservationManagement({ currentUser }) {
     }
 
     return () => {
+      clearInterval(pollInterval);
       window.removeEventListener('focus', fetchReservations);
       document.removeEventListener('visibilitychange', handleRefresh);
       try {
@@ -463,7 +647,7 @@ export default function AdminReservationManagement({ currentUser }) {
         es = null;
       }
     };
-  }, [fetchReservations]);
+  }, [fetchReservations, fetchPrepareOrders]);
 
   const reservationStats = {
     total: reservations.length,
@@ -478,11 +662,50 @@ export default function AdminReservationManagement({ currentUser }) {
       .sort((a, b) => new Date(a.startTime || a.reservedDate) - new Date(b.startTime || b.reservedDate));
   }, [reservations]);
 
+  /* Reservations where customer has ARRIVED — "currently at table" */
+  const arrivedReservations = useMemo(() =>
+    reservations.filter(r => r.reservationStatus === 'ARRIVED'), [reservations]);
+
+  /* Table IDs covered by an ARRIVED reservation */
+  const arrivedTableIds = useMemo(() => {
+    const ids = new Set();
+    arrivedReservations.forEach(res =>
+      getReservationTables(res).forEach(t => ids.add(t.tableId)));
+    return ids;
+  }, [arrivedReservations]);
+
+  /* Tables that are OCCUPIED but have no ARRIVED reservation (walk-in orders) */
+  const occupiedWithoutRsv = useMemo(() =>
+    tables.filter(t =>
+      String(t.tableStatus || '').toUpperCase() === 'OCCUPIED' &&
+      !arrivedTableIds.has(t.tableId)
+    ), [tables, arrivedTableIds]);
+
   const tableByName = useMemo(() => {
     const m = {};
     tables.forEach(t => { m[t.tableName] = t; });
     return m;
   }, [tables]);
+
+  // Table names có order PREPARE + CASH đang chờ thu tiền → dùng để highlight floor map
+  const cashTableNames = useMemo(() => {
+    const names = new Set();
+    prepareOrders
+      .filter(o => o.paymentMethod === 'CASH')
+      .forEach(o => (o.orderTables || []).forEach(ot => {
+        if (ot.table?.tableName) names.add(ot.table.tableName);
+      }));
+    return names;
+  }, [prepareOrders]);
+
+  // Table names có order PENDING → khách vừa gọi món, chưa yêu cầu thanh toán
+  const pendingTableNames = useMemo(() => {
+    const names = new Set();
+    pendingOrders.forEach(o => (o.orderTables || []).forEach(ot => {
+      if (ot.table?.tableName) names.add(ot.table.tableName);
+    }));
+    return names;
+  }, [pendingOrders]);
 
   const selectedReservation = useMemo(() => {
     return reservations.find(res => res.reservationId === selectedReservationId) || activeReservations[0] || reservations[0] || null;
@@ -516,11 +739,8 @@ export default function AdminReservationManagement({ currentUser }) {
   };
 
   const getTableVisualStatus = (table) => {
-    if (selectedTableId) {
-      if (selectedTableId === table.tableId) return 'selected';
-    } else {
-      if (selectedReservationTableIds.has(table.tableId)) return 'selected';
-    }
+    // Cash payment request — ưu tiên cao nhất để admin nhận ra ngay
+    if (cashTableNames.has(table.tableName)) return 'cash';
     const reserved = getReservationForTable(table);
     if (reserved) return 'reserved';
     const rawStatus = String(table.tableStatus || '').toLowerCase();
@@ -529,6 +749,95 @@ export default function AdminReservationManagement({ currentUser }) {
     return 'available';
   };
 
+
+  // Lưu snapshot items của order — dùng để highlight "gọi thêm món"
+  const saveSnapshot = (order) => {
+    if (!order?.orderId) return;
+    orderSnapshotRef.current[order.orderId] = new Map(
+      (order.items || []).map(item => [item.product?.productId, item.quantity])
+    );
+  };
+
+  const handleServingCardClick = async (key, tableNames, reservationId) => {
+    if (expandedServingKey === key) {
+      setExpandedServingKey(null);
+      setExpandedOrder(null);
+      expandedServingInfoRef.current = null;
+      return;
+    }
+    setExpandedServingKey(key);
+    expandedServingInfoRef.current = { key, tableNames, reservationId };
+    setExpandedOrderLoading(true);
+    setExpandedOrder(null);
+    try {
+      // 1. PREPARE order trong cache (ưu tiên — thường là đã yêu cầu thanh toán)
+      const prepareMatch = prepareOrders.find(o =>
+        o.orderTables?.some(ot => tableNames.includes(ot.table?.tableName))
+      );
+      if (prepareMatch) {
+        const full = await api.orders.getById(prepareMatch.orderId);
+        setExpandedOrder(full); saveSnapshot(full);
+        return;
+      }
+      // 2. PENDING order trong cache (khách vừa gọi món, chưa yêu cầu thanh toán)
+      const pendingMatch = pendingOrders.find(o =>
+        o.orderTables?.some(ot => tableNames.includes(ot.table?.tableName))
+      );
+      if (pendingMatch) {
+        const full = await api.orders.getById(pendingMatch.orderId);
+        setExpandedOrder(full); saveSnapshot(full);
+        return;
+      }
+      // 3. Fallback: lấy qua reservationId
+      if (reservationId) {
+        const orders = await api.orders.getByReservation(reservationId);
+        const active = (Array.isArray(orders) ? orders : [])
+          .find(o => ['PENDING', 'PREPARE', 'AWAITING_PAYMENT'].includes(o.orderStatus));
+        if (active) {
+          const full = await api.orders.getById(active.orderId);
+          setExpandedOrder(full); saveSnapshot(full);
+          return;
+        }
+      }
+      // 4. Final fallback: getActiveByTable (walk-in + order không gắn reservationId)
+      const tableActive = await api.orders.getActiveByTable(tableNames[0]).catch(() => null);
+      if (tableActive?.orderId) {
+        const full = await api.orders.getById(tableActive.orderId).catch(() => tableActive);
+        setExpandedOrder(full); saveSnapshot(full);
+      }
+    } catch { /* ignore */ }
+    finally { setExpandedOrderLoading(false); }
+  };
+
+  // Auto-refresh expanded order khi polling phát hiện thêm món (totalPrice thay đổi)
+  // KHÔNG cập nhật snapshot — để items mới được highlight
+  useEffect(() => {
+    if (!expandedOrder?.orderId || expandedOrderLoading) return;
+    const match = pendingOrders.find(o => o.orderId === expandedOrder.orderId);
+    if (match && match.totalPrice !== expandedOrder.totalPrice) {
+      api.orders.getById(expandedOrder.orderId)
+        .then(full => { if (full) setExpandedOrder(full); })
+        .catch(() => {});
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingOrders]);
+
+  const handleConfirmCash = async (orderId, servingKey) => {
+    setCashConfirmLoading(prev => ({ ...prev, [orderId]: true }));
+    try {
+      await api.checkoutV2.checkout(orderId, 'CASH');
+      if (servingKey) {
+        setExpandedServingKey(null);
+        setExpandedOrder(null);
+        expandedServingInfoRef.current = null;
+      }
+      fetchReservations();
+    } catch (err) {
+      setError(err.message || 'Xác nhận thu tiền thất bại.');
+    } finally {
+      setCashConfirmLoading(prev => ({ ...prev, [orderId]: false }));
+    }
+  };
 
   const handleStatusChanged = (updatedReservation) => {
     setReservations(prev => prev.map(res => res.reservationId === updatedReservation.reservationId ? updatedReservation : res));
@@ -545,22 +854,22 @@ export default function AdminReservationManagement({ currentUser }) {
 
   return (
     <div className="admin-res-page">
-      <div className="admin-res-header">
+      {/* <div className="admin-res-header">
           <div className="admin-res-title-section">
-          <h1>Quản lý đặt bàn</h1>
-          <p className="admin-res-subtitle">Theo dõi, chỉnh sửa và xử lý yêu cầu đặt bàn của khách hàng.</p>
+          <h1>Bàn Ăn</h1>
+          <p className="admin-res-subtitle">Quản lý bàn ăn, đặt bàn và xác nhận thanh toán.</p>
           <p className="admin-res-auto-refresh">Dữ liệu tự động cập nhật khi có thay đổi.</p>
         </div>
-      </div>
+      </div> */}
 
       {error && <div className="admin-res-alert admin-res-alert-error">{error}</div>}
 
-      <div className="admin-res-stats admin-res-stats-compact">
+      {/* <div className="admin-res-stats admin-res-stats-compact">
         <div className="admin-res-stat"><span>Tổng đặt bàn</span><strong>{reservationStats.total}</strong></div>
         <div className="admin-res-stat"><span>Sắp tới</span><strong>{activeReservations.length}</strong></div>
         <div className="admin-res-stat"><span>Đang phục vụ</span><strong>{reservationStats.confirmed}</strong></div>
         <div className="admin-res-stat muted"><span>Tổng bàn</span><strong>{tables.length}</strong></div>
-      </div>
+      </div> */}
 
       {loading ? (
         <div className="admin-res-loading">
@@ -568,6 +877,196 @@ export default function AdminReservationManagement({ currentUser }) {
           <p>Đang tải dữ liệu...</p>
         </div>
       ) : (
+        <>
+        {/* ── Đang phục vụ (expandable, tích hợp xác nhận thu tiền) ── */}
+        {(arrivedReservations.length > 0 || occupiedWithoutRsv.length > 0) && (
+          <section className="admin-serving-section">
+            <div className="admin-serving-header">
+              <span className="admin-serving-live-dot" />
+              <h2 className="admin-serving-title">
+                Đang phục vụ
+                <span className="admin-serving-count">
+                  {arrivedReservations.length + occupiedWithoutRsv.length} bàn
+                </span>
+              </h2>
+            </div>
+            <div className="admin-serving-grid">
+
+              {/* Reservation-based cards */}
+              {arrivedReservations.map(res => {
+                const resTableNames = getReservationTableNames(res);
+                const tableNameStr = resTableNames.join(', ');
+                const tableStyle = getReservationTableStyle(res);
+                const key = res.reservationId;
+                const isExpanded = expandedServingKey === key;
+                const hasCashReq = prepareOrders.some(o =>
+                  o.paymentMethod === 'CASH' &&
+                  o.orderTables?.some(ot => resTableNames.includes(ot.table?.tableName))
+                );
+                const hasPendingOrder = !hasCashReq && resTableNames.some(n => pendingTableNames.has(n));
+                return (
+                  <div
+                    key={key}
+                    className={`admin-serving-card${hasCashReq ? ' admin-serving-card-cash' : hasPendingOrder ? ' admin-serving-card-ordering' : ''}${isExpanded ? ' admin-serving-card-expanded' : ''}`}
+                    style={!hasCashReq && !hasPendingOrder ? { borderTopColor: TABLE_STYLE_BG[tableStyle] } : undefined}
+                    onClick={() => handleServingCardClick(key, resTableNames, res.reservationId)}
+                  >
+                    <div className="admin-serving-card-top">
+                      <span
+                        className="admin-serving-table-badge"
+                        style={{ background: TABLE_STYLE_BG[tableStyle], color: TABLE_STYLE_TEXT[tableStyle] }}
+                      >
+                        {tableNameStr}
+                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        {hasCashReq && (
+                          <span className="admin-serving-cash-badge">💵</span>
+                        )}
+                        {hasPendingOrder && (
+                          <span className="admin-serving-pending-badge" title="Có món mới cần phục vụ">🍽</span>
+                        )}
+                        <span className="admin-serving-elapsed">{getElapsedTime(res.startTime)}</span>
+                      </div>
+                    </div>
+                    <div className="admin-serving-name">{res.user?.displayName || 'Khách vãng lai'}</div>
+                    <div className="admin-serving-meta">
+                      <span>{res.user?.phone || '—'}</span>
+                      <span>·</span>
+                      <span>{formatTimeOnly(res.startTime)}</span>
+                      <span>·</span>
+                      <span>{res.numberOfGuests} người</span>
+                    </div>
+                    <div className="admin-serving-note">
+                      {res.note ? res.note.replace(/^Name:\s*/i, '').split('|')[0].trim() : ''}
+                    </div>
+
+                    {/* Expanded: order detail */}
+                    {isExpanded && (
+                      <div className="admin-serving-order-panel" onClick={e => e.stopPropagation()}>
+                        {expandedOrderLoading ? (
+                          <div className="admin-serving-order-loading"><div className="admin-res-spinner admin-res-spinner-sm" /></div>
+                        ) : expandedOrder ? (
+                          <>
+                            <div className="admin-serving-order-header">
+                              <StatusBadge status={expandedOrder.orderStatus} />
+                              <span className="admin-serving-order-price">
+                                {expandedOrder.totalPrice?.toLocaleString('vi-VN')} đ
+                              </span>
+                            </div>
+                            {expandedOrder.orderStatus === 'PENDING' && (
+                              <p className="admin-serving-pending-label">🍽 Khách đã gọi món — đang chờ phục vụ</p>
+                            )}
+                            {(expandedOrder.items || []).length > 0 && (
+                              <div className="admin-serving-order-items">
+                                <OrderItemsList
+                                  items={expandedOrder.items}
+                                  orderId={expandedOrder.orderId}
+                                  snapRef={orderSnapshotRef}
+                                />
+                              </div>
+                            )}
+                            {expandedOrder.orderStatus === 'PREPARE' && (
+                              <button
+                                className="admin-cash-confirm-btn"
+                                style={{ marginTop: 8 }}
+                                onClick={() => handleConfirmCash(expandedOrder.orderId, key)}
+                                disabled={!!cashConfirmLoading[expandedOrder.orderId]}
+                              >
+                                {cashConfirmLoading[expandedOrder.orderId] ? 'Đang xử lý...' : '✓ Xác nhận thu tiền'}
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <p className="admin-serving-no-order">Chưa có đơn hàng</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {/* Walk-in cards */}
+              {occupiedWithoutRsv.map(table => {
+                const key = table.tableId;
+                const isExpanded = expandedServingKey === key;
+                const hasCashReq = prepareOrders.some(o =>
+                  o.paymentMethod === 'CASH' &&
+                  o.orderTables?.some(ot => ot.table?.tableName === table.tableName)
+                );
+                const hasPendingOrder = !hasCashReq && pendingTableNames.has(table.tableName);
+                return (
+                  <div
+                    key={key}
+                    className={`admin-serving-card admin-serving-card-walkin${hasCashReq ? ' admin-serving-card-cash' : hasPendingOrder ? ' admin-serving-card-ordering' : ''}${isExpanded ? ' admin-serving-card-expanded' : ''}`}
+                    onClick={() => handleServingCardClick(key, [table.tableName], null)}
+                  >
+                    <div className="admin-serving-card-top">
+                      <span className="admin-serving-table-badge admin-serving-walkin-badge">
+                        {table.tableName}
+                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        {hasCashReq && (
+                          <span className="admin-serving-cash-badge">💵</span>
+                        )}
+                        {hasPendingOrder && (
+                          <span className="admin-serving-pending-badge" title="Có món mới cần phục vụ">🍽</span>
+                        )}
+                        <span className="admin-serving-elapsed">Đang dùng</span>
+                      </div>
+                    </div>
+                    <div className="admin-serving-name">Khách trực tiếp</div>
+                    <div className="admin-serving-meta">
+                      <span>Không có reservation</span>
+                      <span>·</span>
+                      <span>{table.maxSlot ?? '?'} chỗ</span>
+                    </div>
+
+                    {/* Expanded: order detail */}
+                    {isExpanded && (
+                      <div className="admin-serving-order-panel" onClick={e => e.stopPropagation()}>
+                        {expandedOrderLoading ? (
+                          <div className="admin-serving-order-loading"><div className="admin-res-spinner admin-res-spinner-sm" /></div>
+                        ) : expandedOrder ? (
+                          <>
+                            <div className="admin-serving-order-header">
+                              <StatusBadge status={expandedOrder.orderStatus} />
+                              <span className="admin-serving-order-price">
+                                {expandedOrder.totalPrice?.toLocaleString('vi-VN')} đ
+                              </span>
+                            </div>
+                            {(expandedOrder.items || []).length > 0 && (
+                              <div className="admin-serving-order-items">
+                                <OrderItemsList
+                                  items={expandedOrder.items}
+                                  orderId={expandedOrder.orderId}
+                                  snapRef={orderSnapshotRef}
+                                />
+                              </div>
+                            )}
+                            {expandedOrder.orderStatus === 'PREPARE' && (
+                              <button
+                                className="admin-cash-confirm-btn"
+                                style={{ marginTop: 8 }}
+                                onClick={() => handleConfirmCash(expandedOrder.orderId, key)}
+                                disabled={!!cashConfirmLoading[expandedOrder.orderId]}
+                              >
+                                {cashConfirmLoading[expandedOrder.orderId] ? 'Đang xử lý...' : '✓ Xác nhận thu tiền'}
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <p className="admin-serving-no-order">Chưa có đơn hàng</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+            </div>
+          </section>
+        )}
+
         <section className="admin-res-map-layout">
           <div className="admin-res-map-panel">
             <div className="admin-res-floor">
@@ -584,11 +1083,10 @@ export default function AdminReservationManagement({ currentUser }) {
                     if (!table) return null;
                     const visualStatus = getTableVisualStatus(table);
                     const tableReservation = getReservationForTable(table);
-                    const isSelected = selectedTableId === table.tableId || selectedReservationTableIds.has(table.tableId);
                     return (
                       <div
                         key={name}
-                        className={`rmap-left-cell${isSelected ? ' rmap-left-cell-selected' : ''}`}
+                        className="rmap-left-cell"
                         onClick={() => {
                           setSelectedTableId(table.tableId);
                           if (tableReservation) setSelectedReservationId(tableReservation.reservationId);
@@ -596,7 +1094,7 @@ export default function AdminReservationManagement({ currentUser }) {
                         }}
                         style={{ cursor: 'pointer' }}
                       >
-                        <AdminFloorSeat table={table} visualStatus={visualStatus} isSelected={isSelected} />
+                        <AdminFloorSeat table={table} visualStatus={visualStatus} isSelected={false} />
                       </div>
                     );
                   })}
@@ -612,7 +1110,6 @@ export default function AdminReservationManagement({ currentUser }) {
                         if (!table) return <div key={ci} className="rmap-empty" />;
                         const visualStatus = getTableVisualStatus(table);
                         const tableReservation = getReservationForTable(table);
-                        const isSelected = selectedTableId === table.tableId || selectedReservationTableIds.has(table.tableId);
                         const handleClick = () => {
                           setSelectedTableId(table.tableId);
                           if (tableReservation) setSelectedReservationId(tableReservation.reservationId);
@@ -621,18 +1118,18 @@ export default function AdminReservationManagement({ currentUser }) {
                         return VIP_SMALL_SET.has(name) ? (
                           <div
                             key={ci}
-                            className={`rmap-bordered-cell${isSelected ? ' rmap-bordered-cell-selected' : ''}`}
+                            className="rmap-bordered-cell"
                             onClick={handleClick}
                             style={{ cursor: 'pointer' }}
                           >
-                            <AdminFloorSeat table={table} visualStatus={visualStatus} isSelected={isSelected} />
+                            <AdminFloorSeat table={table} visualStatus={visualStatus} isSelected={false} />
                           </div>
                         ) : (
                           <AdminFloorSeat
                             key={ci}
                             table={table}
                             visualStatus={visualStatus}
-                            isSelected={isSelected}
+                            isSelected={false}
                             onClick={handleClick}
                           />
                         );
@@ -647,7 +1144,7 @@ export default function AdminReservationManagement({ currentUser }) {
                 <span><i className="reserved" /> Đã đặt</span>
                 <span><i className="occupied" /> Đang dùng</span>
                 <span><i className="unavailable" /> Không khả dụng</span>
-                <span><i className="selected" /> Đang chọn</span>
+                <span><i className="cash" /> Thu tiền</span>
               </div>
             </div>
           </div>
@@ -765,6 +1262,7 @@ export default function AdminReservationManagement({ currentUser }) {
             </div>
           </aside>
         </section>
+        </>
       )}
 
       {tableDetailModal.open && tableDetailModal.table && (

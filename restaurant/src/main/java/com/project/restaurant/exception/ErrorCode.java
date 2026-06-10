@@ -117,7 +117,7 @@ public enum ErrorCode {
     RESERVATION_CONFLICT(11005, "The table is already booked or occupied during this time", HttpStatus.CONFLICT),
     RESERVATION_DEPOSIT_REQUIRED(11006, "Deposit is required to confirm this reservation", HttpStatus.PAYMENT_REQUIRED),
     RESERVATION_EXPIRED(11007, "Reservation has expired (exceeded check-in buffer time)", HttpStatus.GONE),
-    RESERVATION_CANNOT_CANCEL(11008, "Reservation cannot be cancelled at this stage (after 2 hours at the time reserved)", HttpStatus.BAD_REQUEST),
+    RESERVATION_CANNOT_CANCEL(11008, "Chỉ được huỷ bàn trước 2 tiếng so với giờ nhận bàn.", HttpStatus.BAD_REQUEST),
     RESERVATION_GUESTS_INVALID(11009, "Number of guests must be at least 1", HttpStatus.BAD_REQUEST),
     RESERVATION_ALREADY_CHECKED_IN(11010, "This reservation has already been checked in", HttpStatus.BAD_REQUEST),
     RESERVATION_DEPOSIT_INVALID(11011, "Deposit amount cannot be negative", HttpStatus.BAD_REQUEST),

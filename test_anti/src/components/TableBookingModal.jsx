@@ -20,8 +20,8 @@ function maxDateStr() {
 function formatDateVN(dateStr) {
   if (!dateStr) return '';
   const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('en-US', {
-    month: 'long', day: '2-digit', year: 'numeric',
+  return d.toLocaleDateString('vi-VN', {
+    weekday: 'long', month: 'long', day: '2-digit', year: 'numeric',
   });
 }
 
@@ -36,7 +36,7 @@ function formatDateShort(dateStr) {
 function formatTime12(timeStr) {
   if (!timeStr) return '';
   const [h, m] = timeStr.split(':').map(Number);
-  const period = h >= 12 ? 'PM' : 'AM';
+  const period = h >= 12 ? 'CH' : 'SA';
   const h12 = h % 12 || 12;
   return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`;
 }
@@ -61,10 +61,11 @@ function addHours(timeStr, durStr) {
 }
 
 /* ─── Constants ─── */
-const HOUR_START = 0;          // 00:00
-const HOUR_END = 24;           // 24:00 (exclusive)
-const HOURS = Array.from({ length: HOUR_END - HOUR_START }, (_, i) => HOUR_START + i);
-const PX_PER_HOUR = 64;        // height of 1 hour in px
+// [FIX] Limit timeline to restaurant operating hours only (08:00–22:00)
+const HOUR_START = 8;
+const HOUR_END   = 22;
+const HOURS = Array.from({ length: HOUR_END - HOUR_START + 1 }, (_, i) => HOUR_START + i);
+const PX_PER_HOUR = 64;
 
 const DURATION_OPTIONS = [
   { label: '01:00 h', value: '01:00' },
@@ -74,13 +75,13 @@ const DURATION_OPTIONS = [
   { label: '03:00 h', value: '03:00' },
 ];
 
-const TIME_SLOTS = Array.from({ length: 48 }, (_, i) => {
-  const h = Math.floor(i / 2).toString().padStart(2, '0');
+// [FIX 1.2] Only generate slots within operating hours
+const TIME_SLOTS = Array.from({ length: (HOUR_END - HOUR_START) * 2 }, (_, i) => {
+  const h = Math.floor(i / 2) + HOUR_START;
   const m = i % 2 === 0 ? '00' : '30';
-  return `${h}:${m}`;
+  return `${String(h).padStart(2, '0')}:${m}`;
 });
 
-/* ─── Parse LocalDateTime string "2026-04-29T19:00:00" → "19:00" ─── */
 function parseLocalDateTimeToHHmm(dt) {
   if (!dt) return null;
   const t = typeof dt === 'string' ? dt : '';
@@ -88,12 +89,10 @@ function parseLocalDateTimeToHHmm(dt) {
   return match ? match[1] : null;
 }
 
-/* ─── Hour → px offset ─── */
 function hourToPx(hour) {
   return (hour - HOUR_START) * PX_PER_HOUR;
 }
 
-/* ─── Now line position ─── */
 function getNowPx() {
   const now = new Date();
   const h = now.getHours() + now.getMinutes() / 60;
@@ -101,20 +100,59 @@ function getNowPx() {
   return hourToPx(h);
 }
 
-export default function TableBookingModal({ table, currentUser, onClose, onConfirm }) {
-  const [date, setDate] = useState(todayStr());
-  const [time, setTime] = useState('19:00');
+// [FIX 1.3] Fetch user profile to autofill name & phone
+async function fetchUserProfile() {
+  try {
+    const info = await api.users.getMyInfo();
+    return {
+      name:  info.displayName || '',
+      phone: info.phone || '',
+    };
+  } catch {
+    return { name: '', phone: '' };
+  }
+}
+
+// prop: tables (array), initialDate/initialTime pre-fill from filter bar
+export default function TableBookingModal({ tables = [], currentUser, onClose, onConfirm, initialDate, initialTime }) {
+  const tableList    = tables.length > 0 ? tables : [];
+  const primaryTable = tableList[0] ?? null;
+
+  const [date, setDate] = useState(initialDate ?? todayStr());
+  const [time, setTime] = useState(initialTime ?? '');
   const [duration, setDuration] = useState('02:00');
-  const [guests, setGuests] = useState(table?.seats ?? 2);
+  const [guests, setGuests] = useState(primaryTable?.seats ?? 2);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [step, setStep] = useState('booking'); // 'booking' | 'success'
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(true);
 
   const timelineRef = useRef(null);
   const [nowPx, setNowPx] = useState(getNowPx);
   const [bookings, setBookings] = useState([]);
+
+  // [FIX 1.3] Autofill name & phone from user profile on mount
+  useEffect(() => {
+    setProfileLoading(true);
+    fetchUserProfile().then(({ name: n, phone: p }) => {
+      if (n) setName(n);
+      if (p) setPhone(p);
+      setProfileLoading(false);
+    });
+  }, []);
+
+  // Set default time when date changes; skip on first render if initialTime was provided
+  const skipTimeReset = useRef(!!initialTime);
+  useEffect(() => {
+    if (skipTimeReset.current) { skipTimeReset.current = false; return; }
+    const now = new Date();
+    const nowDecimal = now.getHours() + now.getMinutes() / 60;
+    let firstSlot;
+    if (date === todayStr()) firstSlot = TIME_SLOTS.find(t => parseTime(t) > nowDecimal);
+    setTime(firstSlot ?? '11:00');
+  }, [date]);
 
   // Update "now" line every minute
   useEffect(() => {
@@ -122,45 +160,37 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
     return () => clearInterval(id);
   }, []);
 
-  // Fetch real reservations for this table + date
+  // Fetch existing reservations for all selected tables
   useEffect(() => {
-    if (!table) return;
-    api.reservations.getByTableAndDate(table.id, date)
-      .then((data) => {
-        const list = Array.isArray(data) ? data : [];
-        const activeStatuses = new Set(['PENDING', 'CONFIRMED', 'ARRIVED']);
-        setBookings(list
-          .filter((r) => activeStatuses.has(r.reservationStatus))
-          .map((r) => ({
+    if (!primaryTable) return;
+    Promise.all(
+      tableList.map(t =>
+        api.reservations.getByTableAndDate(t.name, date).catch(() => [])
+      )
+    ).then(results => {
+      const all = results.flat();
+      const activeStatuses = new Set(['PENDING', 'CONFIRMED', 'ARRIVED']);
+      setBookings(
+        all
+          .filter(r => activeStatuses.has(r.reservationStatus))
+          .map(r => ({
             start: parseLocalDateTimeToHHmm(r.startTime),
-            end: parseLocalDateTimeToHHmm(r.endTime),
+            end:   parseLocalDateTimeToHHmm(r.endTime),
             label: 'Đã đặt trước',
           }))
-          .filter((b) => b.start && b.end));
-      })
-      .catch(() => setBookings([]));
-  }, [table, date]);
+          .filter(b => b.start && b.end)
+      );
+    });
+  }, [primaryTable, date]);
 
-  // TEST: tắt auto-reset time để giữ nguyên slot khi chọn ngày hôm nay
-  // REVERT: bỏ comment đoạn dưới và xóa dòng useEffect rỗng
-  // useEffect(() => {
-  //   if (date !== todayStr()) return;
-  //   const now = new Date();
-  //   const nowDecimal = now.getHours() + now.getMinutes() / 60;
-  //   if (parseTime(time) <= nowDecimal) {
-  //     const first = TIME_SLOTS.find((t) => parseTime(t) > nowDecimal);
-  //     if (first) setTime(first);
-  //   }
-  // }, [date]);
-
-  // Auto-scroll so "my slot" is visible
+  // Auto-scroll timeline to selected slot
   useEffect(() => {
-    if (!timelineRef.current) return;
+    if (!timelineRef.current || !time) return;
     const startPx = hourToPx(parseTime(time));
     timelineRef.current.scrollTop = Math.max(0, startPx - 60);
   }, [time]);
 
-  if (!table) return null;
+  if (!primaryTable) return null;
 
   function navigateDay(delta) {
     const d = new Date(date + 'T00:00:00');
@@ -169,28 +199,33 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
     if (next >= todayStr() && next <= maxDateStr()) setDate(next);
   }
 
-  // TEST: bỏ lọc giờ đã qua để chọn bất kỳ slot nào khi test
-  // REVERT: xóa dòng dưới và bỏ comment đoạn gốc
-  const availableTimeSlots = TIME_SLOTS;
-  // REVERT (đoạn gốc):
-  // const availableTimeSlots = TIME_SLOTS.filter((t) => {
-  //   if (date !== todayStr()) return true;
-  //   const now = new Date();
-  //   const nowDecimal = now.getHours() + now.getMinutes() / 60;
-  //   return parseTime(t) > nowDecimal;
-  // });
+  // [FIX 1.2] Only show future time slots; if today, filter out past slots
+  const availableTimeSlots = TIME_SLOTS.filter(t => {
+    if (date !== todayStr()) return true;
+    const now = new Date();
+    const nowDecimal = now.getHours() + now.getMinutes() / 60;
+    return parseTime(t) > nowDecimal;
+  });
 
-  const myStart = parseTime(time);
-  const myEnd = myStart + parseDuration(duration);
+  const safeTime = availableTimeSlots.includes(time)
+    ? time
+    : (availableTimeSlots[0] ?? time);
+
+  const myStart   = parseTime(safeTime);
+  const myEnd     = myStart + parseDuration(duration);
   const myStartPx = hourToPx(myStart);
   const myHeightPx = (myEnd - myStart) * PX_PER_HOUR;
-  const endTime = addHours(time, duration);
+  const endTime   = addHours(safeTime, duration);
 
-  const hasConflict = bookings.some((b) => {
+  const hasConflict = bookings.some(b => {
     const bStart = parseTime(b.start);
     const bEnd   = parseTime(b.end);
     return myStart < bEnd && myEnd > bStart;
   });
+
+  // [FIX 1.5] Total seats across all selected tables
+  const totalSeats = tableList.reduce((s, t) => s + (t.seats ?? 0), 0);
+  const maxGuests  = totalSeats || (primaryTable?.seats ?? 10);
 
   const handleConfirm = async (e) => {
     e.preventDefault();
@@ -200,18 +235,17 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
       return;
     }
 
-    const startDT = `${date}T${time}:00`;
+    const startDT = `${date}T${safeTime}:00`;
     const endDT   = `${date}T${endTime}:00`;
 
+    // [FIX 1.5] Build reservationTables for all selected tables
     const payload = {
       reservedDate: startDT,
-      startTime: startDT,
-      endTime: endDT,
+      startTime:    startDT,
+      endTime:      endDT,
       numberOfGuests: guests,
       note: `Name: ${name} | Phone: ${phone}`,
-      reservationTables: [
-        { table: { tableId: table.tableId } },
-      ],
+      reservationTables: tableList.map(t => ({ table: { tableId: t.tableId } })),
     };
 
     setSubmitting(true);
@@ -229,8 +263,6 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
 
   const handleClose = () => {
     setStep('booking');
-    setName('');
-    setPhone('');
     setSubmitError(null);
     onClose?.();
   };
@@ -244,7 +276,12 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
           <div className="header-container">
             <div className="tbm-header">
               <div className="tbm-header-info">
-                <span className="tbm-header-table-name">Bàn {table.id}</span>
+                {/* [FIX 1.5] Show all selected table names */}
+                <span className="tbm-header-table-name">
+                  {tableList.length === 1
+                    ? `Bàn ${primaryTable.id}`
+                    : `${tableList.length} bàn: ${tableList.map(t => t.name).join(', ')}`}
+                </span>
                 <span className="tbm-header-date">{formatDateVN(date)}</span>
               </div>
 
@@ -254,14 +291,18 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
                   onClick={() => navigateDay(-1)}
                   disabled={date <= todayStr()}
                 >‹</button>
-                <input
-                  type="date"
-                  className="tbm-nav-date-input"
-                  value={date}
-                  min={todayStr()}
-                  max={maxDateStr()}
-                  onChange={(e) => setDate(e.target.value)}
-                />
+                <div style={{ position: 'relative', display: 'inline-block' }}>
+                  <input
+                    type="date"
+                    className="tbm-nav-date-input"
+                    value={date}
+                    min={todayStr()}
+                    max={maxDateStr()}
+                    onChange={(e) => setDate(e.target.value)}
+                  />
+                  {/* [FIX 1.4] Explicit 7-day limit tooltip */}
+                  <div className="tbm-date-simple-hint">Chỉ đặt được trong vòng 7 ngày tới</div>
+                </div>
                 <button
                   className="tbm-nav-btn"
                   onClick={() => navigateDay(1)}
@@ -277,19 +318,36 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
 
 
         {step === 'success' ? (
-          /* ════ SUCCESS STATE ════ */
+          /* ════ SUCCESS STATE — [FIX 1.6] enriched with instructions ════ */
           <div className="tbm-success">
             <div className="tbm-success-icon">✓</div>
             <h3>Đặt bàn thành công!</h3>
             <p>
-              Bàn <strong>{table.id}</strong> đã được giữ cho <strong>{guests}</strong> người<br />
-              lúc <strong>{formatTime12(time)}</strong> ngày <strong>{formatDateShort(date)}</strong>
+              {tableList.length === 1
+                ? <>Bàn <strong>{primaryTable.id}</strong></>
+                : <><strong>{tableList.length} bàn</strong> ({tableList.map(t => t.name).join(', ')})</>}
+              {' '}đã được giữ cho <strong>{guests}</strong> người<br />
+              lúc <strong>{formatTime12(safeTime)}</strong> ngày <strong>{formatDateShort(date)}</strong>
             </p>
-            <p className="tbm-success-note">
-              Chúng tôi sẽ giữ bàn trong 30 phút kể từ giờ hẹn.<br />
-              Vui lòng đến đúng giờ.
-            </p>
+
+            {/* [FIX 1.6] Next-step instructions */}
+            <div className="tbm-success-steps">
+              <div className="tbm-success-step">
+                <span className="tbm-step-num">1</span>
+                <span>Đến nhà hàng đúng giờ — bàn được giữ <strong>30 phút</strong></span>
+              </div>
+              <div className="tbm-success-step">
+                <span className="tbm-step-num">2</span>
+                <span>Quét mã <strong>QR trên bàn</strong> để gọi món và thanh toán</span>
+              </div>
+              <div className="tbm-success-step">
+                <span className="tbm-step-num">3</span>
+                <span>Xem lại lịch sử đặt bàn trong <strong>Hồ sơ</strong> của bạn</span>
+              </div>
+            </div>
+
             <div className="tbm-success-actions">
+              <a className="tbm-btn-profile" href="/profile">📋 Xem lịch đặt bàn</a>
               <button className="tbm-btn-secondary" onClick={handleClose}>Đóng</button>
             </div>
           </div>
@@ -299,9 +357,8 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
             {/* ════ LEFT: Vertical Timeline ════ */}
             <div className="tbm-left">
               <div className="tbm-timeline-scroll" ref={timelineRef}>
-                <div className="tbm-timeline-inner" style={{ height: HOURS.length * PX_PER_HOUR }}>
+                <div className="tbm-timeline-inner" style={{ height: (HOURS.length) * PX_PER_HOUR }}>
 
-                  {/* Hour rows */}
                   {HOURS.map((h) => (
                     <div
                       key={h}
@@ -313,10 +370,10 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
                     </div>
                   ))}
 
-                  {/* Existing bookings */}
                   {bookings.map((b, i) => {
                     const s = parseTime(b.start);
                     const e = parseTime(b.end);
+                    if (s < HOUR_START || e > HOUR_END + 1) return null;
                     return (
                       <div
                         key={i}
@@ -332,19 +389,16 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
                     );
                   })}
 
-                  {/* My planned slot */}
-                  <div
-                    className="tbm-slot tbm-slot-mine"
-                    style={{
-                      top: myStartPx + 1,
-                      height: myHeightPx - 2,
-                    }}
-                  >
-                    <span className="tbm-slot-title">Dự tính của bạn</span>
-                    <span className="tbm-slot-time">{time} – {endTime}</span>
-                  </div>
+                  {safeTime && (
+                    <div
+                      className="tbm-slot tbm-slot-mine"
+                      style={{ top: myStartPx + 1, height: myHeightPx - 2 }}
+                    >
+                      <span className="tbm-slot-title">Dự tính của bạn</span>
+                      <span className="tbm-slot-time">{safeTime} – {endTime}</span>
+                    </div>
+                  )}
 
-                  {/* Now indicator */}
                   {nowPx !== null && (
                     <div className="tbm-now-line" style={{ top: nowPx }}>
                       <span className="tbm-now-dot" />
@@ -361,14 +415,16 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
             <form className="tbm-right" onSubmit={handleConfirm}>
               <h3 className="tbm-summary-title">Thông tin đặt bàn</h3>
 
-              {/* Selected table */}
+              {/* Selected table(s) */}
               <div className="tbm-summary-table-box">
                 <div className="tbm-summary-icon">🍽</div>
                 <div>
                   <span className="tbm-summary-label-top">BÀN ĐÃ CHỌN</span>
                   <div className="tbm-summary-table-id">
-                    {table.id}
-                    <span className="tbm-summary-table-type">({table.type})</span>
+                    {tableList.length === 1
+                      ? <>{primaryTable.id}<span className="tbm-summary-table-type">({primaryTable.type})</span></>
+                      : <>{tableList.length} bàn<span className="tbm-summary-table-type">({tableList.map(t => t.name).join(', ')})</span></>
+                    }
                   </div>
                 </div>
               </div>
@@ -378,22 +434,25 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
                 <div className="tbm-summary-field-body">
                   <span className="tbm-summary-field-label">GIỜ BẮT ĐẦU</span>
                   <div className="tbm-summary-field-row">
-                    <select
-                      className="tbm-input-select"
-                      value={availableTimeSlots.includes(time) ? time : (availableTimeSlots[0] ?? time)}
-                      onChange={(e) => setTime(e.target.value)}
-                    >
-                      {availableTimeSlots.map((t) => (
-                        <option key={t} value={t}>{formatTime12(t)}</option>
-                      ))}
-                    </select>
+                    {availableTimeSlots.length === 0 ? (
+                      <p className="tbm-submit-error">Không còn khung giờ hợp lệ hôm nay. Vui lòng chọn ngày khác.</p>
+                    ) : (
+                      <select
+                        className="tbm-input-select"
+                        value={safeTime}
+                        onChange={(e) => setTime(e.target.value)}
+                      >
+                        {availableTimeSlots.map((t) => (
+                          <option key={t} value={t}>{formatTime12(t)}</option>
+                        ))}
+                      </select>
+                    )}
                   </div>
                 </div>
               </div>
 
               {/* Duration */}
               <div className="tbm-summary-field">
-
                 <div className="tbm-summary-field-body">
                   <span className="tbm-summary-field-label">THỜI LƯỢNG</span>
                   <select
@@ -410,24 +469,37 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
 
               {/* Guests */}
               <div className="tbm-summary-field">
-
                 <div className="tbm-summary-field-body">
                   <span className="tbm-summary-field-label">SỐ LƯỢNG KHÁCH</span>
-                  <div className="tbm-guest-control">
-                    <button type="button" className="tbm-guest-btn"
-                      onClick={() => setGuests((g) => Math.max(1, g - 1))}>−</button>
-                    <span className="tbm-guest-value">{guests} người</span>
-                    <button type="button" className="tbm-guest-btn"
-                      onClick={() => setGuests((g) => Math.min(table.seats, g + 1))}>+</button>
+                  <div className="tbm-guest-control-slider">
+                    <input 
+                      type="range" 
+                      className="tbm-guest-range" 
+                      min="1" 
+                      max={maxGuests} 
+                      value={guests} 
+                      onChange={(e) => setGuests(Number(e.target.value))}
+                    />
+                    <div className="tbm-guest-range-labels">
+                      <span>1</span>
+                      <span className="tbm-guest-value-highlight">{guests} người</span>
+                      <span>{maxGuests}</span>
+                    </div>
                   </div>
+                  {/* [FIX 1.5] Show total capacity for multi-table */}
+                  {tableList.length > 1 && (
+                    <span className="tbm-guest-hint">Tổng sức chứa: {maxGuests} người</span>
+                  )}
                 </div>
               </div>
 
-              {/* Customer Info */}
+              {/* Customer Info — [FIX 1.3] autofill from profile */}
               <div className="tbm-summary-field">
-
                 <div className="tbm-summary-field-body">
-                  <span className="tbm-summary-field-label">THÔNG TIN KHÁCH HÀNG</span>
+                  <span className="tbm-summary-field-label">
+                    THÔNG TIN LIÊN HỆ
+                    {profileLoading && <span className="tbm-profile-loading"> · Đang tải...</span>}
+                  </span>
                   <div className="tbm-field-wrap">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
@@ -457,16 +529,17 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
                 </div>
               </div>
 
-              {/* Fee */}
+              {/* Fee row */}
               <div className="tbm-fee-row">
                 <span>Phí đặt bàn</span>
                 <span className="tbm-fee-free">Miễn phí</span>
               </div>
 
-              {/* Table discount / surcharge: stored as multiplier (1.0 = base, 1.1 = +10%, 0.9 = -10%) */}
+              {/* Table discount / surcharge */}
               {(() => {
-                const pct = table.additionalFee != null
-                  ? Math.round((table.additionalFee - 1) * 100)
+                if (tableList.length === 0) return null;
+                const pct = primaryTable?.additionalFee != null
+                  ? Math.round((primaryTable.additionalFee - 1) * 100)
                   : 0;
                 if (pct === 0) return null;
                 return (
@@ -479,8 +552,15 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
                 );
               })()}
 
+              {/* No slots today */}
+              {availableTimeSlots.length === 0 && date === todayStr() && (
+                <p className="tbm-submit-error">
+                  Đã hết giờ hoạt động hôm nay (10:00–23:00). Vui lòng chọn ngày khác.
+                </p>
+              )}
+
               {/* Conflict warning */}
-              {hasConflict && (
+              {hasConflict && availableTimeSlots.length > 0 && (
                 <p className="tbm-submit-error">
                   Khung giờ trùng với lịch đặt bàn khác, vui lòng chọn lại.
                 </p>
@@ -492,13 +572,17 @@ export default function TableBookingModal({ table, currentUser, onClose, onConfi
               )}
 
               {/* Confirm */}
-              <button type="submit" className="tbm-confirm-btn" disabled={submitting || hasConflict}>
+              <button
+                type="submit"
+                className="tbm-confirm-btn"
+                disabled={submitting || hasConflict || availableTimeSlots.length === 0}
+              >
                 {submitting ? 'Đang xử lý...' : 'Xác nhận đặt bàn'}
               </button>
 
               <p className="tbm-note">
-                Bằng cách xác nhận, bạn đồng ý với điều khoản dịch vụ của chúng tôi.
-                Chúng tôi sẽ giữ bàn trong 30 phút kể từ giờ đã hẹn.
+                Bằng cách xác nhận, bạn đồng ý với điều khoản dịch vụ.
+                Bàn được giữ trong <strong>30 phút</strong> kể từ giờ đã hẹn.
               </p>
             </form>
 

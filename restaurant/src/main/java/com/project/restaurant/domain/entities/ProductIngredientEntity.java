@@ -7,6 +7,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.util.UUID;
 
@@ -16,6 +18,8 @@ import java.util.UUID;
 @Builder
 @Entity
 @Table(name = "recipes")
+@SQLDelete(sql = "UPDATE recipes SET is_deleted = extract(epoch from now()) * 1000 WHERE recipe_id = ?")
+@SQLRestriction("is_deleted = 0")
 public class ProductIngredientEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -33,5 +37,9 @@ public class ProductIngredientEntity {
 
     @Column(name = "required_amount")
     private Double requiredAmount;
+
+    @Builder.Default
+    @Column(name = "is_deleted", nullable = false, columnDefinition = "bigint default 0")
+    private Long isDeleted = 0L;
 
 }

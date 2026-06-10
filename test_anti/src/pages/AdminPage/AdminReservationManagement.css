@@ -1451,3 +1451,634 @@
     min-width: 100px;
   }
 }
+
+/* ══════════════════════════════════════════════════════
+   Đang phục vụ — Currently Serving section
+══════════════════════════════════════════════════════ */
+.admin-serving-section {
+  background: #ffffff;
+  border: 1px solid #e2ebe4;
+  border-radius: 8px;
+  padding: 18px 20px 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 6px 22px rgba(20, 48, 28, 0.05);
+}
+
+.admin-serving-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.admin-serving-live-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #16a34a;
+  flex-shrink: 0;
+  animation: servingPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes servingPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45); }
+  50%       { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0);  }
+}
+
+.admin-serving-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #16351f;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-serving-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  background: #16a34a;
+  border-radius: 20px;
+  padding: 2px 10px;
+}
+
+.admin-serving-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.admin-serving-card {
+  border: 1px solid #e2ebe4;
+  border-top: 3px solid #2E7D32;
+  border-radius: 8px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: box-shadow 0.15s, transform 0.15s;
+  background: #f9fcfa;
+}
+
+.admin-serving-card:hover {
+  box-shadow: 0 4px 14px rgba(20, 48, 28, 0.12);
+  transform: translateY(-1px);
+}
+
+.admin-serving-card-walkin {
+  border-top-color: #6b7280;
+  background: #f9fafb;
+}
+
+.admin-serving-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.admin-serving-table-badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 6px;
+  letter-spacing: 0.3px;
+}
+
+.admin-serving-walkin-badge {
+  background: #6b7280;
+  color: #ffffff;
+}
+
+.admin-serving-elapsed {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #e07a1c;
+  background: #fff7ed;
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+
+.admin-serving-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #111827;
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-serving-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.admin-serving-note {
+  font-size: 11.5px;
+  color: #9ca3af;
+  margin-top: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Expanded serving card ── */
+.admin-serving-card-expanded {
+  background: #f0fdf4 !important;
+  box-shadow: 0 0 0 2px #16a34a !important;
+  transform: none !important;
+}
+
+.admin-serving-card-expanded:hover {
+  transform: none !important;
+}
+
+.admin-serving-cash-badge {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.admin-serving-pending-badge {
+  font-size: 13px;
+  line-height: 1;
+  animation: rmap-cash-pulse 2s ease-in-out infinite;
+}
+
+.admin-serving-pending-label {
+  font-size: 11px;
+  color: #7c3aed;
+  background: #f3e8ff;
+  border-radius: 6px;
+  padding: 5px 8px;
+  margin: 4px 0 6px;
+  font-weight: 600;
+}
+
+/* ── Serving card — cash payment requested ── */
+.admin-serving-card-cash {
+  border-top-color: #f59e0b !important;
+  background: linear-gradient(160deg, #fffbeb 0%, #fef9f0 100%);
+  box-shadow: 0 0 0 1.5px rgba(245, 158, 11, 0.35);
+}
+
+.admin-serving-card-cash .admin-serving-name { color: #111827; }
+.admin-serving-card-cash .admin-serving-meta { color: #6b7280; }
+.admin-serving-card-cash .admin-serving-note { color: #9ca3af; }
+
+.admin-serving-card-cash:not(.admin-serving-card-expanded):hover {
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.22), 0 0 0 1.5px rgba(245, 158, 11, 0.4);
+}
+
+/* ── Serving card — customer actively ordering (pending order) ── */
+.admin-serving-card-ordering {
+  border-top-color: #7c3aed !important;
+  background: linear-gradient(160deg, #faf5ff 0%, #f5f0fe 100%);
+  box-shadow: 0 0 0 1.5px rgba(124, 58, 237, 0.3);
+}
+
+.admin-serving-card-ordering .admin-serving-name { color: #111827; }
+.admin-serving-card-ordering .admin-serving-meta { color: #6b7280; }
+.admin-serving-card-ordering .admin-serving-note { color: #9ca3af; }
+.admin-serving-card-ordering .admin-serving-elapsed {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.admin-serving-card-ordering:not(.admin-serving-card-expanded):hover {
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.18), 0 0 0 1.5px rgba(124, 58, 237, 0.4);
+}
+
+/* Legend dot for cash */
+.admin-res-legend i.cash {
+  background: #f59e0b;
+  animation: rmap-cash-pulse 1.5s ease-in-out infinite;
+}
+
+.admin-serving-order-panel {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #d1fae5;
+}
+
+.admin-serving-order-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  gap: 8px;
+}
+
+.admin-serving-order-price {
+  font-size: 14px;
+  font-weight: 700;
+  color: #166534;
+}
+
+.admin-serving-order-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.admin-serving-order-item-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #374151;
+  border-radius: 5px;
+  padding: 2px 4px;
+  margin: 0 -4px;
+  transition: background 0.2s;
+}
+
+.admin-serving-order-item-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-serving-order-item-qty {
+  flex-shrink: 0;
+  color: #6b7280;
+}
+
+.admin-serving-order-item-price {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: #374151;
+}
+
+/* ── Món mới hoàn toàn ── */
+.admin-serving-order-item-row.admin-order-item-new {
+  background: #fdf4ff;
+}
+
+.admin-serving-order-item-row.admin-order-item-new .admin-serving-order-item-name {
+  color: #7c3aed;
+  font-weight: 600;
+}
+
+.admin-serving-order-item-row.admin-order-item-new .admin-serving-order-item-qty,
+.admin-serving-order-item-row.admin-order-item-new .admin-serving-order-item-price {
+  color: #7c3aed;
+}
+
+/* ── Gọi thêm số lượng ── */
+.admin-serving-order-item-row.admin-order-item-increased {
+  background: #fff7ed;
+}
+
+.admin-serving-order-item-row.admin-order-item-increased .admin-serving-order-item-name {
+  color: #c2410c;
+  font-weight: 600;
+}
+
+.admin-serving-order-item-row.admin-order-item-increased .admin-serving-order-item-qty,
+.admin-serving-order-item-row.admin-order-item-increased .admin-serving-order-item-price {
+  color: #c2410c;
+}
+
+/* ── Badge MỚI / +N ── */
+.admin-order-item-badge {
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.admin-order-item-new .admin-order-item-badge {
+  color: #7c3aed;
+  background: #ede9fe;
+}
+
+.admin-order-item-increased .admin-order-item-badge {
+  color: #c2410c;
+  background: #ffedd5;
+}
+
+/* ── Separator between original items and newly added items ── */
+.admin-order-separator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 4px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.admin-order-separator::before,
+.admin-order-separator::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e5e7eb;
+}
+
+.admin-serving-order-loading {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0;
+}
+
+.admin-res-spinner-sm {
+  width: 18px !important;
+  height: 18px !important;
+  border-width: 2px !important;
+}
+
+.admin-serving-no-order {
+  font-size: 12px;
+  color: #9ca3af;
+  text-align: center;
+  padding: 8px 0;
+  margin: 0;
+}
+
+.admin-serving-detail-btn {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #374151;
+  background: #ffffff;
+  border: 1.5px solid #d1d5db;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.15s;
+}
+
+.admin-serving-detail-btn:hover {
+  background: #f3f4f6;
+}
+
+/* ── Yêu cầu thanh toán tiền mặt ── */
+.admin-cash-section {
+  margin: 0 0 20px 0;
+}
+
+.admin-cash-card {
+  background: #fff8e1;
+  border: 1.5px solid #ffca28;
+  border-top: 3px solid #e65100;
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: default;
+}
+
+.admin-cash-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-cash-table-badge {
+  background: #e65100;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 6px;
+  letter-spacing: 0.3px;
+}
+
+.admin-cash-amount {
+  font-size: 15px;
+  font-weight: 700;
+  color: #bf360c;
+}
+
+.admin-cash-user {
+  font-size: 12px;
+  color: #795548;
+}
+
+.admin-cash-confirm-btn {
+  width: 100%;
+  padding: 9px 0;
+  background: #e65100;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 7px;
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.admin-cash-confirm-btn:hover {
+  opacity: 0.88;
+}
+
+.admin-cash-confirm-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ── Status Change Modal — action-based redesign ── */
+.admin-sc-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: #f8fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.admin-sc-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.admin-sc-info-row span {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.admin-sc-info-row strong {
+  color: #111827;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.admin-sc-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-sc-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  background: #f9fafb;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s, border-color 0.15s, transform 0.12s;
+}
+
+.admin-sc-action-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.admin-sc-action-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-sc-action-btn div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-sc-action-btn strong {
+  font-size: 14px;
+  font-weight: 700;
+  display: block;
+}
+
+.admin-sc-action-btn span:last-child {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.admin-sc-action-icon {
+  font-size: 20px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+/* Confirm */
+.admin-sc-action-confirm {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+.admin-sc-action-confirm:hover:not(:disabled) {
+  background: #dcfce7;
+  border-color: #4ade80;
+}
+.admin-sc-action-confirm strong { color: #166534; }
+.admin-sc-action-confirm span:last-child { color: #15803d; }
+.admin-sc-action-confirm .admin-sc-action-icon {
+  background: #dcfce7;
+  color: #16a34a;
+  font-size: 16px;
+}
+
+/* Arrived */
+.admin-sc-action-arrived {
+  border-color: #ddd6fe;
+  background: #faf5ff;
+}
+.admin-sc-action-arrived:hover:not(:disabled) {
+  background: #ede9fe;
+  border-color: #a78bfa;
+}
+.admin-sc-action-arrived strong { color: #5b21b6; }
+.admin-sc-action-arrived span:last-child { color: #7c3aed; }
+.admin-sc-action-arrived .admin-sc-action-icon {
+  background: #ede9fe;
+  color: #7c3aed;
+}
+
+/* Cancel */
+.admin-sc-action-cancel {
+  border-color: #fecaca;
+  background: #fff5f5;
+}
+.admin-sc-action-cancel:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #f87171;
+}
+.admin-sc-action-cancel strong { color: #991b1b; }
+.admin-sc-action-cancel span:last-child { color: #dc2626; }
+.admin-sc-action-cancel .admin-sc-action-icon {
+  background: #fee2e2;
+  color: #dc2626;
+  font-size: 14px;
+}
+
+/* Cancel note form */
+.admin-sc-cancel-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.admin-sc-note-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #374151;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.admin-sc-required {
+  color: #dc2626;
+}
+
+.admin-sc-note-input {
+  width: 100%;
+  border: 1.5px solid #d1d5db;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  font-family: inherit;
+  color: #111827;
+  resize: vertical;
+  min-height: 80px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  box-sizing: border-box;
+}
+
+.admin-sc-note-input:focus {
+  outline: none;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.08);
+}
+
+.admin-sc-note-hint {
+  font-size: 11.5px;
+  color: #9ca3af;
+  margin: 0;
+}
+

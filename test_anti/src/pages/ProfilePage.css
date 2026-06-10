@@ -2,6 +2,55 @@
    ProfilePage.css
    ════════════════════════════════════════ */
 
+/* ─── Skeleton shimmer ─── */
+@keyframes skelShimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+
+.prof-skel {
+  background: linear-gradient(90deg, #f0f2f5 25%, #e4e8ee 50%, #f0f2f5 75%);
+  background-size: 800px 100%;
+  animation: skelShimmer 1.4s infinite linear;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.prof-skel-card {
+  pointer-events: none;
+}
+
+.prof-skel-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+
+.prof-skel-title {
+  height: 14px;
+  width: 100px;
+  border-radius: 6px;
+}
+
+.prof-skel-badge {
+  height: 20px;
+  width: 80px;
+  border-radius: 20px;
+}
+
+.prof-skel-meta {
+  height: 11px;
+  width: 160px;
+  border-radius: 6px;
+  margin-top: 6px;
+}
+
+.prof-skel-btn {
+  height: 30px;
+  width: 64px;
+  border-radius: 8px;
+}
+
 /* ─── Page wrapper ─── */
 .prof-page {
   max-width: 800px;
@@ -1184,25 +1233,32 @@
   flex: 1;
 }
 
-/* ─── History tab header (title + filter) ─── */
+/* ─── History tab header (sort button only) ─── */
 .prof-history-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
+  justify-content: flex-end;
   margin-bottom: 4px;
 }
 
-.prof-history-header .prof-section-title {
-  margin-bottom: 0;
-}
-
-/* ─── Filter bar ─── */
+/* ─── Filter bar — 1 hàng: dates bên trái, sort bên phải ─── */
 .prof-filter-bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 10px 14px;
+  flex-wrap: wrap;
+}
+
+.prof-filter-dates {
+  display: flex;
+  align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .prof-filter-label {
@@ -1230,12 +1286,12 @@
 }
 
 .prof-filter-clear {
-  padding: 5px 9px;
-  font-size: 13px;
+  padding: 5px 8px;
+  font-size: 12px;
   border: 1.5px solid #d1d5db;
   border-radius: 8px;
   background: #f9fafb;
-  color: #6b7280;
+  color: #9ca3af;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
@@ -1247,21 +1303,22 @@
 
 /* Sort toggle button */
 .prof-sort-btn {
-  padding: 6px 12px;
+  padding: 6px 14px;
   font-size: 12px;
-  font-weight: 600;
-  border: 1.5px solid #d1d5db;
+  font-weight: 700;
+  border: 1.5px solid #bbf7d0;
   border-radius: 8px;
-  background: #f9fafb;
-  color: #374151;
+  background: #f0fdf4;
+  color: #2E7D32;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
 }
 .prof-sort-btn:hover {
-  background: #f0fdf4;
+  background: #dcfce7;
   border-color: #3a8b46;
-  color: #3a8b46;
+  box-shadow: 0 1px 6px rgba(46, 125, 50, 0.15);
 }
 
 /* ─── Pagination ─── */

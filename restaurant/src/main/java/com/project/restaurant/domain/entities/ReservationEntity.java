@@ -8,6 +8,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -20,6 +22,8 @@ import java.util.UUID;
 @Builder
 @Entity
 @Table(name = "reservation")
+@SQLDelete(sql = "UPDATE reservation SET is_deleted = extract(epoch from now()) * 1000 WHERE reservation_id = ?")
+@SQLRestriction("is_deleted = 0")
 public class ReservationEntity {
 
     @Id
@@ -60,5 +64,9 @@ public class ReservationEntity {
     @OneToMany(mappedBy = "reservation", cascade = CascadeType.ALL)
     @JsonManagedReference("reservation-mapping")
     private List<ReservationTableEntity> reservationTables;
+
+    @Builder.Default
+    @Column(name = "is_deleted", nullable = false, columnDefinition = "bigint default 0")
+    private Long isDeleted = 0L;
 
 }

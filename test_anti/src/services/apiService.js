@@ -266,10 +266,13 @@ const orders = {
   /** getAll: () => request('GET', '/orders'),*/
 
   /** [ADMIN] Lấy tất cả orders có phân trang, hỗ trợ lọc */
-  getAll: (page = 0, size = 10, status = '', keyword = '') => {
+  getAll: (page = 0, size = 10, status = '', keyword = '', includeItems = false, payFrom = '', payTo = '') => {
     let url = `/orders?page=${page}&size=${size}`;
     if (status && status !== 'ALL') url += `&status=${status}`;
     if (keyword) url += `&keyword=${encodeURIComponent(keyword)}`;
+    if (includeItems) url += `&includeItems=true`;
+    if (payFrom) url += `&payFrom=${encodeURIComponent(payFrom)}`;
+    if (payTo) url += `&payTo=${encodeURIComponent(payTo)}`;
     return request('GET', url);
   },
 
@@ -277,8 +280,14 @@ const orders = {
   /** Lấy order theo ID */
   getById: (id) => request('GET', `/orders/${id}`),
 
-  /** Lấy orders của user hiện tại */
-  getMy: () => request('GET', '/orders/my'),
+  /** Lấy orders của user hiện tại — hỗ trợ phân trang + filter BE */
+  getMy: (page = 0, size = 10, sort = 'desc', from = '', to = '', status = '') => {
+    let url = `/orders/my?page=${page}&size=${size}&sort=${sort}`;
+    if (from)   url += `&from=${from}`;
+    if (to)     url += `&to=${to}`;
+    if (status) url += `&status=${status}`;
+    return request('GET', url);
+  },
 
   /** Tạo order mới */
   create: (data) => request('POST', '/orders', data),
@@ -286,11 +295,25 @@ const orders = {
   /** Đổi trạng thái order: PENDING→PREPARE, PREPARE→PAID, *→CANCELLED */
   changeStatus: (id, status) => request('PATCH', `/orders/${id}/changeStatus`, { orderStatus: status }),
 
+  /** [ADMIN] Xóa vĩnh viễn một order (hoàn nguyên ingredients + bàn nếu còn active) */
+  delete: (id) => request('DELETE', `/orders/${id}`),
+
   /**
    * Lấy tất cả order (kể cả PAID/CANCELLED) gắn với một reservation.
    * Thay thế cho heuristic ghép qua tableId trước đây.
    */
   getByReservation: (reservationId) => request('GET', `/orders/reservation/${reservationId}`),
+
+  /**
+   * Thanh toán CASH cho nhiều bàn cùng lúc (multi-table checkout).
+   * @param {string[]} orderIds  Danh sách UUID của các order cần thanh toán
+   */
+  bulkCheckout: (orderIds) =>
+    request('POST', '/orders/bulk-checkout', { orderIds, paymentMethod: 'CASH' }),
+
+  /** Lấy order active (PENDING/PREPARE/AWAITING_PAYMENT) của một bàn, bất kể ai tạo. */
+  getActiveByTable: (tableName) =>
+    request('GET', `/orders/table/${encodeURIComponent(tableName)}/active`),
 };
 
 // ─────────────────────────────────────────────────────
@@ -330,20 +353,31 @@ const users = {
 // ─────────────────────────────────────────────────────
 const tables = {
   getAll: () => request('GET', '/tables'),
+  /** Khách đăng nhập vào trang bàn → đánh dấu OCCUPIED */
+  occupy: (tableId) => request('POST', `/tables/${tableId}/occupy`),
+  /** Khách đăng xuất chưa có đơn → trả về AVAILABLE */
+  release: (tableId) => request('POST', `/tables/${tableId}/release`),
 };
 
 // ─────────────────────────────────────────────────────
 //  RESERVATIONS
 // ─────────────────────────────────────────────────────
 const reservations = {
-  getMyReservations: (page = 0, size = 10, sort = 'desc') =>
-    request('GET', `/reservations/my?page=${page}&size=${size}&sort=${sort}`),
+  /** Lấy reservations của user hiện tại — hỗ trợ phân trang + filter BE */
+  getMyReservations: (page = 0, size = 10, sort = 'desc', from = '', to = '', status = '') => {
+    let url = `/reservations/my?page=${page}&size=${size}&sort=${sort}`;
+    if (from)   url += `&from=${from}`;
+    if (to)     url += `&to=${to}`;
+    if (status) url += `&status=${status}`;
+    return request('GET', url);
+  },
 
   /** Lấy tất cả reservations (ADMIN) */
   /**getAll: () => request('GET', '/reservations'),*/
 
-  /** [ADMIN] Lấy tất cả reservations có phân trang */
-  getAll: (page = 0, size = 10) => request('GET', `/reservations?page=${page}&size=${size}`),
+  /** [ADMIN] Lấy tất cả reservations có phân trang, mặc định mới nhất trước */
+  getAll: (page = 0, size = 10, sort = 'createdAt,desc') =>
+    request('GET', `/reservations?page=${page}&size=${size}&sort=${sort}`),
 
   /** Lấy 1 reservation theo ID */
   getById: (id) => request('GET', `/reservations/${id}`),
@@ -361,8 +395,19 @@ const reservations = {
   /** Hủy reservation – shorthand cho changeStatus CANCELLED */
   cancel: (id) => request('PATCH', `/reservations/${id}`, { reservationStatus: 'CANCELLED' }),
 
+  /** [ADMIN] Hủy reservation kèm lý do — gửi cả status lẫn note trong cùng PATCH body */
+  cancelWithNote: (id, adminNote, existingNote = '') => {
+    const note = existingNote
+      ? `${existingNote} | [Admin hủy: ${adminNote}]`
+      : `[Admin hủy: ${adminNote}]`;
+    return request('PATCH', `/reservations/${id}`, { reservationStatus: 'CANCELLED', note });
+  },
+
   /** Cập nhật reservation */
   update: (id, data) => request('PUT', `/reservations/${id}`, data),
+
+  /** [ADMIN] Xóa vĩnh viễn một reservation (dọn side-effects trước khi xóa) */
+  delete: (id) => request('DELETE', `/reservations/${id}`),
 };
 
 // ─────────────────────────────────────────────────────

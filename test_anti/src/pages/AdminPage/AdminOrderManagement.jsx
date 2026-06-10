@@ -13,7 +13,6 @@ const ORDER_STATUS_MAP = {
   CANCELLED: { label: 'Đã huỷ', color: '#b42318', bg: '#fff1f1' },
 };
 
-// Những trạng thái có thể chuyển sang từ trạng thái hiện tại
 const NEXT_STATUS = {
   PENDING: ['PREPARE', 'CANCELLED'],
   PREPARE: ['AWAITING_PAYMENT', 'CANCELLED'],
@@ -50,7 +49,37 @@ function StatusBadge({ status }) {
   );
 }
 
-// Modal xem chi tiết + đổi trạng thái đơn hàng
+function CopyButton({ text }) {
+  const [copied, setCopied] = useState(false);
+  const handleCopy = (e) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+  return (
+    <button
+      title={copied ? 'Đã sao chép!' : 'Sao chép mã đơn hàng'}
+      onClick={handleCopy}
+      style={{
+        background: copied ? '#edf7ef' : 'none',
+        border: 'none',
+        cursor: 'pointer',
+        color: copied ? '#1b7f2a' : '#9ab0a0',
+        padding: '2px 5px',
+        borderRadius: 5,
+        fontSize: 12,
+        lineHeight: 1,
+        transition: 'all 0.15s',
+        flexShrink: 0,
+      }}
+    >
+      {copied ? '✓' : '⎘'}
+    </button>
+  );
+}
+
 function OrderDetailModal({ order, onClose, onStatusChange }) {
   const [changing, setChanging] = useState(false);
   const nextStatuses = NEXT_STATUS[String(order.orderStatus).toUpperCase()] || [];
@@ -69,6 +98,7 @@ function OrderDetailModal({ order, onClose, onStatusChange }) {
 
   const tables = order.orderTables?.map(ot => ot.table?.tableName || ot.table?.tableId || '—').join(', ') || '—';
   const items = order.items || [];
+  const shortId = String(order.orderId || '').substring(0, 6).toUpperCase();
 
   return (
     <div
@@ -88,7 +118,6 @@ function OrderDetailModal({ order, onClose, onStatusChange }) {
         }}
         onClick={e => e.stopPropagation()}
       >
-        {/* Header */}
         <header style={{
           background: 'linear-gradient(135deg, #14351e 0%, #1b5e20 100%)',
           padding: '20px 24px',
@@ -96,9 +125,15 @@ function OrderDetailModal({ order, onClose, onStatusChange }) {
         }}>
           <div>
             <h2 style={{ margin: 0, color: '#fff', fontSize: 18 }}>Chi tiết đơn hàng</h2>
-            <p style={{ margin: '4px 0 0', color: '#a5d6a7', fontSize: 12, fontFamily: 'monospace' }}>
-              #{String(order.orderId || '').substring(0, 16)}…
-            </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
+              <span style={{ color: '#a5d6a7', fontSize: 13, fontFamily: 'monospace', fontWeight: 700 }}>
+                #{shortId}
+              </span>
+              <span style={{ color: '#6a9e72', fontSize: 11, fontFamily: 'monospace' }}>
+                {String(order.orderId || '').substring(6)}
+              </span>
+              <CopyButton text={order.orderId} />
+            </div>
           </div>
           <button
             onClick={onClose}
@@ -107,10 +142,9 @@ function OrderDetailModal({ order, onClose, onStatusChange }) {
         </header>
 
         <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {/* Meta info */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
             {[
-              { label: 'Khách hàng', value: order.userName || order.user?.userName || '—' },
+              { label: 'Khách hàng', value: order.user?.displayName || order.userName || order.user?.userName || '—' },
               { label: 'Bàn', value: tables },
               { label: 'Tổng tiền', value: formatMoney(order.totalPrice) },
               { label: 'Trạng thái', value: <StatusBadge status={order.orderStatus} /> },
@@ -122,7 +156,6 @@ function OrderDetailModal({ order, onClose, onStatusChange }) {
             ))}
           </div>
 
-          {/* Items table */}
           <div>
             <h3 style={{ margin: '0 0 10px', fontSize: 14, color: '#14351e' }}>🍽️ Món đã gọi ({items.length})</h3>
             {items.length === 0 ? (
@@ -158,7 +191,6 @@ function OrderDetailModal({ order, onClose, onStatusChange }) {
             )}
           </div>
 
-          {/* Action buttons */}
           {nextStatuses.length > 0 && (
             <div>
               <h3 style={{ margin: '0 0 10px', fontSize: 14, color: '#14351e' }}>⚙️ Cập nhật trạng thái</h3>
@@ -202,13 +234,15 @@ export default function AdminOrderManagement() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
+  const [payFrom, setPayFrom] = useState('');
+  const [payTo, setPayTo] = useState('');
   const [selectedOrder, setSelectedOrder] = useState(null);
 
   const loadOrders = async (currentPage = page) => {
     setLoading(true);
     setError('');
     try {
-      const data = await api.orders.getAll(currentPage - 1, ITEMS_PER_PAGE, filterStatus, search);
+      const data = await api.orders.getAll(currentPage - 1, ITEMS_PER_PAGE, filterStatus, search, false, payFrom, payTo);
       setOrders(Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : []);
       setTotalPages(data?.totalPages ?? 1);
       setTotalElements(data?.totalElements ?? 0);
@@ -222,7 +256,7 @@ export default function AdminOrderManagement() {
 
   useEffect(() => {
     loadOrders(page);
-  }, [page, filterStatus, search]);
+  }, [page, filterStatus, search, payFrom, payTo]);
 
   const handleStatusChange = async (orderId, newStatus) => {
     await api.orders.changeStatus(orderId, newStatus);
@@ -238,8 +272,6 @@ export default function AdminOrderManagement() {
     }
   };
 
-  const filteredOrders = orders;
-
   const pageNumbers = useMemo(() => {
     const maxButtons = 5;
     const half = Math.floor(maxButtons / 2);
@@ -251,26 +283,10 @@ export default function AdminOrderManagement() {
   const firstVisible = totalElements === 0 ? 0 : (page - 1) * ITEMS_PER_PAGE + 1;
   const lastVisible = Math.min(page * ITEMS_PER_PAGE, totalElements);
 
-  // Stats
-  const statCounts = useMemo(() => {
-    const counts = {};
-    Object.keys(ORDER_STATUS_MAP).forEach(k => { counts[k] = 0; });
-    orders.forEach(o => {
-      const s = String(o.orderStatus || '').toUpperCase();
-      if (counts[s] !== undefined) counts[s]++;
-    });
-    return counts;
-  }, [orders]);
-
-  const totalRevenue = useMemo(() =>
-    orders.filter(o => String(o.orderStatus).toUpperCase() === 'PAID')
-      .reduce((sum, o) => sum + (o.totalPrice || 0), 0),
-    [orders]
-  );
+  const hasDateFilter = payFrom || payTo;
 
   return (
     <main className="adm-page">
-      {/* Header */}
       <section className="adm-menu-hero">
         <div>
           <h1 style={{ margin: '0 0 6px', fontSize: 28, color: '#14351e' }}>Quản lý đơn hàng</h1>
@@ -285,53 +301,71 @@ export default function AdminOrderManagement() {
         </button>
       </section>
 
-      {/* Stats */}
-      {/* <section style={{ display: 'flex', gap: 14, marginBottom: 24, flexWrap: 'wrap' }}>
-        {[
-          { icon: '📋', label: 'Tổng đơn', value: orders.length },
-          { icon: '⏳', label: 'Chờ xác nhận', value: statCounts.PENDING || 0 },
-          { icon: '🍳', label: 'Đang chế biến', value: statCounts.PREPARE || 0 },
-          { icon: '💳', label: 'Chờ thanh toán', value: statCounts.AWAITING_PAYMENT || 0 },
-          { icon: '✅', label: 'Đã thanh toán', value: statCounts.PAID || 0 },
-          { icon: '💰', label: 'Doanh thu', value: formatMoney(totalRevenue) },
-        ].map(stat => (
-          <article key={stat.label} className="adm-user-stat-card" style={{ flex: '1 1 130px' }}>
-            <span className="adm-user-stat-icon">{stat.icon}</span>
-            <div>
-              <span style={{ fontSize: 11 }}>{stat.label}</span>
-              <strong>{stat.value}</strong>
-            </div>
-          </article>
-        ))}
-      </section> */}
-
       {error && <div className="adm-alert">{error}</div>}
 
       <section className="adm-panel">
-        {/* Toolbar */}
+        {/* Status chip filter */}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+          <button
+            onClick={() => { setFilterStatus('ALL'); setPage(1); }}
+            style={{
+              padding: '5px 16px', borderRadius: 999, fontWeight: 700, fontSize: 12, cursor: 'pointer',
+              border: filterStatus === 'ALL' ? '2px solid #14351e' : '1.5px solid #cde4d6',
+              background: filterStatus === 'ALL' ? '#14351e' : '#fff',
+              color: filterStatus === 'ALL' ? '#fff' : '#14351e',
+              transition: 'all 0.15s',
+            }}
+          >
+            Tất cả
+          </button>
+          {Object.entries(ORDER_STATUS_MAP).map(([k, v]) => (
+            <button
+              key={k}
+              onClick={() => { setFilterStatus(k); setPage(1); }}
+              style={{
+                padding: '5px 16px', borderRadius: 999, fontWeight: 700, fontSize: 12, cursor: 'pointer',
+                border: filterStatus === k ? `2px solid ${v.color}` : `1.5px solid ${v.color}55`,
+                background: filterStatus === k ? v.bg : '#fff',
+                color: v.color,
+                transition: 'all 0.15s',
+              }}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Toolbar: search + date range */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
           <h2 style={{ margin: 0, fontSize: 17 }}>Danh sách đơn hàng</h2>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            {/* Status filter */}
-            <select
-              value={filterStatus}
-              onChange={e => {
-                setFilterStatus(e.target.value);
-                setPage(1);
-              }}
-              style={{
-                padding: '8px 12px', borderRadius: 8, border: '1.5px solid #cde4d6',
-                fontSize: 13, color: '#14351e', background: '#fff', fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <option value="ALL">Tất cả trạng thái</option>
-              {Object.entries(ORDER_STATUS_MAP).map(([k, v]) => (
-                <option key={k} value={k}>{v.label}</option>
-              ))}
-            </select>
+            {/* Date range filter */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f8fbf9', borderRadius: 10, padding: '6px 12px', border: hasDateFilter ? '1.5px solid #4ade80' : '1.5px solid #e0ece4' }}>
+              <span style={{ fontSize: 11, color: '#607368', fontWeight: 700, whiteSpace: 'nowrap' }}>Thời gian TT</span>
+              <input
+                type="date"
+                value={payFrom}
+                onChange={e => { setPayFrom(e.target.value); setPage(1); }}
+                style={{ padding: '4px 6px', borderRadius: 6, border: '1px solid #cde4d6', fontSize: 12, color: '#14351e', background: '#fff' }}
+              />
+              <span style={{ color: '#9ab0a0', fontSize: 12 }}>—</span>
+              <input
+                type="date"
+                value={payTo}
+                min={payFrom || undefined}
+                onChange={e => { setPayTo(e.target.value); setPage(1); }}
+                style={{ padding: '4px 6px', borderRadius: 6, border: '1px solid #cde4d6', fontSize: 12, color: '#14351e', background: '#fff' }}
+              />
+              {hasDateFilter && (
+                <button
+                  title="Xoá bộ lọc ngày"
+                  onClick={() => { setPayFrom(''); setPayTo(''); setPage(1); }}
+                  style={{ background: 'none', border: 'none', color: '#b42318', cursor: 'pointer', fontSize: 14, padding: '0 2px', lineHeight: 1 }}
+                >✕</button>
+              )}
+            </div>
             {/* Search */}
-            <div className="adm-search" style={{ width: 280 }}>
+            <div className="adm-search" style={{ width: 260 }}>
               <span className="adm-search-icon"><AdminIcon name="search" /></span>
               <input
                 value={search}
@@ -346,40 +380,51 @@ export default function AdminOrderManagement() {
         </div>
 
         <div className="adm-table-wrap">
-          <table className="adm-table" style={{ minWidth: 950, tableLayout: 'fixed', width: '100%' }}>
+          <table className="adm-table" style={{ minWidth: 1050, tableLayout: 'fixed', width: '100%' }}>
             <thead>
               <tr>
-                <th style={{ width: 300, minWidth: 300 }}>Mã đơn hàng</th>
-                <th style={{ width: 160, minWidth: 160 }}>Khách hàng</th>
-                <th style={{ width: 80, minWidth: 80 }}>Bàn</th>
-                <th style={{ width: 160, minWidth: 160 }}>Tổng tiền</th>
-                <th style={{ width: 160, minWidth: 160 }}>Trạng thái</th>
-                <th style={{ width: 90, minWidth: 90 }}>Thao tác</th>
+                <th style={{ width: 130, minWidth: 130 }}>Mã đơn hàng</th>
+                <th style={{ width: 180, minWidth: 180 }}>Khách hàng</th>
+                <th style={{ width: 70, minWidth: 70 }}>Bàn</th>
+                <th style={{ width: 120, minWidth: 120 }}>Tổng tiền</th>
+                <th style={{ width: 110, minWidth: 110 }}>Phương thức</th>
+                <th style={{ width: 150, minWidth: 150 }}>Trạng thái</th>
+                <th style={{ width: 145, minWidth: 145 }}>Thời gian TT</th>
+                <th style={{ width: 80, minWidth: 80 }}>Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan="6" className="adm-empty">Đang tải dữ liệu...</td></tr>
-              ) : filteredOrders.length === 0 ? (
-                <tr><td colSpan="6" className="adm-empty">Không có đơn hàng nào.</td></tr>
-              ) : filteredOrders.map(order => {
+                <tr><td colSpan="8" className="adm-empty">Đang tải dữ liệu...</td></tr>
+              ) : orders.length === 0 ? (
+                <tr><td colSpan="8" className="adm-empty">Không có đơn hàng nào.</td></tr>
+              ) : orders.map(order => {
                 const tables = (order.orderTables || [])
                   .map(ot => ot.table?.tableName || ot.table?.tableId || '—')
                   .join(', ') || '—';
-                const status = String(order.orderStatus || '').toUpperCase();
-                const canAct = NEXT_STATUS[status]?.length > 0;
+                const shortId = String(order.orderId || '').substring(0, 6).toUpperCase();
 
                 return (
                   <tr key={order.orderId}>
                     <td>
-                      <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#4a6258' }}>
-                        {order.orderId || '—'}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <span style={{ fontFamily: 'monospace', fontSize: 13, color: '#14351e', fontWeight: 700 }}>
+                          #{shortId}
+                        </span>
+                        <CopyButton text={order.orderId} />
+                      </div>
                     </td>
                     <td>
-                      <strong style={{ color: '#14351e', fontSize: 13 }}>
-                        {order.userName || order.user?.userName || '—'}
-                      </strong>
+                      <div>
+                        <strong style={{ color: '#14351e', fontSize: 13, display: 'block', lineHeight: 1.3 }}>
+                          {order.user?.displayName || order.userName || order.user?.userName || '—'}
+                        </strong>
+                        {order.user?.email && (
+                          <span style={{ fontSize: 11, color: '#607368', display: 'block', lineHeight: 1.3 }}>
+                            {order.user.email}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td>
                       <span style={{ fontSize: 13, color: '#607368', fontWeight: 600 }}>{tables}</span>
@@ -387,7 +432,24 @@ export default function AdminOrderManagement() {
                     <td>
                       <strong style={{ color: '#1b7f2a' }}>{formatMoney(order.totalPrice)}</strong>
                     </td>
+                    <td>
+                      {order.paymentMethod ? (
+                        <span style={{
+                          display: 'inline-flex', alignItems: 'center', gap: 4,
+                          padding: '2px 9px', borderRadius: 999, fontSize: 12, fontWeight: 700,
+                          background: order.paymentMethod === 'MOMO' ? '#f5e6ff' : '#e8f5e9',
+                          color: order.paymentMethod === 'MOMO' ? '#7c3aed' : '#1b7f2a',
+                        }}>
+                          {order.paymentMethod === 'MOMO' ? '💜 MoMo' : '💵 Tiền mặt'}
+                        </span>
+                      ) : <span style={{ color: '#aaa', fontSize: 12 }}>—</span>}
+                    </td>
                     <td><StatusBadge status={order.orderStatus} /></td>
+                    <td>
+                      <span style={{ fontSize: 12, color: order.paymentTime ? '#14351e' : '#aaa' }}>
+                        {order.paymentTime ? formatDate(order.paymentTime) : '—'}
+                      </span>
+                    </td>
                     <td>
                       <button
                         className="adm-btn primary"
@@ -404,10 +466,9 @@ export default function AdminOrderManagement() {
           </table>
         </div>
 
-        {/* Pagination */}
         <footer className="adm-user-table-footer" style={{ marginTop: 16 }}>
           <span style={{ fontSize: 13, color: '#607368' }}>
-            Hiển thị {firstVisible}–{lastVisible} / {filteredOrders.length.toLocaleString('vi-VN')} đơn
+            Hiển thị {firstVisible}–{lastVisible} / {totalElements.toLocaleString('vi-VN')} đơn
           </span>
           <div className="adm-pagination">
             <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>‹</button>
@@ -432,7 +493,6 @@ export default function AdminOrderManagement() {
         </footer>
       </section>
 
-      {/* Detail Modal */}
       {selectedOrder && (
         <OrderDetailModal
           order={selectedOrder}

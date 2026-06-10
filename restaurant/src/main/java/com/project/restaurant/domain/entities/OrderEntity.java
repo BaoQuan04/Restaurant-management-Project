@@ -12,7 +12,11 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,6 +26,8 @@ import java.util.UUID;
 @Builder
 @Entity
 @Table(name = "orders")
+@SQLDelete(sql = "UPDATE orders SET is_deleted = extract(epoch from now()) * 1000 WHERE order_id = ?")
+@SQLRestriction("is_deleted = 0")
 public class OrderEntity {
 
     @Id
@@ -37,6 +43,10 @@ public class OrderEntity {
     @Column(name = "order_status")
     @Enumerated(EnumType.STRING)
     private OrderStatus orderStatus;
+
+    @Column(name = "created_at", updatable = false)
+    @CreationTimestamp
+    private LocalDateTime createdAt;
 
     @ManyToOne
     @JoinColumn(name = "user_id")
@@ -63,4 +73,8 @@ public class OrderEntity {
     @JoinColumn(name = "reservation_id")
     @JsonIgnore
     private ReservationEntity reservation;
+
+    @Builder.Default
+    @Column(name = "is_deleted", nullable = false, columnDefinition = "bigint default 0")
+    private Long isDeleted = 0L;
 }

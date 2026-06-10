@@ -12,4 +12,8 @@ public interface TableService {
     TableEntity getOne(UUID tableId);
 
     TableEntity partialUpdate(UUID tableId, TableEntity tableEntity);
+
+    TableEntity markOccupied(UUID tableId);
+
+    TableEntity releaseTable(UUID tableId);
 }

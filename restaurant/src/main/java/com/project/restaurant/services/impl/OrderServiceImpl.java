@@ -1,5 +1,6 @@
 package com.project.restaurant.services.impl;
 
+import com.project.restaurant.domain.dto.request.BulkCheckoutRequest;
 import com.project.restaurant.domain.dto.request.OrderStatusChangeRequest;
 import com.project.restaurant.domain.entities.*;
 import com.project.restaurant.domain.enumEntity.*;
@@ -11,6 +12,7 @@ import jakarta.transaction.Transactional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -20,7 +22,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
 @RequiredArgsConstructor
@@ -96,7 +100,10 @@ public class OrderServiceImpl implements OrderService {
             TableEntity tableEntity = tableRepository.findById(orderTable.getTable().getTableId())
                     .orElseThrow(() -> new AppException(ErrorCode.TABLE_NOT_EXISTED));
 
-            if (tableEntity.getTableStatus() == TableStatus.OCCUPIED) {
+            // Chỉ block khi bàn có đơn hàng đang active thực sự.
+            // Không dùng tableStatus vì occupy() cũng set OCCUPIED trước khi tạo đơn.
+            List<OrderStatus> activeStatuses = List.of(OrderStatus.PENDING, OrderStatus.PREPARE, OrderStatus.AWAITING_PAYMENT);
+            if (orderRepository.existsByOrderTables_Table_TableIdAndOrderStatusIn(tableEntity.getTableId(), activeStatuses)) {
                 throw new AppException(ErrorCode.TABLE_IS_OCCUPIED);
             }
 
@@ -186,11 +193,17 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @PreAuthorize("hasAnyRole('ADMIN')")
-    public Page<OrderEntity> searchOrders(OrderStatus status, String keyword, int page, int size) {
+    public Page<OrderEntity> searchOrders(OrderStatus status, String keyword, java.time.LocalDateTime payFrom, java.time.LocalDateTime payTo, int page, int size) {
+        boolean usePayFrom = payFrom != null;
+        boolean usePayTo = payTo != null;
         return orderRepository.searchOrders(
-                status, 
-                keyword, 
-                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "orderId"))
+                status,
+                keyword,
+                usePayFrom,
+                usePayFrom ? payFrom : LocalDateTime.of(2000, 1, 1, 0, 0, 0),
+                usePayTo,
+                usePayTo ? payTo : LocalDateTime.of(2099, 12, 31, 23, 59, 59),
+                PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt").nullsLast()))
         );
     }
 
@@ -215,12 +228,43 @@ public class OrderServiceImpl implements OrderService {
         OrderStatus newStatus = request.getOrderStatus();
         OrderStatus oldStatus = order.getOrderStatus();
 
-        // Lấy transaction PENDING của order này
         TransactionEntity transaction = transactionRepository
                 .findFirstByOrder_OrderIdOrderByPaymentTimeDesc(orderId)
                 .orElse(null);
 
-        // Trạng thái đã kết thúc hoặc đang chờ MoMo → không cho thay đổi thủ công
+        // ── ADMIN: bypass toàn bộ state machine, tự quyết định trạng thái ─────────
+        boolean isAdmin = SecurityContextHolder.getContext().getAuthentication()
+                .getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().contains("ADMIN"));
+
+        if (isAdmin) {
+            switch (newStatus) {
+                case PAID -> {
+                    // Chỉ gọi handlePaid khi order chưa PAID để tránh side-effect kép
+                    if (oldStatus != OrderStatus.PAID) {
+                        handlePaid(order, transaction);
+                    }
+                    return orderRepository.save(order);
+                }
+                case CANCELLED -> {
+                    // Hoàn nguyên ingredients + bàn chỉ khi order đang còn active.
+                    // PAID → CANCELLED: ingredients đã hết, returnIngredients sẽ over-return → bỏ qua.
+                    // CANCELLED → CANCELLED: no-op.
+                    if (oldStatus != OrderStatus.PAID && oldStatus != OrderStatus.CANCELLED) {
+                        handleCancelled(order, transaction);
+                    }
+                    order.setOrderStatus(OrderStatus.CANCELLED);
+                    return orderRepository.save(order);
+                }
+                default -> {
+                    // Các chuyển đổi khác (ví dụ: đặt lại về PENDING, PREPARE): set trực tiếp
+                    order.setOrderStatus(newStatus);
+                    return orderRepository.save(order);
+                }
+            }
+        }
+
+        // ── CUSTOMER: state machine chuẩn ────────────────────────────────────────
         if (oldStatus == OrderStatus.PAID
                 || oldStatus == OrderStatus.CANCELLED
                 || oldStatus == OrderStatus.AWAITING_PAYMENT) {
@@ -232,23 +276,24 @@ public class OrderServiceImpl implements OrderService {
             order.getUser().setValidToOrder(false);
 
         } else if (newStatus == OrderStatus.PAID && oldStatus == OrderStatus.PREPARE) {
-            // Thanh toán MoMo phải đi qua PaymentController
             if (transaction != null && transaction.getPaymentMethod() == PaymentMethod.MOMO) {
                 throw new AppException(ErrorCode.PAYMENT_METHOD_MOMO_REQUIRED);
             }
             handlePaid(order, transaction);
+            return orderRepository.save(order);
 
         } else if (newStatus == OrderStatus.CANCELLED) {
             if (oldStatus == OrderStatus.PREPARE) {
                 throw new AppException(ErrorCode.CANNOT_CANCEL_ORDER);
             }
             handleCancelled(order, transaction);
+            order.setOrderStatus(OrderStatus.CANCELLED);
+            return orderRepository.save(order);
 
         } else {
             throw new AppException(ErrorCode.ORDER_STATUS_INVALID);
         }
 
-        order.setOrderStatus(newStatus);
         return orderRepository.save(order);
     }
 
@@ -258,6 +303,14 @@ public class OrderServiceImpl implements OrderService {
     public OrderEntity processMomoPaymentSuccess(UUID orderId, String momoTransId) {
         OrderEntity order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_EXISTED));
+
+        // [FIX EDGE-3] Guard against IPN arriving after the order was already
+        // cancelled manually. Marking a CANCELLED order as PAID would create an
+        // inconsistent state (tables freed, ingredients returned, but now PAID).
+        if (order.getOrderStatus() == OrderStatus.CANCELLED) {
+            log.warn("[MoMo IPN] SUCCESS callback received for CANCELLED order {}. Ignoring.", orderId);
+            return order;
+        }
 
         TransactionEntity transaction = transactionRepository
                 .findFirstByOrder_OrderIdOrderByPaymentTimeDesc(orderId)
@@ -299,7 +352,9 @@ public class OrderServiceImpl implements OrderService {
                 .build();
         transactionRepository.save(retryTransaction);
 
-        order.setOrderStatus(OrderStatus.PENDING);
+        // [FIX BUG-2] Reset to PREPARE (not PENDING): the kitchen already confirmed
+        // this order. Rolling back to PENDING would force admin to re-confirm it.
+        order.setOrderStatus(OrderStatus.PREPARE);
         orderRepository.save(order);
     }
 
@@ -454,6 +509,27 @@ public class OrderServiceImpl implements OrderService {
         return orderRepository.findByUser_UserName(userName);
     }
 
+    @Override
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
+    public org.springframework.data.domain.Page<OrderEntity> getMyOrdersPaged(
+            int page, int size, String sortDir,
+            String fromDate, String toDate,
+            com.project.restaurant.domain.enumEntity.OrderStatus status) {
+        String userName = SecurityContextHolder.getContext().getAuthentication().getName();
+        Sort sort = "asc".equalsIgnoreCase(sortDir)
+                ? Sort.by(Sort.Order.asc("createdAt").nullsLast())
+                : Sort.by(Sort.Order.desc("createdAt").nullsLast());
+        java.time.LocalDateTime from = (fromDate != null && !fromDate.isBlank())
+                ? java.time.LocalDate.parse(fromDate).atStartOfDay() : null;
+        java.time.LocalDateTime to = (toDate != null && !toDate.isBlank())
+                ? java.time.LocalDate.parse(toDate).atTime(23, 59, 59) : null;
+        return orderRepository.findMyOrdersPaged(
+                userName, status,
+                from != null, from != null ? from : LocalDateTime.of(2000, 1, 1, 0, 0),
+                to   != null, to   != null ? to   : LocalDateTime.of(2099, 12, 31, 23, 59),
+                PageRequest.of(page, size, sort));
+    }
+
     /**
      * Trả về tất cả order (kể cả PAID / CANCELLED) gắn với một reservation.
      * Dùng để hiển thị lịch sử đặt món trong ProfilePage và AdminTableDetailModal.
@@ -462,6 +538,84 @@ public class OrderServiceImpl implements OrderService {
     @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
     public List<OrderEntity> getOrdersByReservation(UUID reservationId) {
         return orderRepository.findByReservation_ReservationId(reservationId);
+    }
+
+    @Override
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
+    public java.util.Optional<OrderEntity> getActiveOrderByTableName(String tableName) {
+        List<OrderStatus> activeStatuses = List.of(
+                OrderStatus.PENDING, OrderStatus.PREPARE, OrderStatus.AWAITING_PAYMENT);
+        return orderRepository.findFirstActiveByTableName(tableName, activeStatuses);
+    }
+
+    /**
+     * Thanh toán CASH cho nhiều đơn hàng cùng lúc (multi-table checkout).
+     * Tất cả order phải ở trạng thái PREPARE trước khi gọi hàm này.
+     * Mỗi order được xử lý qua handlePaid — order đầu tiên sẽ trigger
+     * reservation → COMPLETED và giải phóng toàn bộ bàn trong reservation.
+     */
+    @Override
+    @Transactional
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
+    public Map<String, Object> bulkCheckout(List<UUID> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) {
+            throw new AppException(ErrorCode.ORDER_ITEMS_EMPTY);
+        }
+
+        List<OrderEntity> orders = orderIds.stream()
+                .map(id -> orderRepository.findById(id)
+                        .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_EXISTED)))
+                .collect(Collectors.toList());
+
+        for (OrderEntity order : orders) {
+            if (order.getOrderStatus() != OrderStatus.PREPARE) {
+                throw new AppException(ErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+            }
+        }
+
+        double totalAmount = 0.0;
+        for (OrderEntity order : orders) {
+            TransactionEntity tx = transactionRepository
+                    .findFirstByOrder_OrderIdOrderByPaymentTimeDesc(order.getOrderId())
+                    .orElseThrow(() -> new AppException(ErrorCode.TRANSACTION_NOT_EXISTED));
+            totalAmount += order.getTotalPrice();
+            handlePaid(order, tx);
+            orderRepository.save(order);
+        }
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("paidCount", orders.size());
+        result.put("totalAmount", totalAmount);
+        result.put("message", "Đã thanh toán " + orders.size() + " bàn thành công");
+        return result;
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public void deleteOrder(UUID orderId) {
+        OrderEntity order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_EXISTED));
+
+        // Hoàn nguyên side-effects nếu order vẫn còn active
+        boolean isActive = order.getOrderStatus() == OrderStatus.PENDING
+                || order.getOrderStatus() == OrderStatus.PREPARE
+                || order.getOrderStatus() == OrderStatus.AWAITING_PAYMENT;
+
+        if (isActive) {
+            returnIngredients(order);
+            freeTables(order);
+
+            UserEntity user = userRepository.findById(order.getUser().getUserID())
+                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+            boolean isTableAccount = user.getUserName().startsWith("table_");
+            if (!isTableAccount) {
+                user.setValidToOrder(true);
+                userRepository.save(user);
+            }
+        }
+
+        orderRepository.delete(order);
     }
 
     /**

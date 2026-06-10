@@ -126,6 +126,25 @@
   margin-top: 4px;
 }
 
+/* ── Order separator (gọi thêm) ── */
+.tt-order-separator {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 14px;
+  font-size: 10px; font-weight: 700; color: #9ca3af;
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+.tt-order-separator::before,
+.tt-order-separator::after {
+  content: ''; flex: 1; height: 1px; background: #e5e7eb;
+}
+
+.tt-new-badge {
+  display: inline-flex; align-items: center;
+  background: #dcfce7; color: #16a34a;
+  font-size: 9px; font-weight: 800; letter-spacing: 0.3px;
+  padding: 1px 5px; border-radius: 4px; margin: 0 3px;
+}
+
 /* ── Badges ── */
 .tt-badge {
   display: inline-flex; align-items: center;
@@ -327,6 +346,19 @@
   background: #fce4ec; border-radius: 6px; padding: 7px 12px; margin: 0;
 }
 
+/* ── Google Sign-In divider + button ── */
+.ttp-login-divider {
+  display: flex; align-items: center; gap: 10px;
+  color: #9e9e9e; font-size: 12px; margin: 2px 0;
+}
+.ttp-login-divider::before,
+.ttp-login-divider::after {
+  content: ''; flex: 1; height: 1px; background: #e0e0e0;
+}
+.ttp-google-btn-container {
+  width: 100%; display: flex; justify-content: center;
+}
+
 /* ── Wrong-user overlay ── */
 .ttp-wrong-user {
   position: fixed; inset: 0; z-index: 999;
@@ -353,3 +385,56 @@
   cursor: pointer; transition: background 0.15s;
 }
 .ttp-wrong-user-btn:hover { background: #c62828; }
+
+/* ── Multi-table: tổng gộp cuối danh sách ── */
+.tt-item-grand-total {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 14px;
+  font-size: 17px; font-weight: 900; color: #0d47a1;
+  background: #bbdefb;
+  border-top: 3px solid #1565c0;
+  margin-top: 4px;
+  border-radius: 0 0 8px 8px;
+}
+
+/* ── Multi-table: header của mỗi bàn trong breakdown ── */
+.tt-multitable-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 14px;
+  background: #f8f9fa;
+  border-left: 3px solid #1976d2;
+  border-radius: 4px 4px 0 0;
+  font-size: 13px; font-weight: 700; color: #1a237e;
+  margin-top: 6px; margin-bottom: 2px;
+}
+
+/* ── Multi-table: trạng thái các bàn anh em trong thanh toán ── */
+.tt-sibling-status {
+  background: #f8f9fa; border-radius: 8px;
+  padding: 8px 12px; margin: 8px 0;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.tt-sibling-row {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; color: #444;
+}
+
+/* ── Cash waiting (nhân viên sẽ tới thu tiền) ── */
+.tt-cash-waiting {
+  background: #fff8e1;
+  border: 1px solid #ffe082;
+  border-radius: 10px;
+  padding: 18px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.tt-cash-waiting-icon { font-size: 32px; }
+.tt-cash-waiting-title {
+  font-size: 15px; font-weight: 700; color: #e65100; margin: 0;
+}
+.tt-cash-waiting-sub {
+  font-size: 13px; color: #795548; margin: 0;
+}

@@ -56,17 +56,18 @@ public class ReservationController {
     //===================READ===============================
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/reservations")
-    public ResponseEntity<ApiResponse<List<ReservationDto>>> getAll(
-
+    public ResponseEntity<ApiResponse<Page<ReservationDto>>> getAll(
+            @RequestParam(defaultValue = "0")  int page,
+            @RequestParam(defaultValue = "10") int size
     ){
+        Page<ReservationEntity> resultPage = reservationService.findAllPaged(page, size);
+        Page<ReservationDto> dtoPage = resultPage.map(reservationMapper::mapTo);
 
-        List<ReservationEntity> foundReservations = reservationService.findAll();
-
-        return new ResponseEntity<>(ApiResponse.<List<ReservationDto>>
+        return new ResponseEntity<>(ApiResponse.<Page<ReservationDto>>
                         builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(foundReservations.stream().map(reservationMapper::mapTo).toList())
+                .result(dtoPage)
                 .build()
                 , HttpStatus.OK);
     }
@@ -92,9 +93,12 @@ public class ReservationController {
     public ResponseEntity<ApiResponse<Page<ReservationDto>>> getMyReservations(
             @RequestParam(defaultValue = "0")    int page,
             @RequestParam(defaultValue = "10")   int size,
-            @RequestParam(defaultValue = "desc") String sort
+            @RequestParam(defaultValue = "desc") String sort,
+            @RequestParam(required = false)      String from,
+            @RequestParam(required = false)      String to,
+            @RequestParam(required = false)      com.project.restaurant.domain.enumEntity.ReservationStatus status
     ) {
-        Page<ReservationEntity> resultPage = reservationService.getMyReservationsPaged(page, size, sort);
+        Page<ReservationEntity> resultPage = reservationService.getMyReservationsPaged(page, size, sort, from, to, status);
 
         Page<ReservationDto> dtoPage = resultPage.map(reservationMapper::mapTo);
 
@@ -121,6 +125,18 @@ public class ReservationController {
                 .result(reservations.stream().map(reservationMapper::mapTo).toList())
                 .build()
                 , HttpStatus.OK);
+    }
+
+    //==============================DELETE RESERVATION (ADMIN) =============================
+    @PreAuthorize("hasRole('ADMIN')")
+    @DeleteMapping("/reservations/{reservationId}")
+    public ResponseEntity<ApiResponse<Void>> deleteReservation(
+            @PathVariable UUID reservationId) {
+        reservationService.deleteReservation(reservationId);
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message("Reservation deleted successfully")
+                .build());
     }
 
     //==============================CHANGE RESERVATION STATUS==============================

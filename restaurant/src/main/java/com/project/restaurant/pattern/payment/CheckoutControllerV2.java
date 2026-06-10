@@ -7,24 +7,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
-/**
- * =========================================================
- *  CONTROLLER V2 — Entry point của Template Method Pattern
- * =========================================================
- *
- * Endpoint mới: POST /checkout/v2?orderId=...&method=CASH|MOMO
- *
- * ⚠️  KILL SWITCH AN TOÀN:
- *  Nếu cần tắt toàn bộ Template Method pattern này, chỉ cần comment
- *  @RestController ở dưới (hoặc toàn bộ class) → Spring sẽ không đăng ký
- *  route này. Code cũ (/payment/momo/initiate, /orders/{id}/changeStatus)
- *  vẫn hoạt động bình thường 100%.
- *
- * Cách test nhanh bằng Postman:
- *   POST http://localhost:8080/checkout/v2?orderId=<uuid>&method=CASH
- *   POST http://localhost:8080/checkout/v2?orderId=<uuid>&method=MOMO
- *   Header: Authorization: Bearer <jwt_token>
- */
+
 @RestController
 @RequestMapping("/checkout")
 public class CheckoutControllerV2 {

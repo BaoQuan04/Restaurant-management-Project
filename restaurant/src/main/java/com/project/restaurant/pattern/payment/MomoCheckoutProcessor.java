@@ -24,23 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * =========================================================
- *  CONCRETE CLASS 2 — Thanh toán qua MoMo
- * =========================================================
- *
- * Kế thừa OrderCheckoutTemplate và implement bước 3 (executePayment)
- * theo luồng thanh toán MoMo:
- *   - Gọi API MoMo để lấy payUrl
- *   - Chuyển order → AWAITING_PAYMENT (chờ IPN callback)
- *   - Ghi momoRequestId vào transaction
- *   - Trả về payUrl cho FE redirect sang MoMo
- *
- * ⚠️  KHÔNG thay thế luồng MoMo hiện tại (PaymentController + MomoPaymentServiceImpl).
- *     Đây là implementation song song, dùng endpoint mới /v2/checkout.
- *
- * Bean name: "momoCheckoutProcessor"
- */
+
 @Slf4j
 @Service("momoCheckoutProcessor")
 public class MomoCheckoutProcessor extends OrderCheckoutTemplate {

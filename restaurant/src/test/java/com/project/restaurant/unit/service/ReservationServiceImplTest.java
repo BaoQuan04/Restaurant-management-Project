@@ -203,22 +203,6 @@ class ReservationServiceImplTest {
                         .isEqualTo(ErrorCode.TABLE_NOT_EXISTED));
     }
 
-    @Test
-    void createReservation_tableOccupied_throwsTableIsOccupied() {
-        UserEntity user = buildUser(true);
-        when(userRepository.findByUserName(TEST_USER)).thenReturn(user);
-        TableEntity occupiedTable = buildTable(TableStatus.OCCUPIED, 4L);
-        LocalDateTime start = LocalDateTime.now().plusDays(1);
-        ReservationEntity input = buildReservationInput(start, start.plusHours(2), 2L, List.of(occupiedTable));
-
-        when(reservationRepository.countOverlappingReservation(any(), any(), any(), any())).thenReturn(0L);
-        when(tableRepository.findAllById(any())).thenReturn(List.of(occupiedTable));
-
-        assertThatThrownBy(() -> reservationService.createReservation(input))
-                .isInstanceOf(AppException.class)
-                .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
-                        .isEqualTo(ErrorCode.TABLE_IS_OCCUPIED));
-    }
 
     @Test
     void createReservation_guestsExceedCapacity_throwsCapacityInsufficient() {
@@ -296,8 +280,11 @@ class ReservationServiceImplTest {
     @Test
     void changeStatus_confirmedToArrived_succeeds() {
         UUID id = UUID.randomUUID();
+        TableEntity table = buildTable(TableStatus.AVAILABLE, 4L);
+        ReservationTableEntity rt = ReservationTableEntity.builder().table(table).build();
         ReservationEntity reservation = ReservationEntity.builder()
-                .reservationId(id).reservationStatus(ReservationStatus.CONFIRMED).build();
+                .reservationId(id).reservationStatus(ReservationStatus.CONFIRMED)
+                .reservationTables(List.of(rt)).build();
         ReservationStatusChangeRequest req = ReservationStatusChangeRequest.builder()
                 .reservationStatus(ReservationStatus.ARRIVED).build();
 
@@ -313,13 +300,19 @@ class ReservationServiceImplTest {
     void changeStatus_cancelPending_withinTimeLimit_succeeds() {
         UUID id = UUID.randomUUID();
         UserEntity user = buildUser(false);
-        // reservedDate = 30 min ago → còn trong 2 giờ
+        // startTime = 3 hours from now → còn hơn 2 giờ trước khi bắt đầu → được hủy
         ReservationEntity reservation = ReservationEntity.builder()
                 .reservationId(id).reservationStatus(ReservationStatus.PENDING)
-                .reservedDate(LocalDateTime.now().minusMinutes(30))
+                .startTime(LocalDateTime.now().plusHours(3))
                 .user(user).build();
         ReservationStatusChangeRequest req = ReservationStatusChangeRequest.builder()
                 .reservationStatus(ReservationStatus.CANCELLED).build();
+
+        // Mock SecurityContext to avoid NPE
+        SecurityContext securityContext = mock(SecurityContext.class);
+        Authentication authentication = mock(Authentication.class);
+        when(securityContext.getAuthentication()).thenReturn(authentication);
+        SecurityContextHolder.setContext(securityContext);
 
         when(reservationRepository.findById(id)).thenReturn(Optional.of(reservation));
         when(reservationRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -334,13 +327,19 @@ class ReservationServiceImplTest {
     void changeStatus_cancelPending_afterTwoHours_throwsCannotCancel() {
         UUID id = UUID.randomUUID();
         UserEntity user = buildUser(false);
-        // reservedDate = 3 hours ago → đã qua 2 giờ
+        // startTime = 1 hour from now → chưa tới 2 giờ trước khi bắt đầu → không được hủy
         ReservationEntity reservation = ReservationEntity.builder()
                 .reservationId(id).reservationStatus(ReservationStatus.PENDING)
-                .reservedDate(LocalDateTime.now().minusHours(3))
+                .startTime(LocalDateTime.now().plusHours(1))
                 .user(user).build();
         ReservationStatusChangeRequest req = ReservationStatusChangeRequest.builder()
                 .reservationStatus(ReservationStatus.CANCELLED).build();
+
+        // Mock SecurityContext to simulate normal user
+        SecurityContext securityContext = mock(SecurityContext.class);
+        Authentication authentication = mock(Authentication.class);
+        when(securityContext.getAuthentication()).thenReturn(authentication);
+        SecurityContextHolder.setContext(securityContext);
 
         when(reservationRepository.findById(id)).thenReturn(Optional.of(reservation));
 

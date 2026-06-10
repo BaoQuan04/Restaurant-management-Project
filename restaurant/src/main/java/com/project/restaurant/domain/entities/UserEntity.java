@@ -8,6 +8,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.util.List;
 import java.util.UUID;
@@ -17,7 +19,13 @@ import java.util.UUID;
 @NoArgsConstructor
 @Builder
 @Entity
-@Table(name = "users")
+@Table(name = "users", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_user_name_is_deleted", columnNames = {"user_name", "is_deleted"}),
+        @UniqueConstraint(name = "uk_email_is_deleted", columnNames = {"email", "is_deleted"}),
+        @UniqueConstraint(name = "uk_google_id_is_deleted", columnNames = {"google_id", "is_deleted"})
+})
+@SQLDelete(sql = "UPDATE users SET is_deleted = extract(epoch from now()) * 1000 WHERE user_id = ?")
+@SQLRestriction("is_deleted = 0")
 public class UserEntity {
 
     @Id
@@ -25,7 +33,7 @@ public class UserEntity {
     @Column(name = "user_id")
     private UUID userID;
 
-    @Column(name = "user_name", unique = true)
+    @Column(name = "user_name")
     private String userName;
 
     @Column(name = "password")
@@ -34,7 +42,7 @@ public class UserEntity {
     @Column(name = "display_name")
     private String displayName;
 
-    @Column(name = "email", unique = true)
+    @Column(name = "email")
     private String email;
 
     @Column(name = "phone")
@@ -51,7 +59,7 @@ public class UserEntity {
     private Boolean validToReserve;
 
     // [Google Login] Google account ID (sub claim) — null với user đăng ký thường
-    @Column(name = "google_id", unique = true)
+    @Column(name = "google_id")
     private String googleId;
 
     // [Google Login] URL ảnh đại diện lấy từ Google profile
@@ -73,5 +81,9 @@ public class UserEntity {
     @OneToMany(mappedBy = "user")
     @JsonManagedReference("user-reservation")
     private List<ReservationEntity> reservations;
+
+    @Builder.Default
+    @Column(name = "is_deleted", nullable = false, columnDefinition = "bigint default 0")
+    private Long isDeleted = 0L;
 
 }

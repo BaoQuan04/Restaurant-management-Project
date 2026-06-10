@@ -9,6 +9,7 @@ import com.project.restaurant.domain.enumEntity.ReservationStatus;
 import com.project.restaurant.domain.enumEntity.TableStatus;
 import com.project.restaurant.exception.AppException;
 import com.project.restaurant.exception.ErrorCode;
+import com.project.restaurant.repositories.OrderRepository;
 import com.project.restaurant.repositories.ReservationRepository;
 import com.project.restaurant.repositories.ReservationTableRepository;
 import com.project.restaurant.repositories.TableRepository;
@@ -23,11 +24,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 import java.time.LocalDate;
@@ -44,6 +43,7 @@ public class ReservationServiceImpl implements ReservationService {
     ReservationTableRepository reservationTableRepository;
     private final UserRepository userRepository;
     private final TableRepository tableRepository;
+    private final OrderRepository orderRepository;
 
     @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
     @Override
@@ -94,11 +94,11 @@ public class ReservationServiceImpl implements ReservationService {
             throw new AppException(ErrorCode.TABLE_NOT_EXISTED);
         }
 
+        // [FIX BUG-1] Removed TABLE_IS_OCCUPIED check — a table may be currently occupied
+        // but free at the requested future time slot. Time-conflict is already handled
+        // correctly by countOverlappingReservation above.
         long maxSlot = 0L;
         for (TableEntity dbTable : dbTables) {
-            if(dbTable.getTableStatus() == TableStatus.OCCUPIED){
-                throw new AppException(ErrorCode.TABLE_IS_OCCUPIED);
-            }
             maxSlot += dbTable.getMaxSlot();
         }
 
@@ -131,14 +131,9 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     public Page<ReservationEntity> findAllPaged(int page, int size) {
-        List<ReservationEntity> all = StreamSupport
-                .stream(reservationRepository.findAll().spliterator(), false)
-                .sorted(Comparator.comparing(ReservationEntity::getStartTime, Comparator.reverseOrder()))
-                .collect(Collectors.toList());
-        int start = page * size;
-        int end = Math.min(start + size, all.size());
-        List<ReservationEntity> content = start >= all.size() ? new ArrayList<>() : all.subList(start, end);
-        return new PageImpl<>(content, PageRequest.of(page, size), all.size());
+        return reservationRepository.findAll(
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "startTime"))
+        );
     }
 
     @Override
@@ -157,6 +152,68 @@ public class ReservationServiceImpl implements ReservationService {
         ReservationStatus oldStatus = reservationEntity.getReservationStatus();
         ReservationStatus newStatus = request.getReservationStatus();
 
+        // ── ADMIN: bypass toàn bộ state machine ──────────────────────────────────
+        boolean isAdmin = org.springframework.security.core.context.SecurityContextHolder
+                .getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().contains("ADMIN"));
+
+        if (isAdmin) {
+            switch (newStatus) {
+                case CONFIRMED -> reservationEntity.setReservationStatus(ReservationStatus.CONFIRMED);
+
+                case ARRIVED -> {
+                    reservationEntity.setReservationStatus(ReservationStatus.ARRIVED);
+                    List<TableEntity> tables = reservationEntity.getReservationTables()
+                            .stream().map(ReservationTableEntity::getTable).toList();
+                    tables.forEach(t -> t.setTableStatus(TableStatus.OCCUPIED));
+                    tableRepository.saveAll(tables);
+                }
+
+                case CANCELLED -> {
+                    // Giải phóng bàn nếu khách đã ARRIVED
+                    if (oldStatus == ReservationStatus.ARRIVED) {
+                        List<TableEntity> tables = reservationEntity.getReservationTables()
+                                .stream().map(ReservationTableEntity::getTable).toList();
+                        tables.forEach(t -> t.setTableStatus(TableStatus.AVAILABLE));
+                        tableRepository.saveAll(tables);
+                    }
+                    // Reset validToReserve nếu chưa phải terminal
+                    if (oldStatus != ReservationStatus.CANCELLED
+                            && oldStatus != ReservationStatus.COMPLETED
+                            && oldStatus != ReservationStatus.NO_SHOW) {
+                        userRepository.findById(reservationEntity.getUser().getUserID())
+                                .ifPresent(u -> { u.setValidToReserve(true); userRepository.save(u); });
+                    }
+                    reservationEntity.setReservationStatus(ReservationStatus.CANCELLED);
+                }
+
+                case COMPLETED -> {
+                    reservationEntity.setReservationStatus(ReservationStatus.COMPLETED);
+                    reservationEntity.setCheckOutTime(java.time.LocalDateTime.now());
+                    List<TableEntity> tables = reservationEntity.getReservationTables()
+                            .stream().map(ReservationTableEntity::getTable).toList();
+                    tables.forEach(t -> t.setTableStatus(TableStatus.AVAILABLE));
+                    tableRepository.saveAll(tables);
+                    userRepository.findById(reservationEntity.getUser().getUserID())
+                            .ifPresent(u -> { u.setValidToReserve(true); userRepository.save(u); });
+                }
+
+                case NO_SHOW -> {
+                    reservationEntity.setReservationStatus(ReservationStatus.NO_SHOW);
+                    List<TableEntity> tables = reservationEntity.getReservationTables()
+                            .stream().map(ReservationTableEntity::getTable).toList();
+                    tables.forEach(t -> t.setTableStatus(TableStatus.AVAILABLE));
+                    tableRepository.saveAll(tables);
+                    userRepository.findById(reservationEntity.getUser().getUserID())
+                            .ifPresent(u -> { u.setValidToReserve(true); userRepository.save(u); });
+                }
+
+                default -> reservationEntity.setReservationStatus(newStatus);
+            }
+            return reservationRepository.save(reservationEntity);
+        }
+
+        // ── CUSTOMER: state machine chuẩn ────────────────────────────────────────
         if(newStatus == ReservationStatus.CONFIRMED){
             if(oldStatus == ReservationStatus.PENDING){
                 reservationEntity.setReservationStatus(ReservationStatus.CONFIRMED);
@@ -166,24 +223,32 @@ public class ReservationServiceImpl implements ReservationService {
         else if(newStatus == ReservationStatus.ARRIVED){
             if(oldStatus == ReservationStatus.CONFIRMED){
                 reservationEntity.setReservationStatus(ReservationStatus.ARRIVED);
+                List<TableEntity> arrivedTables = reservationEntity.getReservationTables()
+                        .stream().map(ReservationTableEntity::getTable).toList();
+                arrivedTables.forEach(t -> t.setTableStatus(TableStatus.OCCUPIED));
+                tableRepository.saveAll(arrivedTables);
             }
             else throw new AppException(ErrorCode.RESERVATION_STATUS_INVALID);
         }
         else if(newStatus == ReservationStatus.CANCELLED){
                 handleCancelled(reservationEntity, oldStatus);
         }
+        else throw new AppException(ErrorCode.RESERVATION_STATUS_INVALID);
 
         return reservationRepository.save(reservationEntity);
-
     }
 
 
     private void handleCancelled(ReservationEntity reservationEntity, ReservationStatus oldStatus){
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().contains("ADMIN"));
+
         if(oldStatus == ReservationStatus.PENDING ||
                 oldStatus == ReservationStatus.CONFIRMED
         ){
-            //khong cho huy don neu nhu qua 2 gio ke tu luc dat ban
-            if(LocalDateTime.now().isAfter(reservationEntity.getReservedDate().plusHours(2))){
+            // không cho phép hủy nếu trước 2 tiếng bắt đầu trong lịch đặt bàn (trừ ADMIN)
+            if(!isAdmin && LocalDateTime.now().isAfter(reservationEntity.getStartTime().minusHours(2))){
                 throw new AppException(ErrorCode.RESERVATION_CANNOT_CANCEL);
             }
 
@@ -232,7 +297,9 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
-    public Page<ReservationEntity> getMyReservationsPaged(int page, int size, String sortDir) {
+    public Page<ReservationEntity> getMyReservationsPaged(int page, int size, String sortDir,
+                                                           String fromDate, String toDate,
+                                                           com.project.restaurant.domain.enumEntity.ReservationStatus status) {
         var context = SecurityContextHolder.getContext();
         String userName = context.getAuthentication().getName();
 
@@ -240,20 +307,75 @@ public class ReservationServiceImpl implements ReservationService {
                 ? Sort.by(Sort.Direction.ASC,  "startTime")
                 : Sort.by(Sort.Direction.DESC, "startTime");
 
+        java.time.LocalDateTime from = (fromDate != null && !fromDate.isBlank())
+                ? java.time.LocalDate.parse(fromDate).atStartOfDay() : null;
+        java.time.LocalDateTime to = (toDate != null && !toDate.isBlank())
+                ? java.time.LocalDate.parse(toDate).atTime(23, 59, 59) : null;
+
         return reservationRepository.findByUserNamePaged(
-                userName, PageRequest.of(page, size, sort));
+                userName, status,
+                from != null, from != null ? from : java.time.LocalDateTime.of(2000, 1, 1, 0, 0),
+                to   != null, to   != null ? to   : java.time.LocalDateTime.of(2099, 12, 31, 23, 59),
+                PageRequest.of(page, size, sort));
     }
 
     @Override
     @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
     public List<ReservationEntity> getByTableNameAndDate(String tableName, LocalDate date) {
         List<ReservationStatus> excludedStatuses = List.of(ReservationStatus.CANCELLED);
-        return reservationRepository.findByTableNameAndDate(
+        List<ReservationEntity> result = new ArrayList<>(reservationRepository.findByTableNameAndDate(
                 tableName,
                 date.atStartOfDay(),
                 date.plusDays(1).atStartOfDay(),
                 excludedStatuses
-        );
+        ));
+        // Luôn kèm reservation ARRIVED (nếu có) — khách có thể đang ngồi
+        // từ ngày hôm qua hoặc quá giờ endTime dự kiến
+        reservationRepository.findArrivedByTableName(tableName).ifPresent(arrived -> {
+            boolean alreadyIncluded = result.stream()
+                    .anyMatch(r -> r.getReservationId().equals(arrived.getReservationId()));
+            if (!alreadyIncluded) result.add(arrived);
+        });
+        return result;
+    }
+
+    /**
+     * [ADMIN] Xóa vĩnh viễn một reservation.
+     * - Nếu ARRIVED: giải phóng các bàn về AVAILABLE.
+     * - Nếu chưa phải terminal (CANCELLED/COMPLETED/NO_SHOW): reset validToReserve.
+     * - Null FK reservation_id trong các order liên kết để tránh constraint violation.
+     */
+    @Override
+    @Transactional
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public void deleteReservation(UUID reservationId) {
+        ReservationEntity reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new AppException(ErrorCode.RESERVATION_NOT_EXISTED));
+
+        ReservationStatus status = reservation.getReservationStatus();
+
+        // Giải phóng bàn nếu khách đang ngồi
+        if (status == ReservationStatus.ARRIVED) {
+            List<TableEntity> tables = reservation.getReservationTables()
+                    .stream().map(rt -> rt.getTable()).toList();
+            tables.forEach(t -> t.setTableStatus(TableStatus.AVAILABLE));
+            tableRepository.saveAll(tables);
+        }
+
+        // Reset validToReserve nếu chưa kết thúc
+        boolean isTerminal = status == ReservationStatus.CANCELLED
+                || status == ReservationStatus.COMPLETED
+                || status == ReservationStatus.NO_SHOW;
+        if (!isTerminal) {
+            userRepository.findById(reservation.getUser().getUserID())
+                    .ifPresent(u -> { u.setValidToReserve(true); userRepository.save(u); });
+        }
+
+        // Null FK trong orders liên kết để tránh foreign-key constraint khi xóa
+        orderRepository.findByReservation_ReservationId(reservationId)
+                .forEach(o -> { o.setReservation(null); orderRepository.save(o); });
+
+        reservationRepository.delete(reservation);
     }
 
 }

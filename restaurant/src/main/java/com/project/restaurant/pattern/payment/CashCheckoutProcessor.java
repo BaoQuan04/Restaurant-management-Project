@@ -22,21 +22,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * =========================================================
- *  CONCRETE CLASS 1 — Thanh toán tiền mặt (CASH)
- * =========================================================
- *
- * Kế thừa OrderCheckoutTemplate và implement bước 3 (executePayment)
- * theo luồng thanh toán tiền mặt:
- *   - Chuyển order sang PAID ngay lập tức
- *   - Cập nhật transaction thành SUCCESS
- *   - Giải phóng bàn (TableStatus = AVAILABLE)
- *   - Mở lại cờ validToOrder của user (= true)
- *
- * Bean name: "cashCheckoutProcessor"
- * Inject vào: CheckoutControllerV2 (qua @Qualifier)
- */
+
 @Service("cashCheckoutProcessor")
 public class CashCheckoutProcessor extends OrderCheckoutTemplate {
 

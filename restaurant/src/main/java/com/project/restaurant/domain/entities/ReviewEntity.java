@@ -6,6 +6,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.util.UUID;
 
@@ -16,6 +18,8 @@ import java.util.UUID;
 @Builder
 @Entity
 @Table(name = "reviews")
+@SQLDelete(sql = "UPDATE reviews SET is_deleted = extract(epoch from now()) * 1000 WHERE id = ?")
+@SQLRestriction("is_deleted = 0")
 public class ReviewEntity {
 
     @Id
@@ -46,5 +50,8 @@ public class ReviewEntity {
     @JsonBackReference
     private UserEntity userEntity;
 
+    @Builder.Default
+    @Column(name = "is_deleted", nullable = false, columnDefinition = "bigint default 0")
+    private Long isDeleted = 0L;
 
 }

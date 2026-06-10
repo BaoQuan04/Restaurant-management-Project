@@ -1,6 +1,7 @@
 package com.project.restaurant.services.impl;
 
 import com.project.restaurant.domain.entities.TableEntity;
+import com.project.restaurant.domain.enumEntity.TableStatus;
 import com.project.restaurant.exception.AppException;
 import com.project.restaurant.exception.ErrorCode;
 import com.project.restaurant.repositories.TableRepository;
@@ -35,6 +36,22 @@ public class TableServiceImpl implements TableService {
     public TableEntity getOne(UUID tableId) {
         return tableRepository.findById(tableId)
                 .orElseThrow(() -> new AppException(ErrorCode.TABLE_NOT_EXISTED));
+    }
+
+    @Override
+    public TableEntity markOccupied(UUID tableId) {
+        return tableRepository.findById(tableId).map(t -> {
+            t.setTableStatus(TableStatus.OCCUPIED);
+            return tableRepository.save(t);
+        }).orElseThrow(() -> new AppException(ErrorCode.TABLE_NOT_EXISTED));
+    }
+
+    @Override
+    public TableEntity releaseTable(UUID tableId) {
+        return tableRepository.findById(tableId).map(t -> {
+            t.setTableStatus(TableStatus.AVAILABLE);
+            return tableRepository.save(t);
+        }).orElseThrow(() -> new AppException(ErrorCode.TABLE_NOT_EXISTED));
     }
 
     @Override

@@ -24,7 +24,14 @@ public interface ReservationService {
 
     List<ReservationEntity> getMyReservations();
 
-    Page<ReservationEntity> getMyReservationsPaged(int page, int size, String sortDir);
+    Page<ReservationEntity> getMyReservationsPaged(int page, int size, String sortDir,
+                                                    String fromDate, String toDate,
+                                                    com.project.restaurant.domain.enumEntity.ReservationStatus status);
 
     List<ReservationEntity> getByTableNameAndDate(String tableName, LocalDate date);
+
+    /**
+     * [ADMIN] Xóa vĩnh viễn một reservation (dọn side-effects trước khi xóa).
+     */
+    void deleteReservation(UUID reservationId);
 }

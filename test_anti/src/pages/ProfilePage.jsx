@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import './ProfilePage.css';
 import api from '../services/apiService';
 
@@ -44,10 +44,13 @@ function StatusBadge({ status }) {
 function ReservationIcon({ status }) {
   const bgColor = status === 'COMPLETED' ? '#e8f5e9'
     : status === 'CONFIRMED' ? '#e3f0fb'
+    : status === 'ARRIVED'   ? '#f5f3ff'
+    : status === 'NO_SHOW'   ? '#f3f4f6'
     : status === 'CANCELLED' ? '#f3f4f6'
     : '#fff3e0';
   const iconColor = status === 'COMPLETED' ? '#3a8b46'
     : status === 'CONFIRMED' ? '#0077cc'
+    : status === 'ARRIVED'   ? '#7c3aed'
     : '#9ca3af';
 
   return (
@@ -59,7 +62,12 @@ function ReservationIcon({ status }) {
           <line x1="3" y1="10" x2="21" y2="10"/>
           <path d="m9 16 2 2 4-4"/>
         </svg>
-      ) : status === 'CANCELLED' ? (
+      ) : status === 'ARRIVED' ? (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={iconColor} strokeWidth="2">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+      ) : status === 'CANCELLED' || status === 'NO_SHOW' ? (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={iconColor} strokeWidth="2">
           <circle cx="12" cy="12" r="10"/>
           <line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
@@ -382,6 +390,53 @@ function ReservationDetailModal({ res, orders = [], onClose }) {
   );
 }
 
+/* ─── Skeleton loaders ─── */
+function ReservationSkeleton() {
+  return (
+    <div className="prof-res-card prof-skel-card">
+      <div className="prof-skel prof-skel-icon" />
+      <div className="prof-res-info">
+        <div className="prof-res-top">
+          <div className="prof-skel prof-skel-title" />
+          <div className="prof-skel prof-skel-badge" />
+        </div>
+        <div className="prof-skel prof-skel-meta" />
+      </div>
+      <div className="prof-res-actions">
+        <div className="prof-skel prof-skel-btn" />
+        <div className="prof-skel prof-skel-btn" />
+      </div>
+    </div>
+  );
+}
+
+function OrderSkeleton() {
+  return (
+    <div className="prof-order-card prof-skel-card">
+      <div className="prof-order-header">
+        <div className="prof-order-title-row">
+          <div className="prof-skel prof-skel-title" style={{ width: 80 }} />
+          <div className="prof-skel prof-skel-badge" />
+        </div>
+        <div className="prof-skel prof-skel-badge" style={{ width: 100 }} />
+      </div>
+      <div className="prof-order-items">
+        {[90, 70, 80].map((w, i) => (
+          <div key={i} className="prof-order-item-row">
+            <div className="prof-skel" style={{ height: 12, borderRadius: 6, width: `${w}%`, flex: 1 }} />
+            <div className="prof-skel prof-skel-badge" style={{ width: 24 }} />
+            <div className="prof-skel prof-skel-badge" style={{ width: 56 }} />
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <div className="prof-skel" style={{ height: 11, borderRadius: 6, width: 140 }} />
+        <div className="prof-skel" style={{ height: 11, borderRadius: 6, width: 80 }} />
+      </div>
+    </div>
+  );
+}
+
 /* ─── Review Tab ─── */
 function ReviewTab() {
   // review: object từ BE (có reviewId) | null = chưa có
@@ -583,14 +638,25 @@ function ReviewTab() {
 
 /* ─── Main ProfilePage ─── */
 export default function ProfilePage() {
-  const [activeTab, setActiveTab] = useState('info'); // 'info' | 'history' | 'reviews'
+  const [activeTab, setActiveTab] = useState('info'); // 'info' | 'history' | 'orders' | 'reviews'
   const [user, setUser] = useState(null);
-  const [reservations, setReservations] = useState([]);
-  const [totalPages, setTotalPages] = useState(1);
-  const [currentPage, setCurrentPage] = useState(0); // 0-indexed để khớp với BE
-  const [sortDir, setSortDir] = useState('desc'); // "desc" = mới nhất, "asc" = cũ nhất
-  const [loadingUser, setLoadingUser] = useState(true);
-  const [loadingRes, setLoadingRes] = useState(false);
+  const [resContent, setResContent]         = useState([]);
+  const [resTotalPages, setResTotalPages]   = useState(1);
+  const [currentPage, setCurrentPage]       = useState(0);
+  const [sortDir, setSortDir]               = useState('desc');
+  const [resDateFrom, setResDateFrom]       = useState('');
+  const [resDateTo, setResDateTo]           = useState('');
+  const [resStatus, setResStatus]           = useState('');
+  const [loadingUser, setLoadingUser]       = useState(true);
+  const [loadingRes, setLoadingRes]         = useState(false);
+  const [ordersContent, setOrdersContent]   = useState([]);
+  const [orderTotalPages, setOrderTotalPages] = useState(1);
+  const [orderPage, setOrderPage]           = useState(0);
+  const [orderDateFrom, setOrderDateFrom]   = useState('');
+  const [orderDateTo, setOrderDateTo]       = useState('');
+  const [orderSortDir, setOrderSortDir]     = useState('desc');
+  const [orderStatus, setOrderStatus]       = useState('');
+  const [loadingOrders, setLoadingOrders]   = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [cancelConfirm, setCancelConfirm] = useState(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -623,41 +689,44 @@ export default function ProfilePage() {
       .finally(() => setLoadingUser(false));
   }, []);
 
-  /* ── Fetch reservations khi tab, trang, filter hoặc sort thay đổi ── */
+  /* ── Fetch reservations từ BE (re-fetch khi bất kỳ param thay đổi) ── */
   useEffect(() => {
     if (activeTab !== 'history') return;
     setLoadingRes(true);
-    api.reservations.getMyReservations(currentPage, 10, sortDir)
-      .then((pageData) => {
-        const sortList = (list) => [...list].sort((a, b) => {
-          const tA = new Date(a.startTime).getTime();
-          const tB = new Date(b.startTime).getTime();
-          return sortDir === 'asc' ? tA - tB : tB - tA;
-        });
-
-        if (Array.isArray(pageData)) {
-          setReservations(sortList(pageData));
-          setTotalPages(1);
-        } else {
-          const content = Array.isArray(pageData?.content) ? pageData.content : [];
-          setReservations(sortList(content));
-          setTotalPages(pageData?.totalPages ?? 1);
-        }
+    api.reservations.getMyReservations(currentPage, 5, sortDir, resDateFrom, resDateTo, resStatus)
+      .then((data) => {
+        setResContent(data?.content ?? []);
+        setResTotalPages(data?.totalPages ?? 1);
       })
-      .catch(() => { setReservations([]); setTotalPages(1); })
+      .catch(() => { setResContent([]); setResTotalPages(1); })
       .finally(() => setLoadingRes(false));
-  }, [activeTab, currentPage, sortDir]);
+  }, [activeTab, currentPage, sortDir, resDateFrom, resDateTo, resStatus]);
 
-  /* ── Reset về trang 1 khi đổi sort ── */
-  useEffect(() => { setCurrentPage(0); }, [sortDir]);
+  /* ── Reset trang khi đổi sort/filter ── */
+  useEffect(() => { setCurrentPage(0); }, [sortDir, resDateFrom, resDateTo, resStatus]);
+  useEffect(() => { setOrderPage(0); }, [orderDateFrom, orderDateTo, orderSortDir, orderStatus]);
+
+  /* ── Fetch orders từ BE (re-fetch khi bất kỳ param thay đổi) ── */
+  useEffect(() => {
+    if (activeTab !== 'orders') return;
+    setLoadingOrders(true);
+    api.orders.getMy(orderPage, 5, orderSortDir, orderDateFrom, orderDateTo, orderStatus)
+      .then((data) => {
+        setOrdersContent(data?.content ?? []);
+        setOrderTotalPages(data?.totalPages ?? 1);
+      })
+      .catch(() => { setOrdersContent([]); setOrderTotalPages(1); })
+      .finally(() => setLoadingOrders(false));
+  }, [activeTab, orderPage, orderSortDir, orderDateFrom, orderDateTo, orderStatus]);
 
   /* ── Cancel reservation ── */
   const handleCancel = async (id) => {
     try {
       await api.reservations.cancel(id);
-      setReservations((prev) =>
-        prev.map((r) => r.reservationId === id ? { ...r, reservationStatus: 'CANCELLED' } : r)
-      );
+      // Refetch trang hiện tại để đồng bộ với BE
+      const data = await api.reservations.getMyReservations(currentPage, 5, sortDir, resDateFrom, resDateTo, resStatus);
+      setResContent(data?.content ?? []);
+      setResTotalPages(data?.totalPages ?? 1);
     } catch (err) {
       alert('Hủy bàn thất bại: ' + err.message);
     } finally {
@@ -677,6 +746,10 @@ export default function ProfilePage() {
       setDetailOrders([]);
     }
   };
+
+  /* ── BE-driven: dữ liệu đã được sort/filter/page từ server ── */
+  const reservations = resContent;
+  const currentOrders = ordersContent;
 
   if (loadingUser) {
     return (
@@ -721,6 +794,18 @@ export default function ProfilePage() {
             <polyline points="12 6 12 12 16 14"/>
           </svg>
           Lịch sử đặt bàn
+        </button>
+        <button
+          id="tab-orders"
+          className={`prof-tab ${activeTab === 'orders' ? 'active' : ''}`}
+          onClick={() => setActiveTab('orders')}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <path d="M16 10a4 4 0 0 1-8 0"/>
+          </svg>
+          Lịch sử gọi món
         </button>
         <button
           id="tab-reviews"
@@ -824,14 +909,40 @@ export default function ProfilePage() {
           </div>
 
           {/* ── Recent Reservations (preview) ── */}
-          <RecentReservationsPreview onViewAll={() => setActiveTab('history')} />
+          <RecentReservationsPreview
+            onViewAll={() => setActiveTab('history')}
+            onDetail={handleOpenDetail}
+          />
         </div>
       )}
 
       {activeTab === 'history' && (
         <div className="prof-section">
-          <div className="prof-history-header">
-            <h2 className="prof-section-title">Lịch sử đặt bàn</h2>
+          {/* Thanh lọc + sort gộp 1 hàng */}
+          <div className="prof-filter-bar">
+            <div className="prof-filter-dates">
+              <span className="prof-filter-label">Từ:</span>
+              <input
+                type="date"
+                className="prof-filter-input"
+                value={resDateFrom}
+                max={resDateTo || undefined}
+                onChange={e => setResDateFrom(e.target.value)}
+              />
+              <span className="prof-filter-label">Đến:</span>
+              <input
+                type="date"
+                className="prof-filter-input"
+                value={resDateTo}
+                min={resDateFrom || undefined}
+                onChange={e => setResDateTo(e.target.value)}
+              />
+              {(resDateFrom || resDateTo) && (
+                <button className="prof-filter-clear" onClick={() => { setResDateFrom(''); setResDateTo(''); }}>
+                  ✕
+                </button>
+              )}
+            </div>
             <button
               className="prof-sort-btn"
               onClick={() => setSortDir(d => d === 'desc' ? 'asc' : 'desc')}
@@ -842,14 +953,13 @@ export default function ProfilePage() {
           </div>
 
           {loadingRes ? (
-            <div className="prof-loading-inline">
-              <div className="prof-spinner-sm" />
-              <span>Đang tải...</span>
+            <div className="prof-res-list">
+              {Array.from({ length: 4 }).map((_, i) => <ReservationSkeleton key={i} />)}
             </div>
           ) : reservations.length === 0 ? (
             <div className="prof-empty-state">
               <span>🍽</span>
-              <p>Bạn chưa có lịch sử đặt bàn nào.</p>
+              <p>{(resDateFrom || resDateTo) ? 'Không có đặt bàn nào trong khoảng thời gian này.' : 'Bạn chưa có lịch sử đặt bàn nào.'}</p>
             </div>
           ) : (
             <>
@@ -892,7 +1002,7 @@ export default function ProfilePage() {
             </div>
 
             {/* Phân trang */}
-            {totalPages > 1 && (
+            {resTotalPages > 1 && (
               <div className="prof-pagination">
                 <button
                   className="prof-page-btn"
@@ -902,12 +1012,155 @@ export default function ProfilePage() {
                   ‹ Trước
                 </button>
                 <span className="prof-page-info">
-                  Trang {currentPage + 1} / {totalPages}
+                  Trang {currentPage + 1} / {resTotalPages}
                 </span>
                 <button
                   className="prof-page-btn"
-                  disabled={currentPage >= totalPages - 1}
+                  disabled={currentPage >= resTotalPages - 1}
                   onClick={() => setCurrentPage(p => p + 1)}
+                >
+                  Sau ›
+                </button>
+              </div>
+            )}
+            </>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'orders' && (
+        <div className="prof-section">
+          {/* Thanh lọc + sort gộp 1 hàng */}
+          <div className="prof-filter-bar">
+            <div className="prof-filter-dates">
+              <span className="prof-filter-label">Từ:</span>
+              <input
+                type="date"
+                className="prof-filter-input"
+                value={orderDateFrom}
+                max={orderDateTo || undefined}
+                onChange={e => setOrderDateFrom(e.target.value)}
+              />
+              <span className="prof-filter-label">Đến:</span>
+              <input
+                type="date"
+                className="prof-filter-input"
+                value={orderDateTo}
+                min={orderDateFrom || undefined}
+                onChange={e => setOrderDateTo(e.target.value)}
+              />
+              {(orderDateFrom || orderDateTo) && (
+                <button className="prof-filter-clear" onClick={() => { setOrderDateFrom(''); setOrderDateTo(''); }}>
+                  ✕
+                </button>
+              )}
+            </div>
+            <button
+              className="prof-sort-btn"
+              onClick={() => setOrderSortDir(d => d === 'desc' ? 'asc' : 'desc')}
+              title={orderSortDir === 'desc' ? 'Đang hiện mới nhất trước' : 'Đang hiện cũ nhất trước'}
+            >
+              {orderSortDir === 'desc' ? '↓ Mới nhất' : '↑ Cũ nhất'}
+            </button>
+          </div>
+
+          {loadingOrders ? (
+            <div className="prof-order-list">
+              {Array.from({ length: 3 }).map((_, i) => <OrderSkeleton key={i} />)}
+            </div>
+          ) : currentOrders.length === 0 ? (
+            <div className="prof-empty-state">
+              <span>🛒</span>
+              <p>{(orderDateFrom || orderDateTo) ? 'Không có đơn hàng nào trong khoảng thời gian này.' : 'Bạn chưa có lịch sử gọi món nào.'}</p>
+            </div>
+          ) : (
+            <>
+            <div className="prof-order-list">
+              {currentOrders.map((order) => {
+                const items = order.items ?? [];
+                const tableName = order.orderTables?.[0]?.table?.tableName ?? '—';
+                const statusCfg = STATUS_CONFIG[order.orderStatus] || STATUS_CONFIG.PENDING;
+                return (
+                  <div key={order.orderId} className="prof-order-card">
+                    <div className="prof-order-header">
+                      <div className="prof-order-title-row">
+                        <div className="prof-order-table">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3a8b46" strokeWidth="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2"/>
+                            <path d="M3 9h18M9 21V9"/>
+                          </svg>
+                          Bàn {tableName}
+                        </div>
+                        <span className="prof-order-id">#{order.orderId?.slice(0, 8).toUpperCase()}</span>
+                      </div>
+                      <span
+                        className="prof-res-badge"
+                        style={{ color: statusCfg.color, background: statusCfg.bg }}
+                      >
+                        {statusCfg.label}
+                      </span>
+                    </div>
+
+                    <div className="prof-order-items">
+                      {items.length === 0 ? (
+                        <span className="prof-order-extra">Không có món nào.</span>
+                      ) : (
+                        items.map((item, idx) => (
+                          <div key={idx} className="prof-order-item-row">
+                            <span className="prof-order-item-name">
+                              {item.product?.name ?? '—'}
+                            </span>
+                            <span className="prof-order-item-qty">x{item.quantity ?? 1}</span>
+                            <span className="prof-order-item-price">
+                              {((item.priceInPurchase ?? 0) * (item.quantity ?? 1)).toLocaleString('vi-VN')}đ
+                            </span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                      <span className="prof-order-extra">
+                        {formatDate(order.createdAt)} {formatTime(order.createdAt)}
+                        {order.paymentMethod && ` • ${order.paymentMethod === 'MOMO' ? 'MoMo' : 'Tiền mặt'}`}
+                      </span>
+                      <div className="prof-order-total">
+                        Tổng: <strong>{(order.totalPrice ?? 0).toLocaleString('vi-VN')}đ</strong>
+                      </div>
+                    </div>
+
+                    {order.reservationId && (
+                      <div className="prof-order-res-link">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <rect x="3" y="4" width="18" height="18" rx="2"/>
+                          <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
+                          <line x1="3" y1="10" x2="21" y2="10"/>
+                        </svg>
+                        <span className="prof-order-res-text">Đơn từ lịch đặt bàn</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Phân trang */}
+            {orderTotalPages > 1 && (
+              <div className="prof-pagination">
+                <button
+                  className="prof-page-btn"
+                  disabled={orderPage === 0}
+                  onClick={() => setOrderPage(p => p - 1)}
+                >
+                  ‹ Trước
+                </button>
+                <span className="prof-page-info">
+                  Trang {orderPage + 1} / {orderTotalPages}
+                </span>
+                <button
+                  className="prof-page-btn"
+                  disabled={orderPage >= orderTotalPages - 1}
+                  onClick={() => setOrderPage(p => p + 1)}
                 >
                   Sau ›
                 </button>
@@ -973,7 +1226,7 @@ export default function ProfilePage() {
 }
 
 /* ─── Mini preview of latest 3 reservations ─── */
-function RecentReservationsPreview({ onViewAll }) {
+function RecentReservationsPreview({ onViewAll, onDetail }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -1018,7 +1271,12 @@ function RecentReservationsPreview({ onViewAll }) {
                 </span>
               </div>
               <div className="prof-res-actions">
-                <button className="prof-res-btn prof-res-btn-detail">Chi tiết</button>
+                <button
+                  className="prof-res-btn prof-res-btn-detail"
+                  onClick={() => onDetail && onDetail(res)}
+                >
+                  Chi tiết
+                </button>
               </div>
             </div>
             );

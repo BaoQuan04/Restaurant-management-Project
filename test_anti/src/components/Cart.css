@@ -256,3 +256,62 @@
   opacity: 0.9;
   transform: translateY(-1px);
 }
+
+/* ── In-cart confirmation ── */
+.cart-confirm-box {
+  background: #f0f9f0;
+  border: 1px solid #c8e6c9;
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cart-confirm-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1b5e20;
+  text-align: center;
+  margin: 0;
+}
+
+.cart-confirm-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.cart-confirm-yes {
+  flex: 1;
+  padding: 10px;
+  background: linear-gradient(135deg, var(--green-primary), var(--green-accent));
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 8px;
+  transition: opacity 0.15s;
+}
+
+.cart-confirm-yes:hover {
+  opacity: 0.9;
+}
+
+.cart-confirm-yes:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cart-confirm-no {
+  flex: 1;
+  padding: 10px;
+  background: #f5f5f5;
+  color: #555;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 8px;
+  transition: background 0.15s;
+}
+
+.cart-confirm-no:hover {
+  background: #e0e0e0;
+}

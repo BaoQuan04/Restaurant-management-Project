@@ -3,6 +3,1457 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-10 #72] – Frontend: AdminStatisticsPage — Tab switch Bán Chạy/Chậm + Fix Hour Chart
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/AdminPage/AdminStatisticsPage.jsx`
+
+**Top món — 1 section tab switch (thay 2 panel cạnh nhau):**
+- Gộp "Top Bán Chạy" và "Top Bán Chậm" vào 1 `st-section` duy nhất thay vì `st-row-equal-2col`.
+- Header section có 2 nút tab dạng pill: `🔥 Bán Chạy` và `🐌 Bán Chậm`; active xanh / đỏ tương ứng.
+- `dishTab` state (`'fast'` | `'slow'`) — switch nội dung bảng tại chỗ, không refetch.
+- Tiêu đề section tự đổi theo tab đang chọn.
+
+**Fix Hour Chart — bars không hiện:**
+- Nguyên nhân: `HourChart` cũ dùng `BarChart` với `height: ${pct}%` bên trong flex container không có chiều cao xác định — bars collapse về 0.
+- Viết lại `HourChart` với component riêng `.st-hc`:
+  - `.st-hc` dùng `align-items: stretch; height: 130px` → tất cả cột kéo đủ chiều cao.
+  - `.st-hc-track` (`flex: 1; display: flex; align-items: flex-end`) — track xám tự giãn, bar nổi từ dưới lên.
+  - `.st-hc-bar` dùng `height: ${pct}%` của track (không phụ thuộc flex container nữa).
+  - Tooltip `title` hiển thị giờ và số lần khi hover.
+- 2 chart (đặt bàn tím / đặt order xanh dương) xếp dọc trong `st-hour-grid`.
+
+#### `src/pages/AdminPage/AdminStatisticsPage.css`
+
+- `.st-dish-header` — flex row căn giữa title + tabs.
+- `.st-dish-tabs` / `.st-dish-tab` — pill tabs với background #f4f7f5, active state riêng cho fast (xanh) và slow (đỏ).
+- `.st-rank.rank-slow` / `.rank-slow-1` — rank đỏ, hàng đầu hiện emoji 🐌.
+- `.st-hc`, `.st-hc-col`, `.st-hc-track`, `.st-hc-bar`, `.st-hc-val`, `.st-hc-lbl` — styles cho hour chart mới.
+- `.st-hour-grid` — flex column gap 20px chứa 2 panel khung giờ.
+
+---
+
+## [2026-06-10 #71] – Frontend: AdminStatisticsPage — Thêm Top Bán Chậm + Phân tích khung giờ
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/AdminPage/AdminStatisticsPage.jsx`
+
+**Dữ liệu mới:**
+- Fetch `api.products.getAll()` song song với orders/reservations khi load.
+- `slowDishes` — join tất cả sản phẩm active với `dishMap` tháng được chọn; sản phẩm chưa bán được `qty: 0`; sort ascending, lấy bottom 10.
+- `resByHour[0..23]` — đếm reservation theo `startTime.getHours()` trong tháng.
+- `ordersByHour[0..23]` — đếm order theo `createdAt.getHours()` trong tháng.
+- Thêm `products` vào dependency array của `useMemo`.
+
+**Top 10 Món Bán Chậm:** bảng cùng format với bán chạy; hàng đầu icon 🐌; số lượng 0 màu xám; doanh thu hiển thị `—` khi chưa bán.
+
+**Phân tích khung giờ:** 2 biểu đồ bar (6h–23h) đặt cạnh nhau — đặt bàn (tím) và đặt order (xanh dương); label mỗi 3 tiếng (6h, 9h, 12h, ...).
+
+---
+
+## [2026-06-10 #70] – Fix: ProfilePage tab Gọi món không hiển thị danh sách món
+
+### Backend (`restaurant/`)
+
+#### `OrderController.java` — `GET /orders/my`
+
+**Lỗi:** Tab "Lịch sử gọi món" hiển thị "Không có món nào." dù `totalPrice > 0`.
+
+**Nguyên nhân:** Trong `getMyOrders()`, sau khi `orderMapper.mapTo(entity)` đã map items đúng, dòng tiếp theo `dto.setItems(Collections.emptyList())` ghi đè thành danh sách rỗng trước khi trả về FE. Đây là code copy từ admin list endpoint (cố tình bỏ items để tránh N+1 với hàng nghìn đơn), nhưng áp nhầm vào `/orders/my` — endpoint này chỉ trả 5 đơn/trang nên không cần tối ưu đó.
+
+**Fix:** Xóa dòng `dto.setItems(Collections.emptyList())` khỏi `getMyOrders()`. `orderMapper.mapTo()` giữ nguyên items.
+
+---
+
+## [2026-06-10 #69] – Frontend: ProfilePage — Skeleton loading cho tab Đặt bàn & Gọi món
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/ProfilePage.jsx`
+
+**Component `ReservationSkeleton`:**
+- Giả lập layout đúng shape của `prof-res-card`: icon vuông tròn (42×42) + 2 dòng text (tên bàn + meta) + 2 nút placeholder.
+- Render 4 skeleton khi `loadingRes = true` thay vì spinner `prof-loading-inline` cũ.
+
+**Component `OrderSkeleton`:**
+- Giả lập layout `prof-order-card`: header 2 cột (tên bàn + badge) + 3 hàng item (tên / số lượng / giá với width 90%/70%/80%) + footer 2 cột (ngày & tổng tiền).
+- Render 3 skeleton khi `loadingOrders = true`.
+
+#### `src/pages/ProfilePage.css`
+
+**Keyframe `skelShimmer`:** gradient `#f0f2f5 → #e4e8ee → #f0f2f5` trượt ngang `800px` trong 1.4s linear infinite.
+
+**Class base `.prof-skel`:** áp dụng shimmer + `border-radius: 6px`.
+
+**Class kích thước:**
+- `.prof-skel-icon` — 42×42, `border-radius: 12px` (khớp icon reservation)
+- `.prof-skel-title` — cao 14px, rộng 100px
+- `.prof-skel-badge` — cao 20px, rộng 80px, `border-radius: 20px` (dạng pill)
+- `.prof-skel-meta` — cao 11px, rộng 160px, `margin-top: 6px`
+- `.prof-skel-btn` — cao 30px, rộng 64px (khớp nút Hủy bàn / Chi tiết)
+
+`.prof-skel-card` thêm `pointer-events: none` để skeleton không tương tác được trong khi loading.
+
+---
+
+## [2026-06-10 #68] – BE + FE: BE-driven pagination/filter cho `/orders/my` & `/reservations/my` + các API mới
+
+### Backend (`restaurant/`)
+
+#### `OrderRepository.java`
+- Thêm JPQL `findMyOrdersPaged()` — phân trang + filter theo `status`, `createdAt` (khoảng `from`/`to`); dùng boolean-guard `useFrom`/`useTo` để tránh null param trong JPQL (giống pattern của `searchOrders()`).
+- Mở rộng `searchOrders()` — thêm filter theo `paymentTime` qua EXISTS subquery vào `TransactionEntity`.
+- Thêm `existsByOrderTables_Table_TableIdAndOrderStatusIn()` — kiểm tra bàn có đơn hàng active không (thay cho check `tableStatus == OCCUPIED`).
+- Thêm `findFirstActiveByTableName()` — tìm order active của một bàn bất kể ai tạo, dùng `tableName` thay `tableId`.
+
+#### `OrderService.java` + `OrderServiceImpl.java`
+- Thêm `getMyOrdersPaged(page, size, sortDir, fromDate, toDate, status)` — phân trang BE cho `/orders/my`, sort theo `createdAt`.
+- Mở rộng `searchOrders()` — thêm params `payFrom`, `payTo`.
+- Thêm `getActiveOrderByTableName(tableName)` — trả về `Optional<OrderEntity>` order active của bàn.
+- Thêm `bulkCheckout(orderIds)` — thanh toán CASH nhiều đơn cùng lúc, tất cả phải ở `PREPARE`.
+- Thêm `deleteOrder(orderId)` — [ADMIN] xóa vĩnh viễn order, hoàn nguyên ingredients + bàn nếu còn active.
+- **Fix**: Đổi check tạo order từ `tableStatus == OCCUPIED` sang `existsByOrderTables...AndOrderStatusIn()` — tránh chặn nhầm khi bàn được `occupy()` trước khi tạo đơn.
+- **Admin bypass**: `changeStatus()` thêm nhánh ADMIN — bỏ qua state machine, tự xử lý side-effects (bàn, validToOrder, transaction) cho từng trạng thái đích.
+
+#### `OrderController.java`
+- `GET /orders/my` đổi return type từ `List<OrderDto>` → `Page<OrderDto>`; thêm params `page`, `size`, `sort`, `from`, `to`, `status`.
+- `GET /orders` (admin): thêm params `includeItems`, `payFrom`, `payTo`; thêm `displayName` + `email` vào `UserDto` trong DTO; gán `paymentMethod` + `paymentTime` từ transaction gần nhất (batch-fetch tránh N+1); thêm `createdAt` vào DTO.
+- `DELETE /orders/{orderId}` — [ADMIN] xóa order.
+- `POST /orders/bulk-checkout` — thanh toán CASH nhiều bàn, nhận `BulkCheckoutRequest`.
+- `GET /orders/table/{tableName}/active` — trả order active của bàn.
+
+#### `ReservationRepository.java`
+- Mở rộng `findByUserNamePaged()` — thêm filter `status`, `startTime` (khoảng `from`/`to`).
+- Thêm `findArrivedByTableName(tableName)` — tìm reservation `ARRIVED` của một bàn theo tên.
+
+#### `ReservationService.java` + `ReservationServiceImpl.java`
+- `getMyReservationsPaged()` thêm params `fromDate`, `toDate`, `status`.
+- `findAllPaged()` đổi từ in-memory sort sang `JpaRepository.findAll(Pageable)` — fix hiệu năng.
+- Thêm `deleteReservation(reservationId)` — [ADMIN] xóa vĩnh viễn reservation.
+- **Admin bypass**: `changeStatus()` thêm nhánh ADMIN — xử lý đầy đủ side-effects (bàn, validToReserve, checkOutTime) cho CONFIRMED / ARRIVED / CANCELLED / COMPLETED / NO_SHOW.
+- **Fix BUG-1**: Bỏ check `TABLE_IS_OCCUPIED` khi tạo reservation — bàn đang occupied có thể trống ở khung giờ trong tương lai; time-conflict đã được `countOverlappingReservation` xử lý.
+
+#### `ReservationController.java`
+- `GET /reservations/my` thêm params `from`, `to`, `status`.
+- `GET /reservations` (admin): đổi return type sang `Page<ReservationDto>`, thêm params `page`, `size`.
+- `DELETE /reservations/{reservationId}` — [ADMIN] xóa reservation.
+
+#### `TableController.java` + `TableService.java` + `TableServiceImpl.java`
+- `POST /tables/{tableId}/occupy` — set bàn `OCCUPIED` (khách đăng nhập vào trang bàn).
+- `POST /tables/{tableId}/release` — set bàn `AVAILABLE` (khách đăng xuất chưa tạo đơn).
+
+---
+
+### Frontend (`test_anti/`)
+
+#### `src/services/apiService.js`
+- `api.orders.getMy()` — đổi sang BE-driven: thêm params `page`, `size`, `sort`, `from`, `to`, `status`.
+- `api.orders.getAll()` — thêm params `includeItems`, `payFrom`, `payTo`.
+- `api.orders.delete(id)` — `DELETE /orders/{id}`.
+- `api.orders.bulkCheckout(orderIds)` — `POST /orders/bulk-checkout`.
+- `api.orders.getActiveByTable(tableName)` — `GET /orders/table/{tableName}/active`.
+- `api.reservations.getMyReservations()` — thêm params `from`, `to`, `status`.
+- `api.reservations.getAll()` — thêm param `sort`.
+- `api.reservations.cancelWithNote(id, adminNote, existingNote)` — hủy kèm lý do, ghi vào field `note`.
+- `api.reservations.delete(id)` — `DELETE /reservations/{id}`.
+- `api.tables.occupy(tableId)` — `POST /tables/{tableId}/occupy`.
+- `api.tables.release(tableId)` — `POST /tables/{tableId}/release`.
+
+#### `src/pages/ProfilePage.jsx`
+**Tab mới "Lịch sử gọi món":**
+- Thêm tab `orders` hiển thị danh sách đơn hàng của user, BE-driven phân trang.
+- State mới: `ordersContent`, `orderTotalPages`, `orderPage`, `orderDateFrom`, `orderDateTo`, `orderSortDir`, `orderStatus`.
+- `useEffect` fetch `api.orders.getMy()` khi `activeTab === 'orders'`, re-fetch khi bất kỳ param thay đổi.
+
+**Tab "Lịch sử đặt bàn" — BE-driven hoàn toàn:**
+- Xóa toàn bộ client-side sort/filter/page (`sortedReservations`, `filteredReservations` useMemo).
+- State đổi từ `reservations[]` → `resContent`, `resTotalPages`.
+- Thêm filter `resDateFrom`, `resDateTo`, `resStatus` — UI gộp 1 hàng filter bar.
+- `totalPages` lấy từ BE thay vì `Math.ceil(...)` client.
+- Cancel flow: sau khi hủy, refetch thay vì optimistic update.
+
+**`ReservationIcon`:** thêm icon + màu cho status `ARRIVED` (tím) và `NO_SHOW` (xám).
+
+---
+
+## [2026-06-10 #67] – Frontend: AdminReservationManagement — Cải tiến modal + sơ đồ bàn
+
+### Frontend (`test_anti/`)
+
+#### `AdminReservationManagement.jsx`
+
+**`StatusChangeModal` viết lại hoàn toàn:**
+- Trước: dropdown chọn trạng thái → nhấn "Cập nhật".
+- Sau: hiển thị tóm tắt thông tin đặt bàn + các nút hành động trực tiếp theo trạng thái hiện tại.
+- Thêm flow **Hủy với lý do**: khi chọn hủy, modal chuyển sang form nhập lý do; gọi `api.reservations.cancelWithNote()` thay vì `changeStatus()`. Lý do được ghi vào `note` của reservation.
+- Nút đóng modal đổi từ `x` sang `✕`.
+
+**Hàm `getElapsedTime(startStr)`:** tính thời gian đã trôi qua kể từ `startTime` → hiển thị dưới dạng "X phút" hoặc "Xg Yphút".
+
+**Sơ đồ bàn (AdminFloorSeat):**
+- Thêm visual status `'cash'` — hiển thị màu riêng (`rmap-seat-cash`) cho bàn đang chờ thu tiền mặt.
+- Bỏ label "Đang chọn" khỏi bàn đang selected (không còn `isSelected` highlight logic).
+
+**Label trạng thái:** `PENDING` → đổi label hiển thị thành **"Chờ Thanh Toán"**.
+
+---
+
+## [2026-06-10 #66] – Frontend: AdminOrderManagement — Bộ lọc ngày + chip status + copy ID
+
+### Frontend (`test_anti/`)
+
+#### `AdminOrderManagement.jsx`
+
+**Bộ lọc ngày thanh toán (`payFrom` / `payTo`):**
+- Thêm 2 input `<input type="date">` lọc theo ngày thanh toán (truyền vào `api.orders.getAll()`).
+- `hasDateFilter` — flag kiểm tra có đang dùng bộ lọc ngày không (dùng cho UI).
+- `useEffect` phụ thuộc vào `payFrom`, `payTo` → tự reload khi thay đổi.
+
+**Chip filter trạng thái:**
+- Bỏ `<select>` dropdown → thay bằng dãy button chip (bo tròn, màu theo từng status).
+- Chip active có border đậm + background màu tương ứng.
+
+**`CopyButton` component:**
+- Nút nhỏ `⎘` bên cạnh order ID — click copy UUID vào clipboard; đổi thành `✓` trong 1.5 giây.
+
+**Modal chi tiết đơn hàng:**
+- `shortId` — 6 ký tự đầu UUID (uppercase, bold) + phần còn lại nhỏ hơn + `CopyButton`.
+- Hiển thị `displayName` thay vì `userName` (fallback sang `userName` nếu không có).
+- Bỏ comment block stats (đã comment-out) và biến `filteredOrders` không dùng.
+
+---
+
+## [2026-06-10 #65] – Frontend: TestTablePage — Cải tiến lớn luồng walk-in + multi-table
+
+### Frontend (`test_anti/`)
+
+#### `TestTablePage.jsx`
+
+**Phát hiện bàn bị chiếm bởi người khác (`tableOccupiedByOther`):**
+- Khi load: nếu bàn ở trạng thái `OCCUPIED` nhưng không tìm được order của user hiện tại → set `tableOccupiedByOther = true`.
+- Ngoại lệ: tài khoản bàn (`table_<tên>`) luôn được bỏ qua vì trạng thái OCCUPIED có thể do chính họ để lại từ lần refresh trước.
+
+**`loadOpenOrderForTable` — fallback 2 bước:**
+- Bước 1: tìm trong orders của user hiện tại (như cũ).
+- Bước 2 (mới): nếu không tìm được → gọi `api.orders.getActiveByTable(tableName)` để lấy order active của bàn (bất kể ai tạo). Hỗ trợ tài khoản bàn mặc định.
+
+**`loadReservationOrders(reservationId)`:** fetch tất cả orders của một reservation → lưu vào `allReservationOrders`.
+
+**Đánh dấu bàn occupied khi đăng nhập:**
+- Gọi `api.tables.occupy(tableId)` ngay khi `loadReservationAndTable` chạy (fire-and-forget).
+
+**Reservation ARRIVED không giới hạn thời gian:**
+- Trước: ARRIVED cũng bị kiểm tra time-window như CONFIRMED.
+- Sau: ARRIVED luôn hiển thị (khách đang ngồi cho đến khi thanh toán).
+
+**Tài khoản bàn auto-logout khi có ARRIVED reservation:**
+- Nếu `currentUser.startsWith('table_')` và `wrongUser = true` → tự logout → chuyển sang form đăng nhập cá nhân với thông báo hướng dẫn.
+
+**Google Sign-In trong form đăng nhập cá nhân:**
+- Khi `loginMode === 'personal'`: khởi tạo nút Google Sign-In qua `window.google.accounts.id.initialize()` sau 300ms.
+
+**Cash payment polling:**
+- `cashRequested` state + `localStorage` persistence (`cashReq_<orderId>`).
+- Poll `api.orders.getById()` mỗi 3 giây khi `cashRequested = true` và order ở `PREPARE`.
+- Khi PAID: xóa flag, hiện toast, auto-navigate về `/` (hoặc logout nếu là tài khoản bàn).
+
+**`userOrderSnapshotRef`:** snapshot Map `productId → quantity` tại thời điểm load order — dùng để phân biệt món gốc vs món thêm sau.
+
+---
+
+## [2026-06-10 #64] – Frontend: apiService.js — Thêm các API mới
+
+### Frontend (`test_anti/`)
+
+#### `src/services/apiService.js`
+
+**`api.orders`:**
+- `getAll()` — thêm params `includeItems` (boolean), `payFrom` (date string), `payTo` (date string).
+- `delete(id)` — `DELETE /orders/{id}` (admin xóa order).
+- `bulkCheckout(orderIds)` — `POST /orders/bulk-checkout` thanh toán CASH nhiều bàn.
+- `getActiveByTable(tableName)` — `GET /orders/table/{name}/active` lấy order active của bàn.
+
+**`api.tables`:**
+- `occupy(tableId)` — `POST /tables/{id}/occupy` đánh dấu bàn OCCUPIED.
+- `release(tableId)` — `POST /tables/{id}/release` trả bàn về AVAILABLE.
+
+**`api.reservations`:**
+- `getAll()` — thêm param `sort` (mặc định `'createdAt,desc'`).
+- `cancelWithNote(id, adminNote, existingNote)` — `PATCH` với `{ reservationStatus: 'CANCELLED', note }` ghi lý do vào note.
+- `delete(id)` — `DELETE /reservations/{id}` (admin xóa reservation).
+
+---
+
+## [2026-06-10 #63] – Backend: Order list cải tiến — lọc ngày, N+1 fix, trường mới
+
+### Backend (`restaurant/`)
+
+#### `OrderController.java`
+
+**Tham số mới cho `GET /orders`:**
+- `payFrom` / `payTo` (date string `yyyy-MM-dd`) — lọc orders theo ngày thanh toán.
+- `includeItems` (boolean, default `false`) — bao gồm `items` trong response khi `true`; mặc định trả về danh sách rỗng để tránh N+1.
+
+**N+1 fix — batch-fetch transactions:**
+- Sau khi query page orders, collect tất cả `orderIds` trên trang → gọi `TransactionRepository.findByOrder_OrderIdIn(orderIds)` 1 lần duy nhất.
+- Dùng `Collectors.toMap` với merge function ưu tiên transaction `SUCCESS`, sau đó lấy gần nhất theo `paymentTime`.
+- Gán `paymentMethod` và `paymentTime` vào DTO từ transaction kết quả.
+
+**Thêm `createdAt`, `displayName`, `email` vào DTO trong list view.**
+
+**Sắp xếp mặc định:** đổi từ `orderId DESC` sang `createdAt DESC NULLS LAST`.
+
+#### `OrderDto.java`
+- Thêm trường `createdAt` (`LocalDateTime`).
+- Thêm `paymentMethod` (`PaymentMethod`) và `paymentTime` (`LocalDateTime`) — populated từ transaction gần nhất trong list view.
+
+#### `OrderRepository.java`
+- `searchOrders()` — thêm params `usePayFrom`, `payFrom`, `usePayTo`, `payTo` và điều kiện JPQL lọc transaction theo thời gian.
+- `findFirstActiveByTableName(tableName, statuses)` — JPQL query lấy order active đầu tiên của một bàn.
+- `existsByOrderTables_Table_TableIdAndOrderStatusIn()` — kiểm tra bàn có order active không.
+
+#### `TransactionRepository.java`
+- `findByOrder_OrderIdIn(orderIds)` — batch fetch transactions cho nhiều orders (tránh N+1).
+- `findFirstByOrder_OrderIdOrderByPaymentTimeDesc()` — viết lại bằng JPQL với filter `transactionStatus = PENDING` và sort theo `transactionId DESC` để tránh vấn đề null sort khi `paymentTime` là null với transaction PENDING.
+
+---
+
+## [2026-06-10 #62] – Backend: Endpoint mới — occupy/release bàn, bulk checkout, delete
+
+### Backend (`restaurant/`)
+
+#### `TableController.java`
+- `POST /tables/{tableId}/occupy` — đánh dấu bàn OCCUPIED (khách đăng nhập vào trang bàn).
+- `POST /tables/{tableId}/release` — trả bàn về AVAILABLE (khách đăng xuất chưa tạo đơn).
+- Cả 2 endpoint yêu cầu `ADMIN` hoặc `CUSTOMER`.
+
+#### `TableService.java` + `TableServiceImpl.java`
+- Thêm `markOccupied(UUID tableId)` và `releaseTable(UUID tableId)`.
+
+#### `OrderController.java`
+- `DELETE /orders/{orderId}` — admin xóa đơn hàng (soft delete, hoàn nguyên ingredients + bàn nếu còn active).
+- `GET /orders/table/{tableName}/active` — lấy order active của một bàn bất kể ai tạo (PENDING / PREPARE / AWAITING_PAYMENT).
+- `POST /orders/bulk-checkout` — thanh toán CASH cho nhiều bàn cùng lúc.
+
+#### `ReservationController.java`
+- `DELETE /reservations/{reservationId}` — admin xóa vĩnh viễn một reservation; tự dọn side-effects (giải phóng bàn nếu ARRIVED, reset `validToReserve`, null FK trong orders liên quan).
+- `GET /reservations` — chuyển từ `List` sang `Page` response; sử dụng Spring Data `Pageable` thay vì phân trang in-memory.
+
+#### `ReservationRepository.java`
+- `findArrivedByTableName(tableName)` — tìm reservation đang ở trạng thái ARRIVED của một bàn (không giới hạn ngày).
+
+---
+
+## [2026-06-10 #61] – Backend: Admin bypass state machine — Order + Reservation
+
+### Backend (`restaurant/`)
+
+#### `OrderServiceImpl.java` — `changeStatus()`
+
+**Admin bypass:**
+- Khi caller có role `ADMIN`, bỏ qua toàn bộ customer state machine.
+- `PAID`: gọi `handlePaid()` nếu order chưa PAID (tránh side-effect kép), sau đó save.
+- `CANCELLED`: gọi `handleCancelled()` chỉ khi order còn active (bỏ qua nếu đã PAID hoặc đã CANCELLED để tránh hoàn nguyên sai).
+- Các trạng thái khác: set trực tiếp và save.
+
+**Customer state machine — sửa lỗi:**
+- `PAID` flow: thêm `return orderRepository.save(order)` sau `handlePaid()` (trước đây bị thiếu, fall-through sang cuối hàm).
+- `CANCELLED` flow: set `order.setOrderStatus(CANCELLED)` rõ ràng, thêm `return` sớm.
+
+#### `ReservationServiceImpl.java` — `changeStatus()`
+
+**Admin bypass:**
+- `CONFIRMED`: set trực tiếp.
+- `ARRIVED`: set + mark all tables OCCUPIED.
+- `CANCELLED`: giải phóng bàn nếu đang ARRIVED; reset `validToReserve` nếu chưa phải terminal status.
+- `COMPLETED`: set + mark tables AVAILABLE + set `checkOutTime` + reset `validToReserve`.
+- `NO_SHOW`: set + mark tables AVAILABLE + reset `validToReserve`.
+- Default: set trực tiếp.
+
+**Customer state machine — sửa lỗi:**
+- `ARRIVED`: khi CONFIRMED → ARRIVED, mark tất cả bàn trong reservation về OCCUPIED (trước đây bỏ qua).
+- Thêm `else throw AppException(RESERVATION_STATUS_INVALID)` cho các transition không hợp lệ (trước đây im lặng).
+
+**`handleCancelled()` — sửa điều kiện:**
+- Trước: `LocalDateTime.now().isAfter(reservedDate.plusHours(2))` — sai (cộng 2 giờ vào ngày đặt, không phải giờ bắt đầu).
+- Sau: `!isAdmin && LocalDateTime.now().isAfter(startTime.minusHours(2))` — đúng: chặn nếu còn dưới 2 tiếng trước giờ nhận bàn (admin bypass).
+
+**`ErrorCode.RESERVATION_CANNOT_CANCEL`:** cập nhật message sang tiếng Việt, phản ánh đúng logic mới.
+
+---
+
+## [2026-06-10 #60] – Backend: Sửa các bug quan trọng (BUG-1 đến BUG-5)
+
+### Backend (`restaurant/`)
+
+#### BUG-1 — Reservation: Không cho đặt bàn khi bàn đang OCCUPIED
+**File:** `ReservationServiceImpl.java`
+- **Bug:** `createReservation()` kiểm tra `tableStatus == OCCUPIED` → throw `TABLE_IS_OCCUPIED`. Sai: bàn có thể đang bận nhưng sẽ trống vào khung giờ được yêu cầu.
+- **Fix:** Bỏ check `TABLE_IS_OCCUPIED`. Conflict time đã được kiểm tra chính xác bởi `countOverlappingReservation()`.
+
+#### BUG-2 — MoMo retry: Reset về PENDING thay vì PREPARE
+**File:** `OrderServiceImpl.java` — `retryMomoPayment()`
+- **Bug:** Khi MoMo thất bại, order reset về `PENDING` — buộc admin phải xác nhận lại từ đầu.
+- **Fix:** Reset về `PREPARE` — bếp đã xác nhận rồi, chỉ cần thanh toán lại.
+
+#### BUG-3 — MoMo IPN: Xử lý callback khi order đã bị hủy
+**File:** `OrderServiceImpl.java` — `handleMomoIpnSuccess()`
+- **Bug:** Nếu IPN SUCCESS đến sau khi order đã bị admin hủy → order trở thành PAID nhưng bàn/ingredients đã được hoàn trả → state không nhất quán.
+- **Fix:** Guard check `if (order.orderStatus == CANCELLED) { log.warn(...); return order; }`.
+
+#### BUG-4 — ReservationScanner: Double save user entity
+**File:** `ReservationScanner.java`
+- **Bug:** Sau khi gọi `reservationService.freeTable(reservation)` (đã save user bên trong), scanner còn gọi thêm `userRepository.save(user)` trên proxy entity → có thể ghi đè dữ liệu mới.
+- **Fix:** Bỏ đoạn `userRepository.save(user)` dư thừa.
+
+#### BUG-5 — TransactionRepository: Sort null paymentTime sai kết quả
+**File:** `TransactionRepository.java`
+- **Bug:** `findFirstByOrder_OrderIdOrderByPaymentTimeDesc()` sort theo `paymentTime DESC`, nhưng transaction PENDING có `paymentTime = null` → một số DB đặt null lên đầu hoặc cuối không nhất quán → có thể trả về transaction FAILED.
+- **Fix:** Viết lại bằng JPQL với filter `transactionStatus = PENDING` và sort theo `transactionId DESC` (UUID tăng dần, đảm bảo nhất quán trên mọi DB).
+
+#### BUG-MISC — Tạo order: Block nhầm bàn đang walk-in
+**File:** `OrderServiceImpl.java` — `createOrder()`
+- **Bug:** Kiểm tra `tableStatus == OCCUPIED` để block tạo order. Sai: `api.tables.occupy()` cũng set OCCUPIED khi khách đăng nhập vào trang bàn (trước khi tạo đơn).
+- **Fix:** Đổi sang `orderRepository.existsByOrderTables_Table_TableIdAndOrderStatusIn(tableId, activeStatuses)` — chỉ block khi bàn đang có đơn hàng active thực sự.
+
+---
+
+## [2026-06-10 #59] – Frontend: ProfilePage — Dọn dẹp UI lịch sử đặt bàn
+
+### Frontend (`test_anti/`)
+
+#### `ProfilePage.jsx`
+- Bỏ tiêu đề `<h2>Lịch sử đặt bàn</h2>` khỏi header row.
+- Chuyển thanh chọn ngày (TỪ NGÀY / ĐẾN NGÀY) lên trên cùng, trước sort button.
+- Header row giờ chỉ còn nút sort (↓ Mới nhất / ↑ Cũ nhất).
+
+#### `ProfilePage.css`
+- `.prof-history-header`: đổi `justify-content` từ `space-between` → `flex-end`, bỏ `flex-wrap` và `gap` không còn cần thiết.
+
+---
+
+## [2026-06-10 #58] – Frontend: ReservationPage — Bỏ spinner trên tab + Ẩn bàn không khớp loại
+
+### Frontend (`test_anti/`)
+
+#### `ReservationPage.jsx`
+- Bỏ spinner `reservationLoading` khỏi tab header "Tìm kiếm".
+- Ẩn hoàn toàn bàn không khớp `filterStyle` (kể cả occupied/reserved) thay vì chỉ dim.
+
+#### `ReservationPage.css`
+- Thêm `.rmap-left-cell-placeholder` giữ chiều cao 88px cho VIP cột trái khi bị ẩn.
+
+---
+
+## [2026-06-10 #57] – Frontend: ReservationPage — Ẩn bàn không khớp loại khi lọc
+
+### Frontend (`test_anti/`)
+
+#### `ReservationPage.jsx`
+
+**Trước:** khi `filterStyle` được chọn, chỉ dim (làm mờ) các bàn available không khớp loại. Bàn đang dùng (occupied/reserved) vẫn hiển thị bình thường bất kể loại.
+
+**Sau:** khi `filterStyle` được chọn, **ẩn hoàn toàn** mọi bàn không khớp loại (kể cả occupied/reserved), thay bằng ô trống giữ nguyên layout lưới.
+
+- `renderSeat()` — thêm guard: `if (filterStyle && t.style !== filterStyle) return <div className="rmap-empty" />`.
+- `renderBorderedSeat()` — tương tự.
+- VIP cột trái — thêm guard: render `<div className="rmap-left-cell-placeholder" />` thay vì seat khi không khớp loại.
+- Bỏ `filterStyle` ra khỏi điều kiện `isDimmed` (không còn cần thiết vì bàn không khớp đã bị ẩn).
+
+#### `ReservationPage.css`
+- Thêm `.rmap-left-cell-placeholder` — placeholder giữ chiều cao 88px cho VIP cột trái khi bị ẩn.
+
+---
+
+## [2026-06-10 #56] – Frontend: ReservationPage — Nút Tìm kiếm / Reset + Filter bàn theo loại
+
+### Frontend (`test_anti/`)
+
+#### Tổng quan
+Sidebar phải của trang đặt bàn được tái cấu trúc thành **1 panel thống nhất** với 2 tab chuyển đổi. Tab "Tìm kiếm" có bộ lọc đầy đủ với nút xác nhận rõ ràng.
+
+#### `ReservationPage.jsx`
+
+**Tách pending / applied state cho bộ lọc:**
+- Trước: inputs trực tiếp thay đổi `filterDate/filterTime/filterStyle` → fetch ngay lập tức.
+- Sau: inputs thay đổi `pendingDate/pendingTime/pendingStyle` (chưa áp dụng). Chỉ khi bấm **Tìm kiếm** mới copy pending → applied và trigger fetch.
+
+**Thêm `handleSearch()`:** copy pending → applied, reset selection.
+
+**Thêm `handleReset()`:** reset cả pending lẫn applied về mặc định:
+- Ngày = hôm nay (`todayStr()`)
+- Giờ = slot tiếp theo dựa vào giờ hiện tại (`getDefaultFilterTime()`)
+- Loại bàn = tất cả (`null`)
+
+**Sidebar panel gộp 2 tab:**
+- Tab "Tìm kiếm": date picker, giờ bắt đầu, loại bàn (Tất cả / Thường / Special / VIP), nút **↺ Reset** + **Tìm kiếm**.
+- Tab "Lịch đặt bàn": danh sách reservation của user.
+
+**Filter loại bàn (`filterStyle`):**
+- Dim các bàn available không khớp loại trên sơ đồ khi filterStyle được chọn.
+- Logic: `isDimmed = isClickable && ((filterStyle && style !== filterStyle) || (selectedStyle && style !== selectedStyle))`.
+
+#### `ReservationPage.css`
+- Thêm `.res-filter-actions`, `.res-filter-btn-reset`, `.res-filter-btn-search`.
+- Thêm `.res-style-filter`, `.res-style-btn`, `.res-style-btn-active`.
+- Thêm `.res-side-panel`, `.res-side-tabs`, `.res-side-tab`, `.res-side-tab-active`, `.res-side-tab-badge`.
+- Thêm `.res-side-content`, `.res-side-content-label`, `.res-side-history`.
+
+#### Kiểm tra admin — chuyển trạng thái bàn
+- **Reservation status**: Admin ĐÃ có — `AdminTableDetailModal.jsx` nút "Đổi trạng thái" mở `statusModal` → gọi `api.reservations.changeStatus()`. Flow: PENDING → CONFIRMED → ARRIVED → COMPLETED / CANCELLED / NO_SHOW.
+- **Table physical status (AVAILABLE/OCCUPIED/RESERVED)**: Admin CHƯA có nút đổi trực tiếp. Trạng thái bàn được BE tự quản lý theo vòng đời order/reservation. Cần thêm nếu muốn admin can thiệp thủ công.
+
+---
+
+## [2026-06-10 #55] – Backend: Soft Delete toàn bộ Entity (14 bảng)
+
+### Backend (`restaurant/`)
+
+#### Tổng quan
+
+Áp dụng **soft delete** cho 14 entity theo pattern Hibernate:
+- `@SQLDelete` — ghi đè câu lệnh `DELETE` bằng `UPDATE ... SET is_deleted = extract(epoch from now()) * 1000` (timestamp milliseconds), thay vì xóa vật lý.
+- `@SQLRestriction("is_deleted = 0")` — tự động thêm điều kiện `WHERE is_deleted = 0` vào mọi truy vấn SELECT; bản ghi đã xóa bị ẩn hoàn toàn khỏi ứng dụng.
+- Field `isDeleted` — kiểu `Long`, `@Builder.Default = 0L`, `nullable = false`.
+
+`InvalidatedToken` **không áp dụng** — đây là bảng JWT blacklist; soft delete sẽ khiến token đã logout trở nên hợp lệ trở lại (lỗ hổng bảo mật).
+
+Vì `ddl-auto=update`, Hibernate tự động thêm cột `is_deleted` khi restart. Cần chạy migration thủ công cho dữ liệu cũ:
+```sql
+UPDATE users              SET is_deleted = 0 WHERE is_deleted IS NULL;
+UPDATE categories         SET is_deleted = 0 WHERE is_deleted IS NULL;
+UPDATE products           SET is_deleted = 0 WHERE is_deleted IS NULL;
+UPDATE ingredients        SET is_deleted = 0 WHERE is_deleted IS NULL;
+UPDATE orders             SET is_deleted = 0 WHERE is_deleted IS NULL;
+UPDATE order_items        SET is_deleted = 0 WHERE is_deleted IS NULL;
+UPDATE order_table        SET is_deleted = 0 WHERE is_deleted IS NULL;
+UPDATE reservation        SET is_deleted = 0 WHERE is_deleted IS NULL;
+UPDATE reservation_table  SET is_deleted = 0 WHERE is_deleted IS NULL;
+UPDATE reviews            SET is_deleted = 0 WHERE is_deleted IS NULL;
+UPDATE tables             SET is_deleted = 0 WHERE is_deleted IS NULL;
+UPDATE table_type         SET is_deleted = 0 WHERE is_deleted IS NULL;
+UPDATE transactions       SET is_deleted = 0 WHERE is_deleted IS NULL;
+UPDATE recipes            SET is_deleted = 0 WHERE is_deleted IS NULL;
+```
+
+#### `restaurant/.../domain/entities/UserEntity.java`
+- Thêm `@SQLDelete(sql = "UPDATE users SET is_deleted = extract(epoch from now()) * 1000 WHERE user_id = ?")`.
+- Thêm `@SQLRestriction("is_deleted = 0")`.
+- Chuyển unique constraint `user_name`, `email`, `google_id` từ `@Column(unique = true)` sang composite `@UniqueConstraint(columnNames = {"<col>", "is_deleted"})` trong `@Table` — cho phép tái sử dụng username/email sau khi xóa mềm, đồng thời vẫn chặn trùng với bản ghi đang active.
+- Thêm `@Builder.Default @Column(name = "is_deleted", nullable = false) private Long isDeleted = 0L`.
+
+#### `restaurant/.../domain/entities/CategoryEntity.java`
+- Thêm `@SQLDelete`, `@SQLRestriction`.
+- Chuyển `@Column(name = "name", unique = true)` sang composite `@UniqueConstraint(columnNames = {"name", "is_deleted"})`.
+- Thêm field `isDeleted`.
+
+#### `restaurant/.../domain/entities/ProductEntity.java`
+- Thêm `@SQLDelete(sql = "UPDATE products SET is_deleted = ... WHERE product_id = ?")`.
+- Thêm `@SQLRestriction("is_deleted = 0")`.
+- Thêm field `isDeleted`.
+
+#### `restaurant/.../domain/entities/IngredientEntity.java`
+- Thêm `@SQLDelete(sql = "UPDATE ingredients SET is_deleted = ... WHERE ingredient_id = ?")`.
+- Thêm `@SQLRestriction("is_deleted = 0")`.
+- Thêm field `isDeleted`.
+
+#### `restaurant/.../domain/entities/OrderEntity.java`
+- Thêm `@SQLDelete(sql = "UPDATE orders SET is_deleted = ... WHERE order_id = ?")`.
+- Thêm `@SQLRestriction("is_deleted = 0")`.
+- Thêm field `isDeleted`.
+
+#### `restaurant/.../domain/entities/OrderItemEntity.java`
+- Thêm `@SQLDelete(sql = "UPDATE order_items SET is_deleted = ... WHERE order_item_id = ?")`.
+- Thêm `@SQLRestriction("is_deleted = 0")`.
+- Thêm field `isDeleted`.
+
+#### `restaurant/.../domain/entities/OrderTableEntity.java`
+- Thêm `@SQLDelete(sql = "UPDATE order_table SET is_deleted = ... WHERE orderTableId = ?")`.
+- Thêm `@SQLRestriction("is_deleted = 0")`.
+- Thêm field `isDeleted`.
+
+#### `restaurant/.../domain/entities/ReservationEntity.java`
+- Thêm `@SQLDelete(sql = "UPDATE reservation SET is_deleted = ... WHERE reservation_id = ?")`.
+- Thêm `@SQLRestriction("is_deleted = 0")`.
+- Thêm field `isDeleted`.
+
+#### `restaurant/.../domain/entities/ReservationTableEntity.java`
+- Thêm `@SQLDelete(sql = "UPDATE reservation_table SET is_deleted = ... WHERE reservation_table_id = ?")`.
+- Thêm `@SQLRestriction("is_deleted = 0")`.
+- Thêm field `isDeleted`.
+
+#### `restaurant/.../domain/entities/ReviewEntity.java`
+- Thêm `@SQLDelete(sql = "UPDATE reviews SET is_deleted = ... WHERE id = ?")`.
+- Thêm `@SQLRestriction("is_deleted = 0")`.
+- Thêm field `isDeleted`.
+
+#### `restaurant/.../domain/entities/TableEntity.java`
+- Thêm `@SQLDelete(sql = "UPDATE tables SET is_deleted = ... WHERE table_id = ?")`.
+- Thêm `@SQLRestriction("is_deleted = 0")`.
+- Chuyển `@Column(name = "table_name", unique = true)` sang composite `@UniqueConstraint(columnNames = {"table_name", "is_deleted"})`.
+- Thêm field `isDeleted`.
+
+#### `restaurant/.../domain/entities/TableTypeEntity.java`
+- Thêm `@SQLDelete(sql = "UPDATE table_type SET is_deleted = ... WHERE table_type_id = ?")`.
+- Thêm `@SQLRestriction("is_deleted = 0")`.
+- Thêm field `isDeleted`.
+
+#### `restaurant/.../domain/entities/TransactionEntity.java`
+- Thêm `@SQLDelete(sql = "UPDATE transactions SET is_deleted = ... WHERE transaction_id = ?")`.
+- Thêm `@SQLRestriction("is_deleted = 0")`.
+- Thêm field `isDeleted`.
+
+#### `restaurant/.../domain/entities/ProductIngredientEntity.java`
+- Thêm `@SQLDelete(sql = "UPDATE recipes SET is_deleted = ... WHERE recipe_id = ?")`.
+- Thêm `@SQLRestriction("is_deleted = 0")`.
+- Thêm field `isDeleted`.
+
+### Frontend (`test_anti/`)
+> Không thay đổi.
+
+---
+
+## [2026-06-10 #54] – User/Đặt bàn & Hồ sơ: Giới hạn 5 lịch gần nhất, Phân trang 5/trang, Lọc theo thời gian
+
+### Backend (`restaurant/`)
+> Không thay đổi.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/ReservationPage.jsx`
+- **Sidebar "Lịch đặt bàn của bạn"** — Giới hạn chỉ hiển thị **5 đặt bàn gần nhất** (`.slice(0, 5)` sau khi sort ưu tiên sắp tới trước, quá khứ sau). Trước đó hiển thị toàn bộ danh sách không giới hạn.
+
+#### `test_anti/src/pages/ProfilePage.jsx`
+- **Import** — Thêm `useMemo` vào import.
+- **State mới:**
+  - `allReservations` / `setAllReservations` — thay thế `reservations` + `totalPages` (đã xóa); lưu toàn bộ data fetch 1 lần.
+  - `resDateFrom`, `resDateTo` — bộ lọc ngày cho tab Lịch sử đặt bàn.
+  - `orderPage` — trang hiện tại của tab Lịch sử gọi món.
+  - `orderDateFrom`, `orderDateTo` — bộ lọc ngày cho tab Lịch sử gọi món.
+- **Fetch reservations** — Chuyển từ server-side pagination (`size=10`) sang fetch 1 lần `size=999` rồi phân trang + lọc client-side. Xóa dependency `[activeTab, currentPage, sortDir]` → chỉ còn `[activeTab]`.
+- **Fetch orders** — Bỏ `.sort()` trong effect; việc sort được chuyển sang `useMemo`.
+- **`handleCancel`** — Cập nhật từ `setReservations` → `setAllReservations`.
+- **Reset trang** — `currentPage` reset về 0 khi `sortDir`, `resDateFrom`, hoặc `resDateTo` thay đổi; `orderPage` reset về 0 khi `orderDateFrom`/`orderDateTo` thay đổi.
+- **Computed variables (trước early returns):**
+  - `PAGE_SIZE = 5`
+  - `sortedReservations` (`useMemo`) — sort theo `sortDir`.
+  - `filteredReservations` (`useMemo`) — lọc `sortedReservations` theo `resDateFrom`/`resDateTo` (toàn ngày `T23:59:59`).
+  - `resTotalPages` — `Math.ceil(filteredReservations.length / 5)`.
+  - `reservations` — slice trang hiện tại của `filteredReservations`.
+  - `filteredOrders` (`useMemo`) — sort `orders` theo `createdAt` giảm dần, lọc theo `orderDateFrom`/`orderDateTo`.
+  - `orderTotalPages` — `Math.ceil(filteredOrders.length / 5)`.
+  - `currentOrders` — slice trang hiện tại của `filteredOrders`.
+- **Tab Lịch sử đặt bàn — UI:**
+  - Thêm **bộ lọc thời gian** gồm 2 input `type="date"` ("Từ ngày" / "Đến ngày") với ràng buộc `min`/`max` tương hỗ.
+  - Thêm nút "✕ Xóa lọc" xuất hiện khi có bộ lọc đang áp dụng.
+  - Empty state phân biệt: "Chưa có lịch sử" (khi `allReservations` rỗng) vs "Không có trong khoảng thời gian này" (khi filter loại hết).
+  - Phân trang dùng `resTotalPages` thay `totalPages` (cũ).
+- **Tab Lịch sử gọi món — UI:**
+  - Thêm **bộ lọc thời gian** giống reservation (lọc theo `createdAt` đơn hàng).
+  - Render `currentOrders` thay vì toàn bộ `orders`.
+  - Thêm phân trang (`orderPage` / `orderTotalPages`) với nút ‹ Trước / Sau ›.
+  - Empty state phân biệt: chưa có đơn vs không có trong khoảng lọc.
+
+#### `test_anti/src/pages/ProfilePage.css`
+- **`.prof-filter-bar`** — Thêm `flex-wrap: wrap`, `background: #f9fafb`, `border: 1px solid #e5e7eb`, `border-radius: 10px`, `padding: 10px 14px` để filter bar hiển thị rõ ràng và responsive.
+
+---
+
+## [2026-06-10 #53] – Admin/Đơn hàng: Mã rút gọn + Copy, Khách hàng 2 dòng, Chips trạng thái, Lọc thời gian thanh toán
+
+### Backend (`restaurant/`)
+
+#### `restaurant/.../repositories/OrderRepository.java`
+- **`searchOrders` query** — Thêm 4 param mới: `usePayFrom` (boolean), `payFrom` (LocalDateTime), `usePayTo` (boolean), `payTo` (LocalDateTime).
+- **Lọc theo `paymentTime`** qua EXISTS subquery: `EXISTS (SELECT 1 FROM TransactionEntity tx WHERE tx.order = o AND tx.paymentTime >= :payFrom)`. Dùng boolean flag thay vì `IS NULL` trực tiếp trên `LocalDateTime` để tránh lỗi PostgreSQL `could not determine data type of parameter`.
+
+#### `restaurant/.../services/OrderService.java`
+- **Cập nhật signature** `searchOrders()` — thêm `LocalDateTime payFrom`, `LocalDateTime payTo`.
+
+#### `restaurant/.../services/impl/OrderServiceImpl.java`
+- **Cập nhật `searchOrders()`** — tính `usePayFrom = payFrom != null`, `usePayTo = payTo != null`; truyền fallback an toàn `LocalDateTime.of(2000,1,1,0,0,0)` / `LocalDateTime.of(2099,12,31,23,59,59)` thay vì `LocalDateTime.MIN/MAX` để tránh PostgreSQL lỗi `22008` (datetime field overflow — năm ±999,999,999 nằm ngoài range timestamp PostgreSQL).
+
+#### `restaurant/.../controller/OrderController.java`
+- **`GET /orders`** — thêm `@RequestParam(required = false) String payFrom` và `payTo`; parse từ `yyyy-MM-dd` → `LocalDateTime` (from = `atStartOfDay`, to = `atTime(23,59,59)`); truyền vào `orderService.searchOrders()`.
+- **UserDto trong list view** — map thêm `displayName` và `email` (ngoài `userName` đã có) từ `entity.getUser()` để FE hiển thị đúng tên và email khách hàng.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/apiService.js`
+- **`orders.getAll()`** — thêm 2 tham số cuối `payFrom = ''` và `payTo = ''`; append `&payFrom=` / `&payTo=` vào URL khi có giá trị.
+
+#### `test_anti/src/pages/AdminPage/AdminOrderManagement.jsx`
+- **Mã đơn hàng** — hiển thị `#XXXXXX` (6 ký tự đầu in hoa, monospace) thay vì UUID đầy đủ. Thêm component `CopyButton` (icon `⎘`): click → sao chép UUID đầy đủ vào clipboard → đổi sang `✓` xanh 1.5 giây.
+- **Cột Khách hàng** — dòng 1: `displayName` (bold), dòng 2: `email` (nhỏ, mờ). Fallback theo thứ tự `displayName → userName → '—'`. Áp dụng cả trong modal chi tiết.
+- **Bộ lọc trạng thái** — xóa `<select>` dropdown, thay bằng hàng chip pills (`"Tất cả"` + 5 trạng thái). Chip active: viền 2px màu trạng thái + nền `bg` tương ứng. Click chip → reset `page = 1`.
+- **Bộ lọc thời gian thanh toán** — thêm 2 state `payFrom`/`payTo` (date string) và 2 input `type="date"` trong toolbar. Viền xanh khi đang lọc; nút `✕` xóa nhanh. Khi thay đổi → reset `page = 1` → gọi lại API với `payFrom`/`payTo` param.
+- **`loadOrders()`** — truyền thêm `payFrom`, `payTo` vào `api.orders.getAll()`.
+
+### Bug fix
+- **`DataIntegrityViolationException` khi load trang đơn hàng** — nguyên nhân: `LocalDateTime.MIN`/`MAX` (năm ±999,999,999) vượt range PostgreSQL timestamp (`4713 BC` – `294276 AD`). PostgreSQL ném lỗi `22008` trong Bind phase (bind tất cả params trước khi execute, kể cả params bị short-circuit logic). Spring dịch `22008` → `DataIntegrityViolationException`. Đã fix bằng fallback `LocalDateTime.of(2000,…)` / `LocalDateTime.of(2099,…)`.
+
+---
+
+## [2026-06-10 #52] – Admin/User: Sắp xếp lịch sử đặt bàn + Chuông thông báo đặt bàn mới (admin) + Chuông hủy bàn (user)
+
+### Backend (`restaurant/`)
+> Không thay đổi.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminTransactionManagement.jsx`
+- **Sort client-side dự phòng:** Sau khi nhận data từ API, sort thêm phía FE theo `createdAt → startTime → reservedDate` giảm dần — đảm bảo dòng mới nhất luôn lên đầu dù BE sort chưa ổn định.
+
+#### `test_anti/src/pages/AdminPage/AdminShell.jsx`
+- **Poll thêm `api.reservations.getAll(0, 30, 'createdAt,desc')`** song song với poll đơn hàng trong `NotificationBell`.
+- **Loại thông báo mới `NEW_RESERVATION`:** Mỗi reservation có `reservationStatus === 'PENDING'` chưa thấy → tạo notif "Đặt bàn mới" với tên bàn, tên khách, số người. Mỗi `reservationId` chỉ notify 1 lần/session qua `seenRef`.
+- **Dot màu xanh dương `#0077cc`** (class `.adm-bell-dot.reservation`) phân biệt với đơn hàng (xanh lá) và tiền mặt (cam).
+- **Click thông báo `NEW_RESERVATION`** → navigate `/admin/reservations`.
+
+#### `test_anti/src/pages/AdminPage/AdminShell.css`
+- **Thêm** `.adm-bell-dot.reservation { background: #0077cc }`.
+
+#### `test_anti/src/components/Navbar.jsx`
+- **Thêm import** `useCallback` và `api` từ `apiService`.
+- **Thêm component `UserNotificationBell`:** Đặt bên trái avatar user trong `navbar-right`; chỉ render khi user đã đăng nhập.
+  - **Poll `api.reservations.getMyReservations(0, 50)` mỗi 30 giây** — tìm reservation `CANCELLED` có pattern `[Admin hủy: <lý do>]` trong trường `note`.
+  - Mỗi reservation hủy bởi admin → tạo notif gồm tên bàn + lý do hủy.
+  - **Persistence `localStorage`** (key `nb_cancelled_seen_<username>`): lưu danh sách `reservationId` đã thông báo — không lặp lại sau reload.
+  - **Badge đỏ** hiển thị số chưa đọc; mở dropdown → đánh dấu tất cả đã đọc.
+  - Mỗi item hiển thị: dot đỏ · "Đặt bàn bị hủy" · tên bàn · lý do admin (in nghiêng) · giờ · nút ✕.
+  - Nút "Xoá tất cả" dọn list state; close on outside click.
+
+#### `test_anti/src/components/Navbar.css`
+- **Thêm toàn bộ styles `user-bell-*`:** `.user-bell-wrap`, `.user-bell-btn`, `.user-bell-badge`, `.user-bell-dropdown` (310px, border-radius 12px), `.user-bell-header`, `.user-bell-clear`, `.user-bell-empty`, `.user-bell-list`, `.user-bell-item` (`.unread` nền đỏ nhạt), `.user-bell-dot`, `.user-bell-content`, `.user-bell-reason`, `.user-bell-right`, `.user-bell-time`, `.user-bell-dismiss`.
+
+---
+
+## [2026-06-10 #51] – Admin: Lịch sử đặt bàn — Bộ lọc ngày, Chips trạng thái, ID rút gọn + sao chép, "Không Có"
+
+### Backend (`restaurant/`)
+> Không thay đổi.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminTransactionManagement.jsx`
+- **Bộ lọc ngày đặt:** Thêm 2 state `dateFrom` / `dateTo` và 2 input `type="date"` trong toolbar ("Từ ngày … đến ngày …"). `filteredReservations` lọc theo `startTime || reservedDate` nằm trong khoảng `[dateFrom 00:00, dateTo 23:59:59]`. Nút ✕ xóa nhanh bộ lọc; `setPage(1)` khi thay đổi.
+- **Xóa dropdown `<select>` trạng thái:** Toàn bộ filter trạng thái chuyển sang hàng chips bên dưới; toolbar bỏ `<select>`.
+- **Chips trạng thái tương tác:** Thêm chip **"Tất cả"** (active → nền `#14351e`). Chip active đổi nền + viền sang màu trạng thái; click lại → bỏ filter.
+- **Mã đặt bàn rút gọn:** Hiển thị **6 ký tự** đầu (xuống từ 8). Thêm `CopyIdButton` (icon `⎘`): click → sao chép ID đầy đủ → đổi thành `✓` xanh 1.5 giây.
+- **Cột trống:** `formatDateOnly`, `formatTimeOnly`, `getTableNames` và các inline fallback đổi từ `—` sang `"Không Có"`.
+
+---
+
+## [2026-06-09 #50] – Thống kê: Top 10 món bán chạy hiển thị ảnh + sửa dữ liệu trống
+
+### Backend (`restaurant/`)
+
+#### `restaurant/.../controller/OrderController.java`
+- **`GET /orders`** — thêm `@RequestParam(defaultValue = "false") boolean includeItems`.
+- Inject `Mapper<OrderItemEntity, OrderItemDto> orderItemMapper` qua constructor.
+- Khi `includeItems=true`, map `entity.getItems()` → `List<OrderItemDto>` bằng `orderItemMapper::mapTo` (bao gồm `product.imageUrl`); ngược lại giữ `emptyList()` như cũ để không ảnh hưởng hiệu năng trang order list.
+- Thêm import `OrderItemEntity`, `OrderItemDto`.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/apiService.js`
+- **`orders.getAll()`** — thêm tham số `includeItems = false`; append `&includeItems=true` vào URL khi được bật.
+
+#### `test_anti/src/pages/AdminPage/AdminStatisticsPage.jsx`
+- **`fetchAllPages` cho orders** — truyền `includeItems=true` để nhận đầy đủ items.
+- **`dishMap`** — thu thập thêm `image = item.product?.imageUrl || item.product?.image` từ mỗi order item.
+- **Bảng Top 10** — thêm cột ảnh (thumbnail 40×40px, bo tròn 8px) trước tên món; fallback placeholder 🍽 khi không có ảnh.
+
+#### `test_anti/src/pages/AdminPage/AdminStatisticsPage.css`
+- Thêm `.st-dish-img` (40×40, `object-fit: cover`, bo 8px, viền nhẹ) và `.st-dish-img-placeholder` (cùng kích thước, nền `#f0f4f2`).
+
+---
+
+## [2026-06-09 #49] – Admin: Bàn ăn — highlight card khi khách đang gọi món + dọn thống kê
+
+### Backend (`restaurant/`)
+> Không thay đổi.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Serving card — pending order:** thêm class `admin-serving-card-ordering` khi `hasPendingOrder=true` (khách vừa gọi món, chưa yêu cầu thanh toán). Áp dụng cho cả card reservation-based lẫn walk-in.
+- **`borderTopColor` override:** chỉ áp dụng `TABLE_STYLE_BG` lên top border khi card không thuộc trạng thái cash cũng không ordering (tránh xung đột màu).
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.css`
+- **`.admin-serving-card-ordering`** — viền trên tím `#7c3aed`, nền gradient `#faf5ff → #f5f0fe`, ring `rgba(124,58,237,0.3)`; elapsed badge đổi sang nền/chữ tím nhạt. Text `.admin-serving-name / .meta / .note` giữ nguyên màu tối để dễ đọc.
+
+#### `test_anti/src/pages/AdminPage/AdminStatisticsPage.jsx`
+- **Xoá** section "Thống kê đặt bàn" (6 card trạng thái reservation).
+- **Xoá** section "Tổng kết toàn bộ dữ liệu" (4 số tổng hợp mọi thời gian).
+- **Xoá** section "Phương thức thanh toán" (donut chart CASH/MoMo) khỏi cột phải; cột phải chỉ còn "Trạng thái đơn hàng".
+
+---
+
+## [2026-06-09 #48] – Admin: Lịch sử đặt bàn — phân trang 10/trang, sắp xếp mới nhất lên đầu
+
+### Backend (`restaurant/`)
+
+#### `restaurant/.../controller/ReservationController.java`
+- **`GET /reservations`** — nhận thêm `@RequestParam int page` (default `0`) và `size` (default `10`); đổi kiểu trả về từ `ApiResponse<List<ReservationDto>>` sang `ApiResponse<Page<ReservationDto>>`; gọi `reservationService.findAllPaged(page, size)` thay vì `findAll()`.
+
+#### `restaurant/.../services/impl/ReservationServiceImpl.java`
+- **`findAllPaged()`** — viết lại bằng `reservationRepository.findAll(PageRequest.of(page, size, Sort.by(DESC, "startTime")))` thay cho cách load toàn bộ records vào memory rồi sort + slice thủ công.
+- Xoá 2 import thừa (`PageImpl`, `Comparator`) xuất hiện sau refactor.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/apiService.js`
+- **`reservations.getAll`** — thêm tham số `sort = 'createdAt,desc'`; URL giờ là `/reservations?page=&size=&sort=`.
+
+#### `test_anti/src/pages/AdminPage/AdminTransactionManagement.jsx`
+- **`ITEMS_PER_PAGE`**: `20` → `10`.
+- Truyền `'createdAt,desc'` vào `api.reservations.getAll(...)`.
+
+---
+
+## [2026-06-09 #47] – Admin: Trang Thống kê & Báo cáo (`/admin/statistics`)
+
+### Backend (`restaurant/`)
+> Không thay đổi.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminStatisticsPage.jsx` *(tạo mới)*
+- **Trang thống kê** toàn diện cho admin tại route `/admin/statistics`.
+- **Bộ lọc tháng / năm** — chọn kỳ báo cáo, toàn bộ section cập nhật tự động qua `useMemo`.
+- **4 card tổng quan:** Doanh thu tháng (kèm `▲/▼ X%` so với tháng trước), Tổng đơn hàng (đã TT · đã huỷ), Đặt bàn (lượt khách phục vụ), Giá trị TB/đơn.
+- **Biểu đồ doanh thu 12 tháng** — bar chart CSS thuần; tháng đang chọn được highlight xanh đậm + `box-shadow`; giá trị hiển thị rút gọn (K/M/B).
+- **Top 10 món bán chạy** — bảng ranking theo số lượng bán ra trong tháng (chỉ đơn PAID); badge 🥇🥈🥉 cho top 3; cột doanh thu tính `priceInPurchase × quantity`.
+- **Phương thức thanh toán** — donut chart SVG (Tiền mặt vs MoMo); tâm hiển thị tổng đơn.
+- **Trạng thái đơn hàng** — 5 progress bar màu riêng biệt cho PAID / PREPARE / PENDING / AWAITING_PAYMENT / CANCELLED.
+- **Thống kê đặt bàn** — 6 card màu cho từng trạng thái (PENDING / CONFIRMED / ARRIVED / COMPLETED / CANCELLED / NO_SHOW).
+- **Tổng kết toàn bộ** — banner gradient tối: tổng đơn mọi thời gian, tổng doanh thu PAID, tổng lượt đặt bàn, tỷ lệ hoàn thành đặt bàn.
+- **Data fetching** — `fetchAllPages()` helper phân trang qua `api.orders.getAll` và `api.reservations.getAll`; tất cả tính toán chạy trên FE.
+
+#### `test_anti/src/pages/AdminPage/AdminStatisticsPage.css` *(tạo mới)*
+- Toàn bộ style của trang thống kê; responsive 3 breakpoint (1150 px, 680 px).
+
+#### `test_anti/src/pages/AdminPage/AdminShell.jsx`
+- Thêm `<NavLink to="/admin/statistics">Thống kê</NavLink>` vào cuối thanh nav.
+
+#### `test_anti/src/App.jsx`
+- Import `AdminStatisticsPage`.
+- Thêm `<Route path="/admin/statistics" element={<AdminShell>…<AdminStatisticsPage /></AdminShell>} />`.
+
+---
+
+## [2026-06-09 #46] – Admin: Chuyển trang "Giao dịch" thành "Lịch sử đặt bàn" + di chuyển nav
+
+### Backend (`restaurant/`)
+> Không thay đổi.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminTransactionManagement.jsx`
+- **Viết lại hoàn toàn** — trang không còn là quản lý giao dịch, thay bằng **Lịch sử đặt bàn** dùng `api.reservations.getAll(page, size)`.
+- **Bảng 9 cột:** Mã đặt bàn (8 ký tự đầu) · Khách hàng (displayName + userName) · Số điện thoại · Bàn · Số khách · Ngày đặt · Giờ nhận–trả · Trạng thái · Ghi chú (ellipsis, full text qua `title`).
+- **Filter dropdown** theo trạng thái: Tất cả / Chờ xác nhận / Đã xác nhận / Đang phục vụ / Hoàn thành / Đã hủy / Không đến — lọc client-side trên trang hiện tại.
+- **Chips thống kê** phía trên bảng: đếm số lượng từng trạng thái trong trang, click để lọc nhanh / click lại để bỏ lọc; chip active đổi nền sang màu trạng thái.
+- **Tìm kiếm** theo tên, SĐT, tên bàn, mã đặt bàn, ghi chú — client-side.
+- **Phân trang server-side** 20 dòng/trang; nút ‹/› + số trang + dấu "…" + nút trang cuối khi vượt window 5 nút; hiển thị dải "X–Y / Z đặt bàn".
+- **Nút "Làm mới"** gọi lại `loadReservations(page)`.
+- `StatusBadge` dùng chung bộ màu với `AdminReservationManagement` (6 trạng thái reservation).
+
+#### `test_anti/src/pages/AdminPage/AdminShell.jsx`
+- **Di chuyển** `<NavLink to="/admin/transactions">` lên ngay sau `Bàn Ăn`.
+- **Đổi nhãn** từ `"Giao dịch"` → `"Lịch sử"`.
+- Thứ tự nav mới: **Bàn Ăn → Lịch sử → Đơn hàng → Thực đơn → Nhà kho → Người dùng**.
+
+---
+
+## [2026-06-09 #45] – User + Admin: Dấu ngăn cách món gốc / gọi thêm trong danh sách món đã đặt
+
+### Backend (`restaurant/`)
+> Không thay đổi.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Thêm `userOrderSnapshotRef`** (`useRef(null)`) — lưu `Map<productId, quantity>` tại thời điểm order được load lần đầu trong session.
+- **Lưu snapshot** ở 2 điểm: sau `setOrder(full)` trong `loadOpenOrderForTable` (cả 2 đường — `getMy()` và `getActiveByTable` fallback) và sau khi **tạo order mới** trong `handleThanhToan` → items vừa tạo trở thành "gốc".
+- **Không cập nhật snapshot** khi gọi thêm món vào order có sẵn (`handleThanhToan` với existing order) → items mới gọi thêm bị phát hiện khi so sánh.
+- **`handleReset`** xóa snapshot (`userOrderSnapshotRef.current = null`).
+- **Render items** (layout 1 bàn): chia thành 2 nhóm — `oldItems` (trong snapshot, qty không tăng) và `newItems` (không có trong snapshot hoặc qty tăng). Khi `newItems.length > 0`: hiện nhóm gốc → dải phân cách `── Gọi thêm ──` → nhóm mới. Badge `MỚI` (xanh lá) cho item chưa từng có; badge `+N` cho item tăng số lượng. Khi không có gọi thêm: render phẳng như cũ.
+- **Tổng bill không thay đổi** — `confirmedTotal` và `order.totalPrice` tính trên toàn bộ `confirmedItems`.
+
+#### `test_anti/src/pages/TestTablePage.css`
+- **Thêm** `.tt-order-separator` — flex row với line 2 bên, font 10px uppercase, màu `#9ca3af`.
+- **Thêm** `.tt-new-badge` — pill xanh lá (`#dcfce7` / `#16a34a`), 9px/800w.
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Tách `OrderItemsList` component** — nhận `{ items, orderId, snapRef }`, đọc snapshot từ `snapRef.current[orderId]`, chia items thành `unchanged` và `changed`, render với dải phân cách `── Gọi thêm ──` khi `changed.length > 0`. Giữ nguyên logic badge `MỚI`/`+N` và class highlight.
+- **Thay thế 2 chỗ duplicate** render items (reservation card + walk-in card) bằng `<OrderItemsList />` → loại bỏ ~30 dòng code lặp.
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.css`
+- **Thêm** `.admin-order-separator` — flex row với line 2 bên, font 9px uppercase, màu `#9ca3af`, margin `6px 0 4px`.
+
+---
+
+## [2026-06-09 #44] – Admin: Highlight món mới khi khách gọi thêm trong panel "Đang phục vụ"
+
+### Backend (`restaurant/`)
+> Không thay đổi.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Thêm `orderSnapshotRef`** (`useRef({})`) — lưu `Map<productId, quantity>` của từng order tại thời điểm admin mở expanded panel.
+- **Thêm `saveSnapshot(order)`** — helper ghi snapshot ngay sau khi fetch order thành công trong `handleServingCardClick`, gọi tại tất cả 4 đường load order.
+- **Thêm `useEffect` auto-refresh expanded order** — khi `pendingOrders` poll phát hiện `totalPrice` thay đổi, tự fetch lại và gọi `setExpandedOrder(full)` **không cập nhật snapshot** → items mới được highlight cho đến khi admin đóng/mở lại card.
+- **Cập nhật render items** (cả 2 expanded panel — dùng `replace_all: true`): so sánh từng item với snapshot; `prevQty === undefined` → class `admin-order-item-new` + badge **"MỚI"** (tím); `quantity > prevQty` → class `admin-order-item-increased` + badge **"+N"** (cam).
+- **Bỏ nút "Xem chi tiết bàn"** khỏi expanded panel của cả reservation card lẫn walk-in card.
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.css`
+- **Thêm** `border-radius`, `padding`, `transition` cho `.admin-serving-order-item-row` chuẩn bị nhận highlight.
+- **Thêm** `.admin-order-item-new` — nền `#fdf4ff`, text + qty + price màu `#7c3aed`.
+- **Thêm** `.admin-order-item-increased` — nền `#fff7ed`, màu `#c2410c`.
+- **Thêm** `.admin-order-item-badge` — badge 9px/800w; màu theo class cha (tím/cam).
+
+---
+
+## [2026-06-09 #43] – Fix: Màn hình trắng khi vào site admin
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Root cause:** `hasPendingOrder` được khai báo trong `.map()` callback của `arrivedReservations` nhưng được dùng trong className của walk-in card (`.map()` callback của `occupiedWithoutRsv`) — biến không tồn tại trong scope → `ReferenceError` → React crash toàn bộ component → màn hình trắng.
+- **Fix:** Thêm `const hasPendingOrder = !hasCashReq && pendingTableNames.has(table.tableName)` vào đầu `.map()` callback walk-in cards; đồng thời thêm badge 🍽 còn thiếu vào top walk-in card.
+
+---
+
+## [2026-06-09 #42] – Admin: Thông báo "Gọi thêm món" + Hiển thị PENDING orders trong "Đang phục vụ"
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/repositories/OrderRepository.java`
+- **Thêm** `findFirstActiveByTableName` — JPQL query lấy order active đầu tiên của một bàn bất kể ai tạo; dùng để FE fallback khi `getMy()` không trả về order.
+
+#### `restaurant/src/main/java/com/project/restaurant/services/OrderService.java`
+- **Thêm** `Optional<OrderEntity> getActiveOrderByTableName(String tableName)` vào interface.
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/OrderServiceImpl.java`
+- **Implement** `getActiveOrderByTableName` — `@PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")`, query với statuses `[PENDING, PREPARE, AWAITING_PAYMENT]`.
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/OrderController.java`
+- **Thêm** `GET /orders/table/{tableName}/active` — trả `OrderDto` active trên bàn đó, hoặc `result: null` nếu không có.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/apiService.js`
+- **Thêm** `orders.getActiveByTable(tableName)` → `GET /orders/table/{tableName}/active`.
+
+#### `test_anti/src/pages/AdminPage/AdminShell.jsx`
+- **Thêm `firstSeenOrders` ref** — track orderIds đã thông báo lần đầu để phân biệt order mới vs cập nhật.
+- **Đổi key PENDING order** từ `new_${orderId}` → `order_${orderId}_${totalPrice}` — totalPrice thay đổi khi khách thêm món → key mới → thông báo mới.
+- **Thêm loại `ORDER_UPDATED`** — "Gọi thêm món" (dot tím `#7c3aed`) khi orderId đã biết nhưng totalPrice tăng.
+- **Đổi tên** `NEW_ORDER` → "Khách gọi món"; tất cả thông báo navigate đến `/admin/reservations`.
+- **`handleClearAll`** cũng clear `firstSeenOrders.current`.
+
+#### `test_anti/src/pages/AdminPage/AdminShell.css`
+- **Thêm** `.adm-bell-dot.update { background: #7c3aed }`.
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Thêm `pendingOrders` state** và cập nhật `fetchPrepareOrders` để fetch song song cả `PREPARE` lẫn `PENDING`.
+- **Thêm `pendingTableNames` useMemo** — Set tên bàn có PENDING order, dùng để hiện badge 🍽.
+- **`handleServingCardClick` — 4 bước tìm order:** (1) cache `prepareOrders` → (2) cache `pendingOrders` ← mới → (3) `getByReservation` → (4) `getActiveByTable` fallback ← mới.
+- **Badge 🍽** trên serving card (reservation + walk-in) khi `hasPendingOrder`.
+- **Label "🍽 Khách đã gọi món — đang chờ phục vụ"** (tím) trong expanded panel khi `orderStatus === 'PENDING'`.
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.css`
+- **Thêm** `.admin-serving-pending-badge` — animation `rmap-cash-pulse` 2s.
+- **Thêm** `.admin-serving-pending-label` — màu `#7c3aed`, nền `#f3e8ff`.
+- **Thêm** explicit color rules cho `.admin-serving-card-cash` text — đảm bảo không mất màu chữ khi card có nền amber.
+
+---
+
+## [2026-06-09 #41] – TestTablePage: Kiểm soát truy cập ARRIVED + Fix TABLE_IS_OCCUPIED + Auto-detect thanh toán tiền mặt + Google Sign-In
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/repositories/ReservationRepository.java`
+- **Thêm** `findArrivedByTableName(@Param("tableName") String tableName)` — query ARRIVED reservation của bàn bất kể ngày.
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/ReservationServiceImpl.java`
+- **Cập nhật `getByTableNameAndDate`:** Merge thêm reservation ARRIVED từ `findArrivedByTableName` nếu chưa có trong list kết quả — đảm bảo reservation ARRIVED từ hôm trước vẫn được trả về.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Fix `active` finder:** Reservation ARRIVED bỏ qua check `now <= endTime` — luôn nhận diện dù đã quá giờ.
+- **Fix `wrongUser` (ARRIVED strict):** `setWrongUser(!ownerName || ownerName !== currentUser)` — chặn cả trường hợp `ownerName = null`.
+- **Thêm auto-redirect cho `table_N`:** Khi `wrongUser && currentUser.startsWith('table_')` → tự logout, hiện thông báo đăng nhập bằng tài khoản đặt bàn.
+- **`loadOpenOrderForTable` 2 bước:** `getMy()` trước, fallback `getActiveByTable(tableName)` — tránh tạo đơn trùng khi order thuộc tài khoản khác.
+- **ARRIVED trong `loadReservationAndTable`:** Gọi `loadOpenOrderForTable()` + `getByReservation()` song song trước khi cho phép tạo đơn mới.
+- **Polling auto-detect PAID:** Khi `cashRequested === true` và `orderStatus === 'PREPARE'`, poll `getById` mỗi 3 giây; phát hiện PAID → toast thành công → `table_N` logout sau 2.5 giây, user cá nhân navigate `/` sau 2.5 giây.
+- **`logoutAfterPayment`:** Phân nhánh `table_N` vs user cá nhân dùng `currentUserRef.current`.
+- **`handleRefreshOrder`:** Hiện toast PAID trước khi gọi `logoutAfterPayment`.
+- **Google Sign-In button:** `useEffect` khởi tạo GIS khi `loginMode === 'personal'`; render button vào `googleBtnRef`.
+
+#### `test_anti/src/pages/TestTablePage.css`
+- **Thêm** `.ttp-login-divider` — divider "hoặc" với line hai bên.
+- **Thêm** `.ttp-google-btn-container` — container căn giữa Google button.
+
+---
+
+## [2026-06-09 #40] – Fix: Panel "Lịch đặt bàn" trống + Điều kiện hủy bàn khi ARRIVED
+
+### Backend (`restaurant/`)
+> Không thay đổi.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/ReservationPage.jsx`
+- **Fix bug panel "Lịch đặt bàn của bạn" luôn trống** trong `loadUserReservations()`:
+  - **Root cause:** `api.reservations.getMyReservations()` trả về `Page<ReservationDto>` (object `{ content, totalPages, … }`), không phải array thẳng. Code cũ dùng `Array.isArray(data) ? data : []` → `data` không phải array → `list` luôn thành `[]`.
+  - **Fix:** Đổi sang `Array.isArray(data) ? data : (Array.isArray(data?.content) ? data.content : [])` — extract `.content` từ Page object, tương tự cách xử lý trong `ProfilePage.jsx`.
+- **Thêm điều kiện hủy bàn trong `UserReservationCard`:**
+  - **Trước:** Nút "Hủy đặt bàn" chỉ hiển thị khi `status === 'PENDING'`.
+  - **Sau:** Nút "Hủy đặt bàn" hiển thị khi `status === 'PENDING' || status === 'CONFIRMED'` — cho phép hủy ở cả 2 trạng thái này (nhất quán với ProfilePage).
+  - **ARRIVED:** Thay nút hủy bằng dòng thông báo `"Khách đã đến — không thể hủy"` (kiểu tím) để user biết rõ lý do. Backend cũng chặn (`RESERVATION_STATUS_INVALID`) nếu FE bỏ qua.
+
+#### `test_anti/src/pages/ReservationPage.css`
+- **Thêm `.res-rsv-arrived-note`** — thông báo tím nhạt, border `#ddd6fe`, nền `#f5f3ff`, font 11.5px, căn giữa — hiển thị bên dưới card khi reservation ở trạng thái ARRIVED.
+
+---
+
+## [2026-06-09 #39] – ProfilePage: Fix hiển thị lịch đặt bàn + Thêm tab Lịch sử gọi món
+
+### Backend (`restaurant/`)
+> Không thay đổi.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/ProfilePage.jsx`
+- **Fix `ReservationIcon` — icon/màu cho trạng thái ARRIVED và NO_SHOW:**
+  - `ARRIVED`: nền tím `#f5f3ff`, màu icon `#7c3aed`, dùng icon người dùng thay vì icon mặc định.
+  - `NO_SHOW`: nền xám `#f3f4f6`, dùng icon X tròn (giống CANCELLED) thay vì icon nhà hàng.
+  - Trước đây cả ARRIVED và NO_SHOW đều rơi vào nhánh mặc định → hiển thị icon nhà hàng màu cam, không phân biệt với PENDING.
+- **Fix button "Chi tiết" chết trong `RecentReservationsPreview`:**
+  - **Root cause:** Button "Chi tiết" trong component preview (tab Thông tin cá nhân) không có `onClick` handler — click không làm gì.
+  - **Fix:** `RecentReservationsPreview` nhận thêm prop `onDetail`; button gọi `onDetail(res)` khi click — mở `ReservationDetailModal` đúng cách (kèm fetch orders liên kết).
+  - Nơi gọi (`ProfilePage`) truyền `onDetail={handleOpenDetail}`.
+- **Thêm tab "Lịch sử gọi món" (tab thứ 3, giữa Lịch sử đặt bàn và Đánh giá):**
+  - **State mới:** `orders` (array), `loadingOrders` (boolean).
+  - **Fetch:** `useEffect` gọi `api.orders.getMy()` khi `activeTab === 'orders'`, sắp xếp theo `createdAt` mới nhất trước. Hỗ trợ cả response array thẳng lẫn `Page` object.
+  - **Render mỗi order card** (`prof-order-card`): tên bàn (từ `orderTables[0].table.tableName`), mã đơn rút gọn, badge trạng thái, danh sách món (tên × số lượng = giá), ngày giờ tạo đơn, phương thức thanh toán (nếu có), tổng tiền.
+  - **Badge "Đơn từ lịch đặt bàn"** hiển thị khi `order.reservationId != null`.
+  - CSS class `prof-order-*` đã có sẵn từ trước — không cần thêm style mới.
+
+---
+
+## [2026-06-08 #38] – Admin: Chuông thông báo real-time + Highlight bàn chờ thu tiền mặt
+
+### Backend (`restaurant/`)
+> Không thay đổi.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminShell.jsx`
+- **Thêm component `NotificationBell`** nhúng trực tiếp vào file, đặt bên trái nút "Site khách" trong `admin-shell-actions`.
+- **Poll 2 endpoint song song mỗi 10 giây:** `api.orders.getAll(0,30,'PENDING')` (đơn mới) và `api.orders.getAll(0,30,'PREPARE')` (chờ thu tiền CASH).
+- **Dùng `Set` ref `seenRef`** để track orderId đã notify — mỗi order chỉ tạo thông báo 1 lần duy nhất trong session, không lặp lại dù poll nhiều lần.
+- **Badge đỏ** hiển thị số thông báo chưa đọc; mở dropdown → tất cả đánh dấu đã đọc, badge về 0.
+- **Nút "Xoá tất cả"** reset list + `seenRef` (lần poll tiếp theo detect lại nếu vẫn còn đơn tồn đọng).
+- **2 loại thông báo:**
+  - 🟢 **Đơn hàng mới** (`type: 'NEW_ORDER'`): order status `PENDING`.
+  - 🟡 **Yêu cầu thu tiền mặt** (`type: 'CASH_REQUEST'`): order status `PREPARE` + `paymentMethod === 'CASH'`.
+- **Click thông báo điều hướng theo loại:** `NEW_ORDER` → `/admin/orders`; `CASH_REQUEST` → `/admin/reservations`.
+- **Close on outside click** bằng `mousedown` listener + `ref` wrapper.
+- **Import thêm:** `api` từ `apiService.js`; React hooks `useState`, `useEffect`, `useCallback`, `useRef`.
+
+#### `test_anti/src/pages/AdminPage/AdminShell.css`
+- **Thêm toàn bộ styles cho chuông:** `.adm-bell-wrap`, `.adm-bell-btn`, `.adm-bell-badge` (badge đỏ tuyệt đối góc trên phải), `.adm-bell-dropdown` (dropdown 320px, shadow, border-radius 12px), `.adm-bell-header`, `.adm-bell-clear`, `.adm-bell-empty`, `.adm-bell-list` (scroll max 360px), `.adm-bell-item` (`unread` nền xanh nhạt), `.adm-bell-dot` (`.order` xanh lá / `.cash` amber), `.adm-bell-content`, `.adm-bell-time`.
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Thêm `cashTableNames` useMemo:** Tập hợp tên bàn (`tableName`) lấy từ `prepareOrders` lọc theo `paymentMethod === 'CASH'`.
+- **Cập nhật `getTableVisualStatus`:** Check `cashTableNames.has(table.tableName)` ưu tiên đầu tiên (cao hơn reserved/occupied) → trả về `'cash'`.
+- **Cập nhật `AdminFloorSeat`:** Thêm case `visualStatus === 'cash'` → class `rmap-seat-cash`, label `"Thu tiền"`.
+- **Fix `hasCashReq`** ở cả 2 loại serving card (reservation + walk-in): thêm filter `o.paymentMethod === 'CASH'` (trước đây chỉ check bất kỳ PREPARE order, không phân biệt phương thức).
+- **Serving card thêm class `admin-serving-card-cash`** khi `hasCashReq === true`.
+- **Legend thêm mục** `<span><i className="cash" /> Thu tiền</span>`.
+
+#### `test_anti/src/pages/ReservationPage.css`
+- **Thêm** `.rmap-seat-cash .rmap-seat-box` — nền amber `#f59e0b`, chữ trắng, animation `rmap-cash-pulse` 1.5s infinite (ripple shadow).
+- **Thêm** `.rmap-seat-cash .rmap-seat-label` — màu `#b45309`, `font-weight: 800`.
+- **Thêm** `@keyframes rmap-cash-pulse` — `box-shadow` từ `0 0 0 0 rgba(245,158,11,0.55)` → `0 0 0 7px transparent`.
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.css`
+- **Thêm** `.admin-serving-card-cash` — viền top amber `#f59e0b`, nền gradient vàng nhạt, ring `1.5px rgba(245,158,11,0.35)`.
+- **Thêm** `.admin-serving-card-cash:not(.expanded):hover` — ring cam đậm hơn.
+- **Thêm** `.admin-res-legend i.cash` — chấm amber + animation `rmap-cash-pulse`.
+
+---
+
+## [2026-06-08 #37] – Admin Orders: Thêm cột Phương thức TT + Thời gian TT, Sort theo createdAt
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/domain/entities/OrderEntity.java`
+- **Thêm field `createdAt`** (`LocalDateTime`, `@CreationTimestamp`, `updatable=false`) — tự động populate khi insert; `ddl-auto=update` thêm cột `created_at` vào DB.
+- **Thêm import:** `org.hibernate.annotations.CreationTimestamp`, `java.time.LocalDateTime`.
+
+#### `restaurant/src/main/java/com/project/restaurant/domain/dto/OrderDto.java`
+- **Thêm field `createdAt`** (`LocalDateTime`) — expose thời gian tạo đơn ra API.
+- **Thêm field `paymentMethod`** (`PaymentMethod`) — convenience field từ transaction gần nhất, tránh FE phải tự parse `transactions` list.
+- **Thêm field `paymentTime`** (`LocalDateTime`) — thời gian thanh toán từ transaction SUCCESS gần nhất.
+- **Thêm import:** `PaymentMethod`, `java.time.LocalDateTime`.
+
+#### `restaurant/src/main/java/com/project/restaurant/repositories/TransactionRepository.java`
+- **Thêm `findByOrder_OrderIdIn(List<UUID> orderIds)`** — batch fetch tất cả giao dịch cho nhiều order cùng lúc (1 query), tránh N+1 trong list endpoint.
+
+#### `restaurant/src/main/java/com/project/restaurant/repositories/OrderRepository.java`
+- *(Sort thay đổi qua service, không sửa trực tiếp file này.)* — Xem `OrderServiceImpl`.
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/OrderServiceImpl.java`
+- **Đổi sort** trong `searchOrders` từ `Sort.by(DESC, "orderId")` sang `Sort.by(Sort.Order.desc("createdAt").nullsLast())` — đơn mới nhất lên đầu; NULL (đơn cũ trước khi thêm cột) xuống cuối.
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/OrderController.java`
+- **Inject `TransactionRepository`** qua constructor.
+- **Thêm import:** `TransactionEntity`, `TransactionStatus`, `TransactionRepository`, `Collectors`.
+- **Cập nhật `listOrders`:**
+  - Fetch `entityPage` trước, lấy list `orderIds` từ page hiện tại.
+  - **Batch fetch transactions** `transactionRepository.findByOrder_OrderIdIn(orderIds)` — 1 query cho toàn bộ page.
+  - **Build map `latestTxByOrder`:** Ưu tiên transaction `SUCCESS`; nếu cùng status thì lấy `paymentTime` muộn nhất.
+  - **Map DTO:** Gán `createdAt`, `paymentMethod`, `paymentTime` từ transaction tương ứng vào từng `OrderDto`.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminOrderManagement.jsx`
+- **Thêm cột "Phương thức"** (sau "Tổng tiền"): hiển thị `💜 MoMo` (nền tím nhạt) hoặc `💵 Tiền mặt` (nền xanh nhạt); `—` nếu chưa có.
+- **Thêm cột "Thời gian TT"** (trước "Thao tác"): hiển thị `order.paymentTime` qua `formatDate()`; `—` nếu chưa thanh toán.
+- **Tăng `minWidth` bảng** từ 950px lên 1150px; điều chỉnh lại `width` từng cột.
+
+---
+
+## [2026-06-08 #36] – Admin: Fix phân trang đơn hàng + Bỏ highlight "Đang chọn" site bàn ăn
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminOrderManagement.jsx`
+- **Fix lỗi phân trang:** Dòng `"Hiển thị X–Y / Z đơn"` dùng `filteredOrders.length` (= số đơn trên trang, luôn ≤ 10) thay vì tổng số thực. Sửa thành `totalElements` (giá trị từ BE `Page.totalElements`).
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Bỏ hoàn toàn highlight "Đang chọn"** trên sơ đồ bàn ăn admin:
+  - `AdminFloorSeat`: xóa `isSelected ? 'Đang chọn' :` khỏi logic label; xóa `${isSelected ? ' rmap-seat-selected' : ''}` khỏi `className`.
+  - VIP left cells: xóa `${isSelected ? ' rmap-left-cell-selected' : ''}`, truyền `isSelected={false}` cứng.
+  - VIP small bordered cells: xóa `${isSelected ? ' rmap-bordered-cell-selected' : ''}`, truyền `isSelected={false}` cứng.
+  - Main rows: xóa tính toán `isSelected`, truyền `isSelected={false}` cứng.
+  - **Xóa mục legend** `<span><i className="selected" /> Đang chọn</span>`.
+  - **Click bàn vẫn mở `AdminTableDetailModal`** bình thường — chỉ bỏ visual highlight, không ảnh hưởng chức năng.
+
+---
+
+## [2026-06-08 #35] – Fix: TABLE_IS_OCCUPIED sai khi tạo đơn hàng sau khi `occupy()`
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/repositories/OrderRepository.java`
+- **Thêm `existsByOrderTables_Table_TableIdAndOrderStatusIn(UUID tableId, List<OrderStatus> statuses)`** — kiểm tra bàn có order đang active (PENDING/PREPARE/AWAITING_PAYMENT) không, thay thế cho việc check `tableStatus == OCCUPIED`.
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/OrderServiceImpl.java`
+- **Fix check TABLE_IS_OCCUPIED trong `createOrder`:** Thay `tableEntity.getTableStatus() == TableStatus.OCCUPIED` bằng `orderRepository.existsByOrderTables_Table_TableIdAndOrderStatusIn(tableId, activeStatuses)`.
+- **Root cause:** `api.tables.occupy()` được gọi khi user đăng nhập vào `/table/:tableName` → set bàn thành `OCCUPIED` ngay lập tức; sau đó khi tạo đơn, BE check `OCCUPIED` → throw `TABLE_IS_OCCUPIED`. Fix check đơn active thực sự thay vì check status bàn để tránh false positive.
+
+---
+
+## [2026-06-08 #34] – Hotfix: `table_xxx` bị block sai khi F5 sau khi occupy
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Thêm `currentUserRef`** (`useRef`) để truyền `currentUser` vào `loadReservationAndTable` mà không cần thêm vào `useCallback` deps (tránh vòng lặp effect).
+- **Thêm effect đồng bộ ref:** `useEffect(() => { currentUserRef.current = currentUser; }, [currentUser])` — chạy trước effect load, đảm bảo ref luôn có giá trị mới nhất.
+- **Fix `tableOccupiedByOther`:** Thêm guard `!isOwnTableAccount` vào điều kiện check. `isOwnTableAccount = (currentUserRef.current === \`table_${tableName}\`)` — tài khoản bàn mặc định (`table_N-04` vào `/table/N-04`) **không bao giờ** bị chặn bởi overlay "Bàn đang có khách", kể cả khi `tableStatus = OCCUPIED` do chính họ để lại từ lần đăng nhập trước (F5 / reload tab).
+- **Root cause:** Khi F5, JWT vẫn còn → tự đăng nhập lại → `loadReservationAndTable` fetch bàn lấy `found.tableStatus = OCCUPIED` (do `occupy()` gọi lần trước) → không tìm thấy order → cũ check `OCCUPIED && !order` bắn sai overlay. Fix thêm điều kiện `&& !isOwnTableAccount`.
+
+---
+
+## [2026-06-08 #33] – UX: Ẩn dropdown Navbar cho tài khoản bàn, Theo dõi trạng thái bàn theo login, Tích hợp xác nhận thu tiền vào card "Đang phục vụ"
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/services/TableService.java`
+- **Thêm** `TableEntity markOccupied(UUID tableId)` vào interface.
+- **Thêm** `TableEntity releaseTable(UUID tableId)` vào interface.
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/TableServiceImpl.java`
+- **Thêm import** `TableStatus`.
+- **Implement `markOccupied`:** Set `tableStatus = OCCUPIED` rồi save — dùng khi user đăng nhập vào trang bàn.
+- **Implement `releaseTable`:** Set `tableStatus = AVAILABLE` rồi save — dùng khi user đăng xuất mà chưa tạo đơn.
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/TableController.java`
+- **Thêm `POST /tables/{tableId}/occupy`** (`@PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")`): Gọi `tableService.markOccupied()` — cho phép khách tự đánh dấu bàn đang có người ngay khi đăng nhập.
+- **Thêm `POST /tables/{tableId}/release`** (`@PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")`): Gọi `tableService.releaseTable()` — khách đăng xuất mà chưa có đơn thì trả bàn về `AVAILABLE`.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/apiService.js`
+- **Thêm `api.tables.occupy(tableId)`** → `POST /tables/{tableId}/occupy`.
+- **Thêm `api.tables.release(tableId)`** → `POST /tables/{tableId}/release`.
+
+#### `test_anti/src/components/Navbar.jsx`
+- **Thêm prop `disableDropdown` (default `false`):** Khi `true`, nút user không phản hồi click (`cursor: default`), không mở dropdown, không hiển thị mũi tên chevron — dùng cho tài khoản bàn mặc định ở trang gọi món.
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Truyền `disableDropdown={!!currentUser?.startsWith('table_')}`** vào `<Navbar>` — tài khoản bàn mặc định không mở được menu chức năng (Trang cá nhân / Đăng xuất).
+- **Gọi `api.tables.occupy(found.tableId)`** (fire-and-forget) ngay sau khi tìm thấy bàn trong `loadReservationAndTable` — bàn chuyển `OCCUPIED` để admin thấy ngay khi có người đăng nhập vào site bàn, dù chưa tạo đơn.
+- **`handleLogout` chuyển thành `async`:** Trước khi đăng xuất, nếu `targetTable` tồn tại và `!order` (chưa tạo đơn), gọi `api.tables.release(targetTable.tableId)` để trả bàn về `AVAILABLE`.
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Thêm state:** `expandedServingKey`, `expandedOrder`, `expandedOrderLoading`, `expandedServingInfoRef`.
+- **Thêm `handleServingCardClick(key, tableNames, reservationId)`:** Click card trong "Đang phục vụ" → toggle expand. Khi expand: ưu tiên tìm PREPARE order khớp bàn trong `prepareOrders`; fallback fetch qua `api.orders.getByReservation(reservationId)` lấy PENDING/PREPARE/AWAITING_PAYMENT order đầu tiên; kết quả lưu vào `expandedOrder`.
+- **Cập nhật `handleConfirmCash(orderId, servingKey)`:** Sau khi xác nhận thu tiền thành công, đóng card đang expand và refresh dữ liệu.
+- **Xóa section "Yêu cầu thanh toán tiền mặt"** riêng lẻ (bỏ toàn bộ `<section className="admin-cash-section">` và card `admin-cash-card`).
+- **Tích hợp xác nhận thu tiền vào card "Đang phục vụ":**
+  - Card có biểu tượng **💵** khi phát hiện PREPARE order cho bàn đó (từ `prepareOrders`).
+  - Click card → expand inline panel hiển thị: `StatusBadge` trạng thái order, danh sách món (tên × số lượng · giá), tổng tiền; nếu `orderStatus === 'PREPARE'` → nút **"✓ Xác nhận thu tiền"** trực tiếp trong card.
+  - Nút **"Xem chi tiết bàn"** trong panel expand → vẫn mở `AdminTableDetailModal` như cũ.
+  - Click lại card → đóng panel.
+  - Áp dụng cho cả **reservation-based cards** (dùng `reservationId` làm key) và **walk-in cards** (dùng `tableId` làm key).
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.css`
+- **Thêm** `.admin-serving-card-expanded` — viền xanh `#16a34a`, background `#f0fdf4`, tắt transform hover.
+- **Thêm** `.admin-serving-cash-badge` — icon 💵 nhỏ trên card.
+- **Thêm** `.admin-serving-order-panel` — container inline mở ra bên dưới card khi expand; border-top dashed xanh.
+- **Thêm** `.admin-serving-order-header`, `.admin-serving-order-price` — header order với badge + giá.
+- **Thêm** `.admin-serving-order-items`, `.admin-serving-order-item-row`, `.admin-serving-order-item-name/qty/price` — danh sách món trong panel expand.
+- **Thêm** `.admin-serving-order-loading`, `.admin-res-spinner-sm` — spinner nhỏ khi đang fetch order.
+- **Thêm** `.admin-serving-no-order` — thông báo "Chưa có đơn hàng".
+- **Thêm** `.admin-serving-detail-btn` — nút "Xem chi tiết bàn" bên dưới panel expand.
+
+---
+
+## [2026-06-08 #32] – UX: Xác nhận giỏ hàng, Khóa bàn, Bỏ "Bắt đầu nấu", Luồng tiền mặt 2 bước, Đổi tên "Bàn Ăn"
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/components/Cart.jsx`
+- **Thêm** bước xác nhận trước khi đặt món: nút "Tạo đơn hàng" / "Thêm vào đơn" giờ hiển thị dialog **"Xác nhận đặt món?"** ngay trong giỏ hàng; chỉ gọi `onOrder` (tạo đơn + chuyển sang tab Thông tin bàn) khi nhấn "Đồng ý".
+
+#### `test_anti/src/components/Cart.css`
+- **Thêm** styles: `.cart-confirm-box`, `.cart-confirm-text`, `.cart-confirm-actions`, `.cart-confirm-yes`, `.cart-confirm-no`.
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Khóa bàn đang có khách (walk-in):** Sau khi đăng nhập, nếu bàn có `tableStatus = OCCUPIED` nhưng không tìm thấy order nào thuộc user hiện tại → set `tableOccupiedByOther = true` → hiển thị overlay `🔒 Bàn đang có khách`, buộc đăng xuất. Tài khoản bàn mặc định (`table_<tên bàn>`) không bị ảnh hưởng vì `getMy()` tìm thấy order của chính nó.
+- **Bỏ nút "Bắt đầu nấu":** Trạng thái `PENDING` giờ hiển thị bộ chọn phương thức thanh toán (Tiền mặt / MoMo) trực tiếp thay vì nút "▶ Bắt đầu nấu".
+- **Thêm `handlePay(method)`:** Handler hợp nhất cho cả `PENDING` và `PREPARE`. Nếu order đang `PENDING`, tự động gọi `changeStatus('PREPARE')` trước, sau đó:
+  - `CASH` → set `cashRequested = true` (lưu vào `localStorage`), hiển thị thông báo chờ nhân viên; **không** gọi endpoint checkout ngay.
+  - `MOMO` → gọi `checkoutV2('MOMO')` hoặc `initiate` (tuỳ kill-switch), lấy `payUrl`.
+- **Thêm trạng thái `cashRequested`:** Khi `cashRequested = true` và order `PREPARE`, hiển thị card `🔔 Nhân viên sẽ tới tính tiền` với nút "↺ Kiểm tra trạng thái" thay cho các nút thanh toán. Flag được persist trong `localStorage` (key `cashReq_<orderId>`) và tự xóa khi order chuyển sang `PAID`.
+- **Thêm `tableOccupiedByOther` state** và reset trong `handleLogout` / `handleReset`.
+- **`loadOpenOrderForTable`** giờ trả về order tìm được (hoặc `null`) để `loadReservationAndTable` có thể phát hiện bàn bị chiếm.
+
+#### `test_anti/src/pages/TestTablePage.css`
+- **Thêm** styles: `.tt-cash-waiting`, `.tt-cash-waiting-icon`, `.tt-cash-waiting-title`, `.tt-cash-waiting-sub`.
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Đổi tên tiêu đề** từ "Quản lý đặt bàn" thành **"Bàn Ăn"**; cập nhật subtitle.
+- **Thêm state `prepareOrders`** và `cashConfirmLoading`.
+- **Thêm `fetchPrepareOrders`:** Gọi `api.orders.getAll(0, 200, 'PREPARE')` để lấy danh sách order đang chờ thanh toán tiền mặt.
+- **`fetchReservations`** giờ gọi thêm `fetchPrepareOrders` sau mỗi lần refresh.
+- **Polling 15 giây** (`setInterval`) riêng cho PREPARE orders để phát hiện yêu cầu thanh toán tiền mặt mới gần real-time.
+- **Thêm `handleConfirmCash(orderId)`:** Gọi `api.checkoutV2.checkout(orderId, 'CASH')` → đánh dấu PAID, giải phóng bàn, hoàn thành reservation; sau đó refresh toàn bộ dữ liệu.
+- **Thêm section "Yêu cầu thanh toán tiền mặt"** (hiển thị khi có order PREPARE): Mỗi card hiển thị tên bàn, tổng tiền, username và nút **"✓ Xác nhận thu tiền"**. Xuất hiện phía trên sơ đồ mặt bằng.
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.css`
+- **Thêm** styles: `.admin-cash-section`, `.admin-cash-card`, `.admin-cash-card-top`, `.admin-cash-table-badge`, `.admin-cash-amount`, `.admin-cash-user`, `.admin-cash-confirm-btn`.
+
+#### `test_anti/src/pages/AdminPage/AdminShell.jsx`
+- **Đổi tên** nav link "Đặt bàn" → **"Bàn Ăn"**.
+
+---
+
+## [2026-06-08 #31] – Admin: Tự do đổi trạng thái Reservation + Xóa Reservation
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/services/ReservationService.java`
+- **Thêm** method `void deleteReservation(UUID reservationId)` vào interface.
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/ReservationServiceImpl.java`
+- **Thêm** `OrderRepository` injection (cần để null FK trước khi xóa).
+- **Admin bypass trong `changeStatus`:** Thêm nhánh `isAdmin` phía trên state machine của customer. Admin có thể chuyển sang **bất kỳ** trạng thái nào với side-effects phù hợp:
+  - `→ CONFIRMED`: chỉ set status.
+  - `→ ARRIVED`: set tất cả bàn trong reservation → `OCCUPIED`.
+  - `→ CANCELLED`: nếu đang `ARRIVED` → free bàn về `AVAILABLE`; nếu chưa phải terminal → reset `user.validToReserve = true`.
+  - `→ COMPLETED`: free bàn, set `checkOutTime`, reset `validToReserve = true`.
+  - `→ NO_SHOW`: free bàn, reset `validToReserve = true`.
+  - `→ PENDING` (rollback): chỉ set status.
+- **Thêm** `deleteReservation(UUID)` (`@PreAuthorize("hasRole('ADMIN'")`):
+  1. Nếu `ARRIVED`: free bàn → `AVAILABLE`.
+  2. Nếu chưa terminal: reset `user.validToReserve = true`.
+  3. Null `reservation_id` trong tất cả order liên kết (tránh FK constraint).
+  4. Xóa vĩnh viễn — cascade tự xóa `reservation_table`.
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/ReservationController.java`
+- **Thêm** `DELETE /reservations/{reservationId}` (`@PreAuthorize("hasRole('ADMIN')")`).
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/apiService.js`
+- **Thêm** `api.reservations.delete(id)` → `DELETE /reservations/{id}`.
+
+---
+
+## [2026-06-08 #30] – Admin: Tự do đổi trạng thái Order + Xóa Order
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/services/OrderService.java`
+- **Thêm** method `void deleteOrder(UUID orderId)` vào interface.
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/OrderServiceImpl.java`
+- **Admin bypass trong `changeStatus`:** Thêm nhánh `isAdmin` (đọc từ `SecurityContextHolder`) phía trên state machine của customer. Admin có thể chuyển sang bất kỳ trạng thái nào:
+  - `→ PAID`: gọi `handlePaid` (chỉ khi chưa PAID) — giải phóng bàn, hoàn thành reservation, reset `validToOrder`.
+  - `→ CANCELLED`: gọi `handleCancelled` (chỉ khi chưa PAID/CANCELLED) để hoàn nguyên ingredients và free bàn; skip nếu order đã PAID (tránh over-return nguyên liệu).
+  - Các trạng thái khác (`PENDING`, `PREPARE`, ...): set trực tiếp không có side-effect.
+- **Thêm** `deleteOrder(UUID)` (`@PreAuthorize("hasRole('ADMIN')")`):
+  1. Nếu order đang active (`PENDING/PREPARE/AWAITING_PAYMENT`): hoàn nguyên ingredients, free bàn, reset `validToOrder = true` (bỏ qua tài khoản `table_*`).
+  2. Nếu đã terminal (`PAID/CANCELLED`): xóa trực tiếp.
+  3. `orderRepository.delete(order)` — cascade xóa `order_items`, `order_table`, `transactions`.
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/OrderController.java`
+- **Thêm** `DELETE /orders/{orderId}` (`@PreAuthorize("hasRole('ADMIN')")`).
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/apiService.js`
+- **Thêm** `api.orders.delete(id)` → `DELETE /orders/{id}`.
+
+---
+
+## [2026-06-08 #29] – Multi-table: Nhận diện bàn cùng lịch đặt + Thanh toán gộp
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/domain/dto/request/BulkCheckoutRequest.java`
+- **Mới:** DTO `{ List<UUID> orderIds, String paymentMethod }` cho endpoint thanh toán gộp.
+
+#### `restaurant/src/main/java/com/project/restaurant/services/OrderService.java`
+- **Thêm** `Map<String, Object> bulkCheckout(List<UUID> orderIds)` vào interface.
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/OrderServiceImpl.java`
+- **Thêm** `bulkCheckout(List<UUID>)`: validate tất cả order đang ở `PREPARE`, gọi `handlePaid` tuần tự cho từng order (order đầu trigger reservation → `COMPLETED` + free toàn bộ bàn; các order sau skip bước reservation), trả về `{ paidCount, totalAmount, message }`.
+
+#### `restaurant/src/main/java/com/project/restaurant/controller/OrderController.java`
+- **Thêm** `POST /orders/bulk-checkout` (`ADMIN` / `CUSTOMER`): nhận `BulkCheckoutRequest`, gọi `orderService.bulkCheckout`.
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/services/apiService.js`
+- **Thêm** `api.orders.bulkCheckout(orderIds)` → `POST /orders/bulk-checkout`.
+
+#### `test_anti/src/pages/TestTablePage.jsx`
+- **Nhận diện bàn cùng reservation:** Sau khi tìm thấy reservation `ARRIVED`, gọi thêm `api.orders.getByReservation(reservationId)` để load toàn bộ order trong cùng lịch đặt.
+- **`siblingOrders`:** Computed state lọc các order active (`PENDING/PREPARE/AWAITING_PAYMENT`) thuộc bàn khác trong cùng reservation.
+- **`allActiveOrders` / `combinedTotal`:** Gộp order của bàn hiện tại + sibling; tính tổng tiền tất cả bàn.
+- **`canBulkCheckout`:** `true` khi multi-table và tất cả order đều `PREPARE`.
+- **Panel "Món đã đặt" (cột trái):**
+  - 1 bàn: giữ nguyên layout cũ.
+  - Nhiều bàn: hiển thị breakdown từng bàn (header bàn + badge trạng thái, danh sách món, tạm tính, phụ phí, tổng bàn) với dòng **TỔNG TẤT CẢ** cuối cùng.
+- **Panel "Thanh toán" (cột phải):**
+  - Hiển thị tổng gộp thay vì tổng đơn khi multi-table.
+  - Thêm block `.tt-sibling-status` liệt kê trạng thái các bàn còn lại.
+  - Khi `canBulkCheckout`: nút **"Thanh toán tất cả N bàn (Tiền mặt)"** gọi `handleBulkCheckout`.
+  - Khi multi-table nhưng chưa đủ điều kiện: hiện note cảnh báo + vẫn cho thanh toán đơn lẻ bàn hiện tại.
+- **Thông tin đặt bàn:** Cột "Bàn" hiển thị toàn bộ bàn trong reservation (`S-04, S-05`) thay vì chỉ tên bàn hiện tại.
+- **`handleRefreshOrder`:** Cũng refresh `allReservationOrders` nếu có `reservationId`.
+
+#### `test_anti/src/pages/TestTablePage.css`
+- **Thêm** `.tt-item-grand-total` — dòng TỔNG TẤT CẢ nền xanh đậm, font đậm.
+- **Thêm** `.tt-multitable-header` — header phân cách từng bàn trong breakdown (viền trái xanh).
+- **Thêm** `.tt-sibling-status`, `.tt-sibling-row` — block trạng thái các bàn anh em trong card thanh toán.
+
+---
+
+## [2026-06-08 #28] – Admin: Xem khách đang ngồi theo thời gian thực; User: Panel lịch đặt bàn trên trang Đặt Bàn
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Thêm section "Đang phục vụ":** Hiển thị toàn bộ bàn đang có khách ngay trên đầu trang, phân loại thành hai nhóm:
+  - **Có reservation ARRIVED** — hiện tên khách, SĐT, giờ vào, số người, ghi chú từ trường `note`, thời gian đã ngồi (tính bằng `getElapsedTime()`).
+  - **Bàn OCCUPIED không có reservation** — hiện nhãn "Khách trực tiếp" (walk-in), không có thông tin cá nhân.
+- Badge bàn đổi màu theo loại (xanh đậm/xanh nhạt/vàng); dot xanh nhấp nháy ("live") để phân biệt đây là view thời gian thực.
+- Click vào card bất kỳ → mở `AdminTableDetailModal` của bàn tương ứng.
+- **Thêm** helper `getElapsedTime(startStr)` — tính thời gian đã qua kể từ `startTime` ("45 phút", "1g 20ph").
+- **Thêm** computed `arrivedReservations`, `arrivedTableIds`, `occupiedWithoutRsv` từ dữ liệu đã có, không cần thêm API call.
+
+#### `test_anti/src/pages/AdminPage/AdminReservationManagement.css`
+- **Thêm** block CSS `.admin-serving-*` cho toàn bộ section "Đang phục vụ": grid card layout, badge bàn, chip thời gian, animation dot nhấp nháy.
+
+#### `test_anti/src/pages/ReservationPage.jsx`
+- **Bộ lọc Ngày & Giờ:** Thêm filter bar ngay trong `floor-map`, cho phép chọn ngày (hôm nay đến +7 ngày) và giờ (08:00–22:00, bước 30 phút). Khi thay đổi, hệ thống fetch song song reservation của 20 bàn cho ngày được chọn rồi tính lại trạng thái từng bàn theo khung giờ đó (kiểm tra overlap 2 giờ).
+- **Ràng buộc cùng loại bàn:** Khi chọn nhiều bàn, chỉ được chọn bàn cùng loại (N / S / V). Bàn khác loại bị mờ (opacity thấp), click vào sẽ hiện toast cảnh báo đỏ 2.8 giây, không thêm vào selection.
+- **Panel lịch đặt bàn (sidebar phải):** Layout đổi từ full-width sang 2 cột (floor map + sidebar 300 px). Sidebar hiển thị danh sách reservation sắp tới của user (24h qua đến tương lai), tự refresh sau khi đặt/hủy. Có nút hủy (chỉ hiện khi trạng thái `PENDING`), link "Xem tất cả →" đến `/profile`. Nếu chưa đăng nhập → thông báo mời đăng nhập.
+- **Truyền ngày/giờ filter sang modal:** Khi mở `TableBookingModal`, truyền thêm `initialDate` và `initialTime` từ filter bar để modal mở ra đã điền sẵn ngày/giờ.
+- Thay đổi tên filter date/time → reset `selectedTables` và xóa `typeError`.
+
+#### `test_anti/src/pages/ReservationPage.css`
+- **Thêm** `.res-user-panel`, `.res-rsv-*`, `.res-panel-*` — CSS cho toàn bộ sidebar lịch đặt bàn của user.
+- **Thêm** `.res-filter-bar`, `.res-filter-input`, `.res-filter-spinner` — filter bar ngày/giờ.
+- **Thêm** `.rmap-seat-dimmed`, `.rmap-bordered-cell-dimmed` — bàn mờ khi không đúng loại.
+- **Thêm** `.rmap-type-toast` — toast cảnh báo chọn sai loại bàn.
+- Sửa `.res-body` thành 2-column grid (`1fr 300px`); `.res-sidebar` dùng `position: sticky`.
+- Responsive `≤ 900px`: sidebar xuống dưới, layout trở về 1 cột.
+
+#### `test_anti/src/components/TableBookingModal.jsx`
+- **Thêm props `initialDate`, `initialTime`:** Khởi tạo state `date` và `time` từ giá trị truyền vào (thay vì luôn mặc định là hôm nay / slot tiếp theo).
+- **Thêm `skipTimeReset` ref:** Tránh `useEffect` reset lại `time` khi `date` không thay đổi và `initialTime` đã được truyền vào.
+
+---
+
+## [2026-06-08 #26] – Hoàn thiện UI/UX Đặt Bàn và Fix logic Hủy Bàn
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/components/TableBookingModal.jsx` & `TableBookingModal.css`
+- **Fix (1.4) Giới hạn ngày đặt:** Xóa class CSS dạng tooltip cũ gây nhiễu, thay thế bằng class `.tbm-date-simple-hint` hiển thị dưới dạng dòng chú thích văn bản đơn giản ("Chỉ đặt được trong vòng 7 ngày tới") tĩnh bên dưới ô chọn ngày.
+- **Cập nhật giờ mở cửa:** Cập nhật lại khung giờ cho phép chọn đặt bàn từ `08:00` đến `22:00` (Thay cho 10:00 - 23:00 cũ) để phản ánh đúng thực tế của nhà hàng.
+- **Fix (1.5) Giao diện chọn số lượng khách:** Loại bỏ 2 nút (+)/(-) rườm rà. Triển khai thanh trượt kéo (Range Slider `input type="range"`) cho phép chọn nhanh số lượng khách từ 1 đến tổng sức chứa của các bàn đã chọn.
+
+### Backend (`restaurant/`)
+
+#### `restaurant/src/main/java/com/project/restaurant/services/impl/ReservationServiceImpl.java`
+- **Logic Hủy Bàn (handleCancelled):** Thay đổi logic kiểm tra thời gian hủy bàn từ việc so sánh `reservedDate` (thời gian tạo đơn) sang `startTime` (thời gian nhận bàn). Khách hàng không được hủy lịch nếu thời điểm hiện tại chỉ còn cách giờ nhận bàn **dưới 2 tiếng**.
+- **Phân quyền Admin:** Thêm kiểm tra `SecurityContextHolder`. Nếu người thao tác có quyền `ADMIN`, hệ thống sẽ bypass luật kiểm tra 2 tiếng và cho phép Admin hủy mọi lịch đặt bàn.
+
+#### `restaurant/src/main/java/com/project/restaurant/exception/ErrorCode.java`
+- **Việt hóa Error Message:** Đổi thông báo lỗi `RESERVATION_CANNOT_CANCEL` sang tiếng Việt ("Chỉ được huỷ bàn trước 2 tiếng so với giờ nhận bàn.") để hiển thị cảnh báo rõ ràng hơn cho người dùng trên UI.
+
+#### `restaurant/src/test/java/com/project/restaurant/unit/service/ReservationServiceImplTest.java`
+- Cập nhật lại Unit Test cho phần huỷ đặt bàn (`changeStatus_cancelPending_withinTimeLimit_succeeds` & `changeStatus_cancelPending_afterTwoHours_throwsCannotCancel`) sử dụng `startTime` thay vì `reservedDate`.
+- Mock `SecurityContextHolder` trong test để đảm bảo bypass được logic phân quyền Admin.
+- Fix các test bị lỗi do logic nghiệp vụ cũ thay đổi (ví dụ mock thêm `getReservationTables()`).
+
+---
+
+## [2026-06-08 #25] – Fix UI/UX luồng Đặt Bàn (ReservationPage + TableBookingModal)
+
+### Frontend (`test_anti/`)
+
+#### `test_anti/src/pages/ReservationPage.jsx` & `ReservationPage.css`
+- **Fix (1.1) Sơ đồ bàn phản ánh đúng thực tế:** `mapTable()` giờ map chính xác trạng thái `OCCUPIED` → đỏ, `RESERVED` → xám xanh, `AVAILABLE` → xanh lá. Các bàn bận/đã đặt được vô hiệu hóa click (thêm CSS `cursor: not-allowed`). Trước đây mọi trạng thái đều bị gộp thành `available`.
+- **Fix (1.5) Chọn nhiều bàn (Multi-select):** Hỗ trợ chọn/bỏ chọn nhiều bàn cùng lúc qua state `selectedTables`. Thêm floating bar (thanh nổi) ở dưới để hiển thị tóm tắt số bàn đang chọn và nút Xác nhận.
+- **Cập nhật Legend:** Đổi nhãn trong bảng chú giải cho khớp màu với thực tế (Còn trống, Đang dùng, Đã đặt, Đã chọn).
+
+#### `test_anti/src/components/TableBookingModal.jsx` & `TableBookingModal.css`
+- **Fix (1.2) Giới hạn Timeline:** Chỉ hiển thị khung giờ hoạt động (10:00 - 23:00). Khôi phục lại bộ lọc thời gian để không cho phép đặt các khung giờ đã trôi qua trong ngày hôm nay. Nếu đã hết giờ hoạt động trong ngày, tự động chặn form và báo lỗi.
+- **Fix (1.3) Tự động điền (Autofill):** Gọi `api.users.getMyInfo()` khi mount component để tự điền tên và số điện thoại của người dùng vào form đặt bàn. Có text "Đang tải..." trong lúc gọi API.
+- **Fix (1.4) Giới hạn ngày đặt:** Thêm dòng tooltip "Chỉ đặt được trong vòng 7 ngày tới" ngay dưới input ngày để người dùng không bị bối rối.
+- **Fix (1.6) Nâng cấp màn hình thành công:** Cải thiện UI màn hình khi đặt bàn thành công. Thêm hướng dẫn 3 bước cho khách (đến đúng giờ để giữ bàn trong 30 phút, quét QR tại bàn, xem lịch sử đặt) và thêm nút "Xem lịch đặt bàn" điều hướng thẳng về trang Hồ sơ.
+- **Hỗ trợ tạo lịch đặt nhiều bàn:** Modal giờ nhận một mảng `tables[]` và hiển thị tổng số ghế. Payload gửi lên backend được map thành danh sách `reservationTables`. Xử lý check xung đột (`hasConflict`) đồng thời cho tất cả các bàn đã chọn.
+
+---
+
 ## [2026-06-07 #24] – Fix Admin Giao dịch: cột Người dùng, search, tooltip UUID
 
 ### Backend (`restaurant/`)

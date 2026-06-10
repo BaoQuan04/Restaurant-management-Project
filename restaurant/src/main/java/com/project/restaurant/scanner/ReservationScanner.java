@@ -1,10 +1,8 @@
 package com.project.restaurant.scanner;
 
 import com.project.restaurant.domain.entities.ReservationEntity;
-import com.project.restaurant.domain.entities.UserEntity;
 import com.project.restaurant.domain.enumEntity.ReservationStatus;
 import com.project.restaurant.repositories.ReservationRepository;
-import com.project.restaurant.repositories.UserRepository;
 import com.project.restaurant.services.ReservationService;
 import jakarta.transaction.Transactional;
 import lombok.AccessLevel;
@@ -21,7 +19,6 @@ import java.util.List;
 @FieldDefaults(makeFinal = true, level = AccessLevel.PRIVATE)
 public class ReservationScanner {
 
-    UserRepository userRepository;
     ReservationRepository reservationRepository;
     ReservationService reservationService;
 
@@ -37,13 +34,10 @@ public class ReservationScanner {
         if(!latedReservation.isEmpty()){
             for(ReservationEntity reservation : latedReservation){
                 reservation.setReservationStatus(ReservationStatus.NO_SHOW);
+                // [FIX EDGE-4] freeTable() already sets validToReserve = true on the user
+                // and saves the tables. Removed the duplicate userRepository.save() that
+                // was operating on a potentially detached proxy entity from reservation.getUser().
                 reservationService.freeTable(reservation);
-
-                UserEntity user = reservation.getUser();
-                if(user != null){
-                    user.setValidToReserve(true);
-                    userRepository.save(user);
-                }
             }
         }
 

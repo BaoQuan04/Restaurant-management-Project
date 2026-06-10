@@ -115,8 +115,13 @@ public class PaymentController {
             UUID originalOrderId = UUID.fromString(uuidPart);
 
             OrderEntity order = orderService.findOne(originalOrderId);
-            String tableName = order.getOrderTables().get(0).getTable().getTableName();
-            redirectUrl = frontendUrl + "/table/" + tableName;
+            // [FIX EDGE-5] Guard against empty orderTables to prevent IndexOutOfBoundsException
+            if (order.getOrderTables() != null && !order.getOrderTables().isEmpty()) {
+                String tableName = order.getOrderTables().get(0).getTable().getTableName();
+                redirectUrl = frontendUrl + "/table/" + tableName;
+            } else {
+                log.warn("MoMo return: order {} has no associated tables, redirecting to home.", originalOrderId);
+            }
         } catch (Exception e) {
             log.warn("Cannot resolve tableName from momoOrderId '{}', redirecting to home: {}", orderId, e.getMessage());
         }

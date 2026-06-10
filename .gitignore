@@ -1,3 +1,5 @@
+.claude/*
+
 restaurant/*
 !restaurant/src/
 !restaurant/src/**

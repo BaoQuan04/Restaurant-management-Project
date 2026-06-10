@@ -7,6 +7,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.util.List;
 import java.util.UUID;
@@ -16,7 +18,11 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 @Entity
-@Table(name = "categories")
+@Table(name = "categories", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_category_name_is_deleted", columnNames = {"name", "is_deleted"})
+})
+@SQLDelete(sql = "UPDATE categories SET is_deleted = extract(epoch from now()) * 1000 WHERE category_id = ?")
+@SQLRestriction("is_deleted = 0")
 public class CategoryEntity {
 
     @Id
@@ -24,7 +30,7 @@ public class CategoryEntity {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID categoryId;
 
-    @Column(name = "name", nullable = false, unique = true)
+    @Column(name = "name", nullable = false)
     private String name;
 
     @Enumerated(EnumType.STRING)
@@ -34,6 +40,10 @@ public class CategoryEntity {
     @OneToMany(mappedBy = "category")
     @JsonBackReference
     private List<ProductEntity> products;
+
+    @Builder.Default
+    @Column(name = "is_deleted", nullable = false, columnDefinition = "bigint default 0")
+    private Long isDeleted = 0L;
 
 }
 

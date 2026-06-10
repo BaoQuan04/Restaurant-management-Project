@@ -48,14 +48,30 @@ public interface ReservationRepository extends JpaRepository<ReservationEntity, 
 
         @Query("SELECT DISTINCT r FROM ReservationEntity r " +
                 "JOIN r.reservationTables rt " +
+                "WHERE rt.table.tableName = :tableName " +
+                "AND r.reservationStatus = com.project.restaurant.domain.enumEntity.ReservationStatus.ARRIVED")
+        java.util.Optional<ReservationEntity> findArrivedByTableName(
+                @Param("tableName") String tableName);
+
+        @Query("SELECT DISTINCT r FROM ReservationEntity r " +
+                "JOIN r.reservationTables rt " +
                 "WHERE rt.table.tableId IN :tableIds " +
                 "AND r.reservationStatus = :status")
         List<ReservationEntity> findByTableIdsAndStatus(
                 @Param("tableIds") List<UUID> tableIds,
                 @Param("status") ReservationStatus status);
 
-        @Query("SELECT r FROM ReservationEntity r WHERE r.user.userName = :userName")
+        @Query("SELECT r FROM ReservationEntity r " +
+                "WHERE r.user.userName = :userName " +
+                "AND (:status IS NULL OR r.reservationStatus = :status) " +
+                "AND (:useFrom = false OR r.startTime >= :fromDate) " +
+                "AND (:useTo   = false OR r.startTime <= :toDate)")
         Page<ReservationEntity> findByUserNamePaged(
                 @Param("userName") String userName,
+                @Param("status")   ReservationStatus status,
+                @Param("useFrom")  boolean useFrom,
+                @Param("fromDate") LocalDateTime fromDate,
+                @Param("useTo")    boolean useTo,
+                @Param("toDate")   LocalDateTime toDate,
                 Pageable pageable);
 }

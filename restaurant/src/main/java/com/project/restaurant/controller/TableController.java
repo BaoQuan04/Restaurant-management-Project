@@ -61,6 +61,32 @@ public class TableController {
                 , HttpStatus.CREATED);
     }
 
+    //========================CUSTOMER SESSION ACTIONS========================
+
+    /** Khách đăng nhập vào trang bàn → đánh dấu bàn đang có người */
+    @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
+    @PostMapping(path = "/tables/{tableId}/occupy")
+    public ResponseEntity<ApiResponse<TableDto>> markOccupied(@PathVariable UUID tableId) {
+        TableEntity savedTable = tableService.markOccupied(tableId);
+        return new ResponseEntity<>(ApiResponse.<TableDto>builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(tableMapper.mapTo(savedTable))
+                .build(), HttpStatus.CREATED);
+    }
+
+    /** Khách đăng xuất mà chưa tạo đơn → trả bàn về trạng thái trống */
+    @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
+    @PostMapping(path = "/tables/{tableId}/release")
+    public ResponseEntity<ApiResponse<TableDto>> releaseTable(@PathVariable UUID tableId) {
+        TableEntity savedTable = tableService.releaseTable(tableId);
+        return new ResponseEntity<>(ApiResponse.<TableDto>builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(tableMapper.mapTo(savedTable))
+                .build(), HttpStatus.CREATED);
+    }
+
     //========================PARTIAL UPDATE========================
 
     @PreAuthorize("hasAnyRole('ADMIN')")

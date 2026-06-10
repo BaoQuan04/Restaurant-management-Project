@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import './Cart.css';
 
 export default function Cart({ items, onClose, onRemove, onClear, onQtyChange, onOrder, orderLoading, hasOrder, orderLocked, tables, selectedTableId, onTableChange }) {
   const total = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const [confirming, setConfirming] = useState(false);
 
   return (
     <div className="cart-overlay" onClick={onClose}>
@@ -66,10 +67,35 @@ export default function Cart({ items, onClose, onRemove, onClear, onQtyChange, o
                   </select>
                 </div>
               )}
-              <button className="cart-order-btn" onClick={onOrder} disabled={orderLoading || orderLocked}>
-                {/* Khi order da sang thanh toan/ket thuc, user khong duoc submit them mon vao order do. */}
-                {orderLoading ? 'Đang xử lý...' : orderLocked ? 'Đơn không nhận thêm món' : hasOrder ? 'Thêm vào đơn' : 'Tạo đơn hàng'}
-              </button>
+              {confirming ? (
+                <div className="cart-confirm-box">
+                  <p className="cart-confirm-text">Xác nhận đặt món?</p>
+                  <div className="cart-confirm-actions">
+                    <button
+                      className="cart-confirm-yes"
+                      onClick={() => { setConfirming(false); onOrder(); }}
+                      disabled={orderLoading}
+                    >
+                      {orderLoading ? 'Đang xử lý...' : 'Đồng ý'}
+                    </button>
+                    <button
+                      className="cart-confirm-no"
+                      onClick={() => setConfirming(false)}
+                      disabled={orderLoading}
+                    >
+                      Hủy
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  className="cart-order-btn"
+                  onClick={() => setConfirming(true)}
+                  disabled={orderLoading || orderLocked}
+                >
+                  {orderLoading ? 'Đang xử lý...' : orderLocked ? 'Đơn không nhận thêm món' : hasOrder ? 'Thêm vào đơn' : 'Tạo đơn hàng'}
+                </button>
+              )}
               <button className="cart-clear-btn" onClick={onClear}>Xóa tất cả</button>
             </div>
           </>

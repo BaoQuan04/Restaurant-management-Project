@@ -5,34 +5,39 @@ import './AdminManagement.css';
 
 const ITEMS_PER_PAGE = 10;
 
-const STATUS_MAP = {
-  SUCCESS: { label: 'Thành công', color: '#1b7f2a', bg: '#edf7ef' },
-  PENDING: { label: 'Chờ xử lý', color: '#b45309', bg: '#fef9ec' },
-  FAILED: { label: 'Thất bại', color: '#b42318', bg: '#fff1f1' },
+const STATUS_CONFIG = {
+  PENDING:   { label: 'Chờ xác nhận', color: '#e07a1c', bg: '#fff3e0' },
+  CONFIRMED: { label: 'Đã xác nhận',  color: '#0077cc', bg: '#e3f0fb' },
+  ARRIVED:   { label: 'Đang phục vụ', color: '#7c3aed', bg: '#f3e8ff' },
+  COMPLETED: { label: 'Hoàn thành',   color: '#3a8b46', bg: '#e8f5e9' },
+  CANCELLED: { label: 'Đã hủy',       color: '#9ca3af', bg: '#f3f4f6' },
+  NO_SHOW:   { label: 'Không đến',    color: '#dc2626', bg: '#fee2e2' },
 };
 
-const METHOD_MAP = {
-  MOMO: { label: 'MoMo', icon: '' },
-  CASH: { label: 'Tiền mặt', icon: '' },
-  CARD: { label: 'Thẻ', icon: '' },
-};
+const STATUS_OPTIONS = [
+  { value: '',          label: 'Tất cả trạng thái' },
+  { value: 'PENDING',   label: 'Chờ xác nhận' },
+  { value: 'CONFIRMED', label: 'Đã xác nhận' },
+  { value: 'ARRIVED',   label: 'Đang phục vụ' },
+  { value: 'COMPLETED', label: 'Hoàn thành' },
+  { value: 'CANCELLED', label: 'Đã hủy' },
+  { value: 'NO_SHOW',   label: 'Không đến' },
+];
 
-function formatDate(dt) {
-  if (!dt) return '—';
-  const d = new Date(dt);
-  return d.toLocaleString('vi-VN', {
+function formatDateOnly(dt) {
+  if (!dt) return 'Không Có';
+  return new Date(dt).toLocaleDateString('vi-VN', {
     day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
   });
 }
 
-function formatMoney(amount) {
-  if (amount == null) return '—';
-  return Number(amount).toLocaleString('vi-VN') + ' ₫';
+function formatTimeOnly(dt) {
+  if (!dt) return 'Không Có';
+  return new Date(dt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 }
 
 function StatusBadge({ status }) {
-  const cfg = STATUS_MAP[String(status).toUpperCase()] || { label: status, color: '#607368', bg: '#f4f7f5' };
+  const cfg = STATUS_CONFIG[String(status).toUpperCase()] ?? { label: status, color: '#607368', bg: '#f4f7f5' };
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 5,
@@ -46,56 +51,113 @@ function StatusBadge({ status }) {
   );
 }
 
-function MethodBadge({ method }) {
-  const cfg = METHOD_MAP[String(method).toUpperCase()] || { label: method, icon: '💳' };
+function getTableNames(reservation) {
+  return (reservation?.reservationTables || [])
+    .map(rt => rt.table?.tableName)
+    .filter(Boolean)
+    .join(', ') || 'Không Có';
+}
+
+function CopyIdButton({ id }) {
+  const [copied, setCopied] = useState(false);
+  const handleCopy = (e) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(id).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }).catch(() => {});
+  };
   return (
-    <span style={{ fontSize: 13, fontWeight: 700 }}>{cfg.icon} {cfg.label}</span>
+    <button
+      title={copied ? 'Đã sao chép!' : 'Sao chép ID'}
+      onClick={handleCopy}
+      style={{
+        background: 'none', border: 'none', cursor: 'pointer',
+        padding: '0 2px', color: copied ? '#3a8b46' : '#9ca3af',
+        fontSize: 13, lineHeight: 1, flexShrink: 0,
+        transition: 'color 0.15s',
+      }}
+    >
+      {copied ? '✓' : '⎘'}
+    </button>
   );
 }
 
 export default function AdminTransactionManagement() {
-  const [transactions, setTransactions] = useState([]);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  const [reservations, setReservations]   = useState([]);
+  const [page, setPage]                   = useState(1);
+  const [totalPages, setTotalPages]       = useState(1);
   const [totalElements, setTotalElements] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
+  const [loading, setLoading]             = useState(true);
+  const [error, setError]                 = useState('');
+  const [search, setSearch]               = useState('');
+  const [statusFilter, setStatusFilter]   = useState('');
+  const [dateFrom, setDateFrom]           = useState('');
+  const [dateTo, setDateTo]               = useState('');
 
-  const loadTransactions = async (currentPage = page) => {
+  const loadReservations = async (currentPage = page) => {
     setLoading(true);
     setError('');
     try {
-      const response = await api.transactions.getAll(currentPage - 1, ITEMS_PER_PAGE);
-      setTransactions(response?.content ?? []);
+      const response = await api.reservations.getAll(currentPage - 1, ITEMS_PER_PAGE, 'createdAt,desc');
+      const content = response?.content ?? (Array.isArray(response) ? response : []);
+      // Đảm bảo mới nhất lên đầu dù BE sort thế nào
+      const sorted = [...content].sort((a, b) => {
+        const da = new Date(a.createdAt || a.startTime || a.reservedDate || 0);
+        const db = new Date(b.createdAt || b.startTime || b.reservedDate || 0);
+        return db - da;
+      });
+      setReservations(sorted);
       setTotalPages(response?.totalPages ?? 1);
-      setTotalElements(response?.totalElements ?? 0);
+      setTotalElements(response?.totalElements ?? content.length);
     } catch (err) {
-      setError(err.message || 'Không tải được danh sách giao dịch.');
-      setTransactions([]);
+      setError(err.message || 'Không tải được lịch sử đặt bàn.');
+      setReservations([]);
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    loadTransactions(page);
-  }, [page]);
+  useEffect(() => { loadReservations(page); }, [page]);
+  useEffect(() => { setPage(1); }, [search, statusFilter, dateFrom, dateTo]);
 
-  const filteredTransactions = useMemo(() => {
+  const filteredReservations = useMemo(() => {
+    let list = reservations;
+
+    if (statusFilter) {
+      list = list.filter(r => r.reservationStatus === statusFilter);
+    }
+
+    if (dateFrom) {
+      const from = new Date(dateFrom);
+      from.setHours(0, 0, 0, 0);
+      list = list.filter(r => {
+        const d = new Date(r.startTime || r.reservedDate);
+        return !isNaN(d) && d >= from;
+      });
+    }
+
+    if (dateTo) {
+      const to = new Date(dateTo);
+      to.setHours(23, 59, 59, 999);
+      list = list.filter(r => {
+        const d = new Date(r.startTime || r.reservedDate);
+        return !isNaN(d) && d <= to;
+      });
+    }
+
     const kw = search.trim().toLowerCase();
-    if (!kw) return transactions;
-    return transactions.filter(tx =>
-      String(tx.transactionId || '').toLowerCase().includes(kw) ||
-      String(tx.orderId || '').toLowerCase().includes(kw) ||
-      String(tx.userName || '').toLowerCase().includes(kw) ||
-      String(tx.transactionStatus || '').toLowerCase().includes(kw) ||
-      String(tx.paymentMethod || '').toLowerCase().includes(kw)
+    if (!kw) return list;
+    return list.filter(r =>
+      String(r.reservationId || '').toLowerCase().includes(kw) ||
+      (r.user?.displayName || '').toLowerCase().includes(kw) ||
+      (r.user?.userName || '').toLowerCase().includes(kw) ||
+      (r.user?.phone || '').includes(kw) ||
+      getTableNames(r).toLowerCase().includes(kw) ||
+      (r.note || '').toLowerCase().includes(kw)
     );
-  }, [transactions, search]);
+  }, [reservations, search, statusFilter, dateFrom, dateTo]);
 
-  // Server-side pagination: pagedTransactions = current page data from backend
-  // filteredTransactions = client-side search filter on current page only
   const pageNumbers = useMemo(() => {
     const maxButtons = 5;
     const half = Math.floor(maxButtons / 2);
@@ -104,119 +166,193 @@ export default function AdminTransactionManagement() {
     return Array.from({ length: end - start + 1 }, (_, i) => start + i);
   }, [page, totalPages]);
 
-  useEffect(() => { setPage(1); }, [search]);
-
   const firstVisible = totalElements === 0 ? 0 : (page - 1) * ITEMS_PER_PAGE + 1;
-  const lastVisible = Math.min(page * ITEMS_PER_PAGE, totalElements);
+  const lastVisible  = Math.min(page * ITEMS_PER_PAGE, totalElements);
 
-  const successTotal = useMemo(() =>
-    transactions
-      .filter(tx => String(tx.transactionStatus).toUpperCase() === 'SUCCESS')
-      .reduce((sum, tx) => sum + (tx.amount || 0), 0),
-    [transactions]
-  );
+  const statusCounts = useMemo(() => {
+    const counts = {};
+    reservations.forEach(r => {
+      counts[r.reservationStatus] = (counts[r.reservationStatus] || 0) + 1;
+    });
+    return counts;
+  }, [reservations]);
 
   return (
     <main className="adm-page">
-      {/* Header */}
-      {/* <section className="adm-menu-hero">
-        <div>
-          <h1 style={{ margin: '0 0 6px', fontSize: 28, color: '#14351e' }}>Quản lý giao dịch</h1>
-          <p style={{ margin: 0, color: '#6a7d70', fontWeight: 700 }}>Theo dõi lịch sử thanh toán toàn hệ thống</p>
-        </div>
-        <button
-          className="adm-btn primary"
-          style={{ height: 42, padding: '0 20px' }}
-          onClick={() => loadTransactions(page)}
-        >
-          <AdminIcon name="refresh" size={16} /> Làm mới
-        </button>
-      </section> */}
-
-      {/* Stats */}
-      {/* <section style={{ display: 'flex', gap: 16, marginBottom: 24 }}>
-        {[
-          { icon: '🧾', label: 'Tổng giao dịch', value: totalElements.toLocaleString('vi-VN') + ' GD' },
-          { icon: '✅', label: 'Trang hiện tại', value: filteredTransactions.length + ' GD' },
-          { icon: '💰', label: 'Doanh thu trang này', value: formatMoney(successTotal) },
-        ].map(stat => (
-          <article key={stat.label} className="adm-user-stat-card" style={{ flex: 1 }}>
-            <span className="adm-user-stat-icon">{stat.icon}</span>
-            <div>
-              <span style={{ fontSize: 12 }}>{stat.label}</span>
-              <strong>{stat.value}</strong>
-            </div>
-          </article>
-        ))}
-      </section> */}
-
       {error && <div className="adm-alert">{error}</div>}
 
       <section className="adm-panel">
-        {/* Search */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h2 style={{ margin: 0, fontSize: 17 }}>Danh sách giao dịch</h2>
-          <div className="adm-search" style={{ width: 320 }}>
-            <span className="adm-search-icon"><AdminIcon name="search" /></span>
-            <input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Tìm kiếm tên người dùng"
-            />
+        {/* Toolbar */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
+          <h2 style={{ margin: 0, fontSize: 17 }}>Lịch sử đặt bàn</h2>
+
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            {/* Date range filter */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ fontSize: 13, color: '#607368', whiteSpace: 'nowrap' }}>Từ ngày</span>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={e => setDateFrom(e.target.value)}
+                style={{
+                  padding: '5px 10px', borderRadius: 8,
+                  border: '1.5px solid #d1d5db', fontSize: 13,
+                  color: '#1a2e1a', background: '#fff', cursor: 'pointer',
+                }}
+              />
+              <span style={{ fontSize: 13, color: '#607368', whiteSpace: 'nowrap' }}>đến ngày</span>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={e => setDateTo(e.target.value)}
+                min={dateFrom || undefined}
+                style={{
+                  padding: '5px 10px', borderRadius: 8,
+                  border: '1.5px solid #d1d5db', fontSize: 13,
+                  color: '#1a2e1a', background: '#fff', cursor: 'pointer',
+                }}
+              />
+              {(dateFrom || dateTo) && (
+                <button
+                  onClick={() => { setDateFrom(''); setDateTo(''); }}
+                  style={{
+                    background: 'none', border: 'none', cursor: 'pointer',
+                    fontSize: 13, color: '#9ca3af', padding: '0 2px',
+                  }}
+                  title="Xóa bộ lọc ngày"
+                >✕</button>
+              )}
+            </div>
+
+            <div className="adm-search" style={{ width: 280 }}>
+              <span className="adm-search-icon"><AdminIcon name="search" /></span>
+              <input
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Tên, SĐT, bàn hoặc mã đặt bàn"
+              />
+            </div>
+
+            <button
+              className="adm-btn secondary"
+              style={{ height: 38, padding: '0 14px', display: 'flex', alignItems: 'center', gap: 6 }}
+              onClick={() => loadReservations(page)}
+            >
+              <AdminIcon name="refresh" size={15} /> Làm mới
+            </button>
           </div>
         </div>
 
+        {/* Status filter chips */}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16, alignItems: 'center' }}>
+          <button
+            onClick={() => setStatusFilter('')}
+            style={{
+              padding: '3px 12px', borderRadius: 999, cursor: 'pointer',
+              border: statusFilter === '' ? '1.5px solid #14351e' : '1.5px solid #d1d5db',
+              background: statusFilter === '' ? '#14351e' : '#f9fafb',
+              color: statusFilter === '' ? '#fff' : '#374151',
+              fontWeight: 700, fontSize: 12,
+              transition: 'all 0.15s',
+            }}
+          >
+            Tất cả
+          </button>
+          {STATUS_OPTIONS.filter(o => o.value).map(opt => {
+            const cnt = statusCounts[opt.value] ?? 0;
+            const cfg = STATUS_CONFIG[opt.value];
+            const isActive = statusFilter === opt.value;
+            return (
+              <button
+                key={opt.value}
+                onClick={() => setStatusFilter(isActive ? '' : opt.value)}
+                style={{
+                  padding: '3px 12px', borderRadius: 999, cursor: 'pointer',
+                  border: isActive ? `1.5px solid ${cfg.color}` : '1.5px solid transparent',
+                  background: isActive ? cfg.color : cfg.bg,
+                  color: isActive ? '#fff' : cfg.color,
+                  fontWeight: 700, fontSize: 12,
+                  display: 'inline-flex', alignItems: 'center', gap: 5,
+                  transition: 'all 0.15s',
+                }}
+              >
+                {opt.label}
+                {cnt > 0 && (
+                  <span style={{
+                    background: isActive ? 'rgba(255,255,255,0.3)' : cfg.color,
+                    color: isActive ? cfg.color : '#fff',
+                    borderRadius: 999, padding: '0 6px', fontSize: 11, fontWeight: 800,
+                  }}>{cnt}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="adm-table-wrap">
-          <table className="adm-table" style={{ minWidth: 900 }}>
+          <table className="adm-table" style={{ minWidth: 960 }}>
             <thead>
               <tr>
-                <th style={{ width: 140 }}>Mã giao dịch</th>
-                <th style={{ width: 140 }}>Mã đơn hàng</th>
-                <th>Người dùng</th>
-                <th>Số tiền</th>
-                <th>Phương thức</th>
-                <th>Trạng thái</th>
-                <th>Thời gian</th>
+                <th style={{ width: 100 }}>Mã đặt bàn</th>
+                <th>Khách hàng</th>
+                <th style={{ width: 115 }}>Số điện thoại</th>
+                <th style={{ width: 90 }}>Bàn</th>
+                <th style={{ width: 55, textAlign: 'center' }}>Khách</th>
+                <th style={{ width: 105 }}>Ngày đặt</th>
+                <th style={{ width: 125 }}>Giờ nhận – trả</th>
+                <th style={{ width: 145 }}>Trạng thái</th>
+                <th>Ghi chú</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr>
-                  <td colSpan="7" className="adm-empty">Đang tải dữ liệu...</td>
-                </tr>
-              ) : filteredTransactions.length === 0 ? (
-                <tr>
-                  <td colSpan="7" className="adm-empty">Không có giao dịch nào.</td>
-                </tr>
-              ) : filteredTransactions.map(tx => (
-                <tr key={tx.transactionId}>
+                <tr><td colSpan="9" className="adm-empty">Đang tải dữ liệu...</td></tr>
+              ) : filteredReservations.length === 0 ? (
+                <tr><td colSpan="9" className="adm-empty">Không có lịch sử đặt bàn nào.</td></tr>
+              ) : filteredReservations.map(r => (
+                <tr key={r.reservationId}>
                   <td>
-                    <span
-                      title={tx.transactionId}
-                      style={{ fontFamily: 'monospace', fontSize: 12, color: '#4a6258' }}
-                    >
-                      {String(tx.transactionId || '').substring(0, 8)}…
-                    </span>
-                  </td>
-                  <td>
-                    <span
-                      title={tx.orderId || '—'}
-                      style={{ fontFamily: 'monospace', fontSize: 12, color: '#4a6258' }}
-                    >
-                      {String(tx.orderId || '—').substring(0, 8)}…
-                    </span>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <strong style={{ color: '#14351e', fontSize: 13 }}>{tx.userName || '—'}</strong>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                      <span
+                        title={r.reservationId}
+                        style={{ fontFamily: 'monospace', fontSize: 12, color: '#4a6258' }}
+                      >
+                        {String(r.reservationId || '').substring(0, 6)}…
+                      </span>
+                      <CopyIdButton id={r.reservationId} />
                     </div>
                   </td>
                   <td>
-                    <strong style={{ color: '#1b7f2a' }}>{formatMoney(tx.amount)}</strong>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                      <strong style={{ color: '#14351e', fontSize: 13 }}>{r.user?.displayName || 'Không Có'}</strong>
+                      <span style={{ fontSize: 11, color: '#9ca3af' }}>{r.user?.userName || ''}</span>
+                    </div>
                   </td>
-                  <td><MethodBadge method={tx.paymentMethod} /></td>
-                  <td><StatusBadge status={tx.transactionStatus} /></td>
-                  <td style={{ fontSize: 13, color: '#607368' }}>{formatDate(tx.paymentTime)}</td>
+                  <td style={{ fontSize: 13, color: '#607368' }}>{r.user?.phone || 'Không Có'}</td>
+                  <td>
+                    <span style={{ fontWeight: 700, fontSize: 13, color: '#14351e' }}>
+                      {getTableNames(r)}
+                    </span>
+                  </td>
+                  <td style={{ textAlign: 'center', fontSize: 13, color: '#374151' }}>
+                    {r.numberOfGuests ?? 'Không Có'}
+                  </td>
+                  <td style={{ fontSize: 13, color: '#607368' }}>
+                    {formatDateOnly(r.startTime || r.reservedDate)}
+                  </td>
+                  <td style={{ fontSize: 12, color: '#607368', whiteSpace: 'nowrap' }}>
+                    {formatTimeOnly(r.startTime)} – {formatTimeOnly(r.endTime)}
+                  </td>
+                  <td><StatusBadge status={r.reservationStatus} /></td>
+                  <td
+                    title={r.note || ''}
+                    style={{
+                      fontSize: 12, color: '#607368', maxWidth: 180,
+                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {r.note || 'Không Có'}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -226,7 +362,7 @@ export default function AdminTransactionManagement() {
         {/* Pagination */}
         <footer className="adm-user-table-footer" style={{ marginTop: 16 }}>
           <span style={{ fontSize: 13, color: '#607368' }}>
-            Đang hiển thị {firstVisible}–{lastVisible} trên {totalElements.toLocaleString('vi-VN')} giao dịch
+            Hiển thị {firstVisible}–{lastVisible} / {totalElements.toLocaleString('vi-VN')} đặt bàn
           </span>
           <div className="adm-pagination">
             <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>‹</button>

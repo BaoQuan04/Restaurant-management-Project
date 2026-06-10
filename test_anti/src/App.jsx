@@ -17,6 +17,7 @@ import AdminStorageManagement from './pages/AdminPage/AdminStorageManagement';
 import AdminUserManagement from './pages/AdminPage/AdminUserManagement';
 import AdminTransactionManagement from './pages/AdminPage/AdminTransactionManagement';
 import AdminOrderManagement from './pages/AdminPage/AdminOrderManagement';
+import AdminStatisticsPage from './pages/AdminPage/AdminStatisticsPage';
 import api from './services/apiService';
 import { useToast } from './components/Toast';
 import './App.css';
@@ -616,6 +617,11 @@ export default function App() {
         <Route path="/admin/orders" element={
           <AdminShell currentUser={currentUser} onLogout={handleLogout}>
             <AdminOrderManagement />
+          </AdminShell>
+        } />
+        <Route path="/admin/statistics" element={
+          <AdminShell currentUser={currentUser} onLogout={handleLogout}>
+            <AdminStatisticsPage />
           </AdminShell>
         } />
 

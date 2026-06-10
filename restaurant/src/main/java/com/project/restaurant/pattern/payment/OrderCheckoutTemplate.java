@@ -12,32 +12,7 @@ import jakarta.transaction.Transactional;
 
 import java.util.UUID;
 
-/**
- * =========================================================
- *  TEMPLATE METHOD PATTERN — Abstract class cốt lõi
- * =========================================================
- *
- * Định nghĩa "bộ khung" (skeleton) cho quy trình thanh toán đơn hàng.
- * Luồng xử lý được cố định bằng processCheckout() — được đánh dấu [final]
- * để các class con KHÔNG thể thay đổi thứ tự các bước.
- *
- * Các bước cụ thể có thể được override bởi class con (CashCheckoutProcessor
- * và MomoCheckoutProcessor) nếu cần tuỳ chỉnh.
- *
- * ─── LUỒNG TEMPLATE ───────────────────────────────────────
- *  Bước 1: validateOrder()        → Kiểm tra trạng thái order hợp lệ (CHUNG)
- *  Bước 2: fetchTransaction()     → Lấy transaction PENDING mới nhất    (CHUNG)
- *  Bước 3: executePayment()       → Thực thi thanh toán                  (KHÁC BIỆT - abstract)
- *  Bước 4: postCheckout()         → Hoàn tất: freeTables, validToOrder  (CHUNG, có thể override)
- * ──────────────────────────────────────────────────────────
- *
- * ⚠️  LƯU Ý AN TOÀN:
- *  - Class này KHÔNG sửa bất kỳ file nào đang tồn tại trong project.
- *  - Nằm hoàn toàn trong package mới: com.project.restaurant.pattern.payment
- *  - Nếu muốn tắt toàn bộ Pattern này, chỉ cần comment/xoá
- *    @PostMapping("/v2/checkout") trong PaymentController.java là xong.
- *    Hệ thống cũ vẫn chạy bình thường.
- */
+
 public abstract class OrderCheckoutTemplate {
 
     // ── Dependencies được inject qua constructor ở class con ─────────────

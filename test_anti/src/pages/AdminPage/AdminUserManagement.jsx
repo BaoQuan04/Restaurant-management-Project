@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { SkeletonRows } from './AdminSkeleton';
 import api from '../../services/apiService';           // dùng cho uploads (Cloudinary)
 import adminApi from '../../services/adminApiService'; // dùng cho các call cần ADMIN
 import AdminIcon from './AdminIcon';
@@ -365,9 +366,7 @@ export default function AdminUserManagement() {
             </thead>
             <tbody>
               {loading ? (
-                <tr>
-                  <td colSpan="5" className="adm-empty">Đang tải danh sách người dùng...</td>
-                </tr>
+                <SkeletonRows rows={8} cols={5} />
               ) : pagedUsers.map(user => (
                 <tr key={user.id}>
                   <td>

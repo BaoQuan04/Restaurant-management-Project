@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './ReservationPage.css';
 import TableBookingModal from '../components/TableBookingModal';
+import FloorPlanBg from '../components/FloorPlanBg';
 import api from '../services/apiService';
 
 /* ── time helpers ── */
@@ -55,11 +56,11 @@ function getDefaultFilterTime() {
 const VIP_LEFT_COL  = ['V-01', 'V-02', 'V-03', 'V-04'];
 const VIP_SMALL_SET = new Set(['V-05', 'V-06']);
 const ALL_ROWS = [
-  [null,  'N-01', null,  'N-02', null,  'N-03', null,  'N-04'],
-  [null,  null,   'N-05', null,  'N-06', null,  'N-07', null  ],
-  [null,  'N-08', null,  'N-09', null,  'S-01', null,  'S-02'],
-  [null,  null,   'S-03', null,  'S-04', null,  'S-05', null  ],
-  [null,  null,   null,  'V-05', 'V-06', null,  null,  null  ],
+  ['N-01', null,  'N-02', null,  'N-03', null,  'N-04'],
+  [null,   'N-05', null,  'N-06', null,  'N-07', null  ],
+  ['N-08', null,  'N-09', null,  'S-01', null,  'S-02'],
+  [null,   'S-03', null,  'S-04', null,  'S-05', null  ],
+  [null,   null,  'V-05', 'V-06', null,  null,  null  ],
 ];
 
 const LEGEND = [
@@ -466,23 +467,21 @@ export default function ReservationPage({ currentUser }) {
         {/* Left: floor map */}
         <div className="res-floor">
           <div className="floor-map">
-            <div className="floor-wall floor-wall-top" />
-
+            <FloorPlanBg />
             {loading ? (
-              <div className="floor-loading">
+              <div className="floor-loading" style={{ position: 'relative', zIndex: 1 }}>
                 <div className="floor-spinner" />
                 <p>Đang tải sơ đồ bàn...</p>
               </div>
             ) : error ? (
-              <div className="floor-loading">
+              <div className="floor-loading" style={{ position: 'relative', zIndex: 1 }}>
                 <p className="floor-error">{error}</p>
                 <p style={{ fontSize: 12, color: '#9ca3af' }}>Vui lòng đăng nhập để xem sơ đồ bàn.</p>
               </div>
             ) : (
-              <div className="combined-wrapper">
+              <div className="combined-wrapper" style={{ position: 'relative', zIndex: 1 }}>
                 {/* VIP column — left */}
                 <div className="rmap-left">
-                  <p className="rmap-section-label">VIP Room</p>
                   {VIP_LEFT_COL.map(name => {
                     const t = getTable(name);
                     // Ẩn bàn VIP cột trái nếu không khớp loại lọc
@@ -525,16 +524,14 @@ export default function ReservationPage({ currentUser }) {
               </div>
             )}
 
-            <div className="floor-wall floor-wall-bottom" />
-
-            <div className="floor-legend">
-              {LEGEND.map(l => (
-                <div key={l.label} className="legend-item">
-                  <span className="legend-dot" style={{ background: l.color }} />
-                  <span>{l.label}</span>
-                </div>
-              ))}
-            </div>
+          </div>
+          <div className="floor-legend">
+            {LEGEND.map(l => (
+              <div key={l.label} className="legend-item">
+                <span className="legend-dot" style={{ background: l.color }} />
+                <span>{l.label}</span>
+              </div>
+            ))}
           </div>
         </div>
 

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import api from '../../services/apiService';
 import AdminIcon from './AdminIcon';
+import AddIngredientModal from './AddIngredientModal';
+import { SkeletonRows } from './AdminSkeleton';
 import './AdminManagement.css';
 
 function isAdminUser(user) {
@@ -15,13 +17,24 @@ function getIngredientStatus(quantity) {
 
 export default function AdminStorageManagement({ currentUser }) {
   const [items, setItems] = useState([]);
-  const [form, setForm] = useState({ ingredientId: '', name: '', quantity: '' });
+  const [addModalOpen, setAddModalOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [filter, setFilter] = useState('az');
+
+  // Inline single edit
+  const [editingId, setEditingId] = useState(null);
+  const [editDraft, setEditDraft] = useState({ name: '', quantity: '' });
+
+  // Bulk edit
+  const [bulkMode, setBulkMode] = useState(false);
+  const [selected, setSelected] = useState(new Set());
+  const [drafts, setDrafts] = useState({});
+  const [saving, setSaving] = useState(false);
 
   const isAdmin = isAdminUser(currentUser);
 
@@ -44,10 +57,16 @@ export default function AdminStorageManagement({ currentUser }) {
     if (isAdmin) loadData(page);
   }, [isAdmin, page]);
 
-  // Client-side search filter on current page
   const filteredItems = useMemo(() => {
-    return items.filter(item => !search.trim() || item.name?.toLowerCase().includes(search.trim().toLowerCase()));
-  }, [items, search]);
+    let result = items.filter(item => {
+      if (filter === 'low' && Number(item.quantity || 0) >= 30) return false;
+      if (!search.trim()) return true;
+      return item.name?.toLowerCase().includes(search.trim().toLowerCase());
+    });
+    if (filter === 'az') result = [...result].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi'));
+    if (filter === 'za') result = [...result].sort((a, b) => (b.name || '').localeCompare(a.name || '', 'vi'));
+    return result;
+  }, [items, search, filter]);
 
   const pageNumbers = useMemo(() => {
     const maxBtns = 5;
@@ -57,32 +76,31 @@ export default function AdminStorageManagement({ currentUser }) {
     return Array.from({ length: end - start + 1 }, (_, i) => start + i);
   }, [page, totalPages]);
 
-  useEffect(() => { setPage(1); }, [search]);
+  useEffect(() => { setPage(1); }, [search, filter]);
 
-  const resetForm = () => setForm({ ingredientId: '', name: '', quantity: '' });
 
-  const saveIngredient = async (event) => {
-    event.preventDefault();
-    const payload = { name: form.name.trim(), quantity: Number(form.quantity) };
+  // --- Inline single edit ---
+  const startInlineEdit = (item) => {
+    setEditingId(item.ingredientId);
+    setEditDraft({ name: item.name ?? '', quantity: item.quantity ?? '' });
+  };
+
+  const cancelInlineEdit = () => {
+    setEditingId(null);
+    setEditDraft({ name: '', quantity: '' });
+  };
+
+  const saveInlineEdit = async (id) => {
     try {
-      if (form.ingredientId) {
-        await api.ingredients.update(form.ingredientId, payload);
-      } else {
-        await api.ingredients.create(payload);
-      }
-      resetForm();
+      await api.ingredients.patch(id, {
+        name: editDraft.name.trim(),
+        quantity: Number(editDraft.quantity),
+      });
+      cancelInlineEdit();
       await loadData(page);
     } catch (err) {
       setError(err.message || 'Lưu nguyên liệu thất bại.');
     }
-  };
-
-  const startEdit = (item) => {
-    setForm({
-      ingredientId: item.ingredientId,
-      name: item.name || '',
-      quantity: item.quantity ?? '',
-    });
   };
 
   const deleteIngredient = async (id) => {
@@ -92,6 +110,57 @@ export default function AdminStorageManagement({ currentUser }) {
       await loadData(page);
     } catch (err) {
       setError(err.message || 'Xóa nguyên liệu thất bại.');
+    }
+  };
+
+  // --- Bulk edit helpers ---
+  const toggleSelect = (id) => {
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAll = (e) => {
+    if (e.target.checked) {
+      setSelected(new Set(filteredItems.map(i => i.ingredientId)));
+    } else {
+      setSelected(new Set());
+    }
+  };
+
+  const setDraftField = (id, field, value) => {
+    setDrafts(prev => ({ ...prev, [id]: { ...prev[id], [field]: value } }));
+  };
+
+  const cancelBulk = () => {
+    setBulkMode(false);
+    setSelected(new Set());
+    setDrafts({});
+  };
+
+  const saveBulk = async () => {
+    setSaving(true);
+    try {
+      const changedIds = [...selected].filter(id => drafts[id] !== undefined);
+      await Promise.all(changedIds.map(id => {
+        const original = items.find(i => i.ingredientId === id);
+        const payload = {
+          name: drafts[id]?.name ?? original?.name,
+          quantity: drafts[id]?.quantity !== undefined
+            ? Number(drafts[id].quantity)
+            : Number(original?.quantity),
+        };
+        return api.ingredients.patch(id, payload);
+      }));
+      cancelBulk();
+      await loadData(page);
+    } catch (err) {
+      setError(err.message || 'Lưu hàng loạt thất bại.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -106,66 +175,56 @@ export default function AdminStorageManagement({ currentUser }) {
     );
   }
 
+  const allChecked = filteredItems.length > 0 && filteredItems.every(i => selected.has(i.ingredientId));
+
   return (
     <main className="adm-page adm-storage-page">
-      {/* <section className="adm-header">
-        <div>
-          <h1>Quản lý kho</h1>
-          <p>Quản lý nguyên liệu và số lượng tồn kho.</p>
-        </div>
-      </section> */}
-
       {error && <div className="adm-alert">{error}</div>}
 
-      <section className="adm-storage-summary">
-        <aside className="adm-stat">
-          <span>Tổng nguyên liệu</span>
-          <strong>{totalElements}</strong>
-        </aside>
-        <form className="adm-storage-form" onSubmit={saveIngredient}>
-          <h2>{form.ingredientId ? 'Cập nhật nguyên liệu' : 'Nhập nguyên liệu'}</h2>
-          <div className="adm-storage-form-row">
-            <label>
-              Tên nguyên liệu
-              <input
-                value={form.name}
-                onChange={e => setForm({ ...form, name: e.target.value })}
-                placeholder="Ví dụ: Khoai tây, Hành tây..."
-                required
-              />
-            </label>
-            <label>
-              Số lượng
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.quantity}
-                onChange={e => setForm({ ...form, quantity: e.target.value })}
-                placeholder="0.00"
-                required
-              />
-            </label>
-            <button className="adm-btn primary adm-storage-submit">
-              <AdminIcon name={form.ingredientId ? 'save' : 'plus'} />
-              {form.ingredientId ? 'Cập nhật' : 'Thêm vào kho'}
-            </button>
-            {form.ingredientId && <button type="button" className="adm-btn" onClick={resetForm}>Hủy sửa</button>}
-          </div>
-        </form>
-      </section>
+      {addModalOpen && (
+        <AddIngredientModal
+          existingItems={items}
+          onClose={() => setAddModalOpen(false)}
+          onSaved={() => loadData(page)}
+        />
+      )}
 
       <section className="adm-panel">
         <div className="adm-table-head">
-          <h2>Danh sách kho</h2>
-          <div className="adm-search">
-            <span className="adm-search-icon"><AdminIcon name="search" /></span>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Tìm nguyên liệu..." />
+          <h2 style={{ fontSize: 22 }}>Danh sách kho <span className="adm-muted" style={{ fontSize: 14, fontWeight: 400 }}>({items.length})</span></h2>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <div className="adm-search">
+              <span className="adm-search-icon"><AdminIcon name="search" /></span>
+              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Tìm nguyên liệu..." />
+            </div>
+            <select
+              className="adm-filter-select"
+              value={filter}
+              onChange={e => setFilter(e.target.value)}
+            >
+              <option value="az">A-Z</option>
+              <option value="za">Z-A</option>
+              <option value="low">Sắp hết</option>
+            </select>
+            {!bulkMode ? (
+              <button className="adm-btn small" onClick={() => { setBulkMode(true); cancelInlineEdit(); }}>
+                <AdminIcon name="edit" />
+                Cập nhật
+              </button>
+            ) : (
+              <span className="adm-muted" style={{ fontSize: 13 }}>Chế độ chỉnh sửa hàng loạt</span>
+            )}
+            {!bulkMode && (
+              <button className="adm-btn small" style={{ background: '#2e7d32', color: '#fff', borderColor: '#2e7d32' }} onClick={() => setAddModalOpen(true)}>
+                <AdminIcon name="plus" />
+                Thêm
+              </button>
+            )}
           </div>
         </div>
 
         {loading ? (
-          <p className="adm-muted">Đang tải dữ liệu...</p>
+          <div className="adm-table-wrap"><table className="adm-table"><tbody><SkeletonRows rows={8} cols={4} /></tbody></table></div>
         ) : (
           <div className="adm-table-wrap">
             <table className="adm-table">
@@ -174,42 +233,112 @@ export default function AdminStorageManagement({ currentUser }) {
                   <th>Tên nguyên liệu</th>
                   <th>Số lượng</th>
                   <th>Trạng thái</th>
-                  <th>Thao tác</th>
+                  <th>{bulkMode ? <input type="checkbox" checked={allChecked} onChange={toggleAll} /> : 'Thao tác'}</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredItems.map(item => {
-                  const status = getIngredientStatus(item.quantity);
+                  const id = item.ingredientId;
+                  const isInlineEditing = editingId === id;
+                  const isSelected = selected.has(id);
+                  const multiSelect = selected.size >= 2;
+
+                  const displayQty = isInlineEditing
+                    ? editDraft.quantity
+                    : bulkMode && isSelected && drafts[id]?.quantity !== undefined
+                      ? drafts[id].quantity
+                      : item.quantity;
+                  const status = getIngredientStatus(displayQty);
+
                   return (
-                    <tr key={item.ingredientId}>
+                    <tr key={id} className={
+                      isInlineEditing ? 'adm-row-selected' :
+                      bulkMode && isSelected ? 'adm-row-selected' : ''
+                    }>
                       <td>
-                        <div className="adm-ingredient-cell">
-                          <strong>{item.name}</strong>
-                        </div>
+                        {isInlineEditing ? (
+                          <input
+                            className="adm-inline-input"
+                            value={editDraft.name}
+                            onChange={e => setEditDraft(d => ({ ...d, name: e.target.value }))}
+                            autoFocus
+                          />
+                        ) : bulkMode && isSelected && !multiSelect ? (
+                          <input
+                            className="adm-inline-input"
+                            value={drafts[id]?.name ?? item.name ?? ''}
+                            onChange={e => setDraftField(id, 'name', e.target.value)}
+                          />
+                        ) : (
+                          <div className="adm-ingredient-cell">
+                            <strong>{item.name}</strong>
+                          </div>
+                        )}
                       </td>
-                      <td>{Number(item.quantity || 0).toLocaleString('vi-VN')} </td>
+                      <td>
+                        {isInlineEditing ? (
+                          <input
+                            className="adm-inline-input"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={editDraft.quantity}
+                            onChange={e => setEditDraft(d => ({ ...d, quantity: e.target.value }))}
+                          />
+                        ) : bulkMode && isSelected ? (
+                          <input
+                            className="adm-inline-input"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={drafts[id]?.quantity ?? item.quantity ?? ''}
+                            onChange={e => setDraftField(id, 'quantity', e.target.value)}
+                          />
+                        ) : (
+                          Number(item.quantity || 0).toLocaleString('vi-VN')
+                        )}
+                      </td>
                       <td>
                         <span className={`adm-stock-badge ${status}`}>
                           {status === 'ok' ? 'Đủ hàng' : 'Sắp hết'}
                         </span>
                       </td>
                       <td>
-                        <div className="adm-row-actions">
-                          <button className="adm-btn small" onClick={() => startEdit(item)}>
-                            <AdminIcon name="edit" />
-                            Sửa
-                          </button>
-                          <button className="adm-btn small danger" onClick={() => deleteIngredient(item.ingredientId)}>
-                            <AdminIcon name="trash" />
-                            Xóa
-                          </button>
-                        </div>
+                        {isInlineEditing ? (
+                          <div className="adm-row-actions">
+                            <button className="adm-btn small primary" style={{ background: '#2e7d32', color: '#fff', borderColor: '#2e7d32' }} onClick={() => saveInlineEdit(id)}>
+                              Lưu
+                            </button>
+                            <button className="adm-btn small" onClick={cancelInlineEdit}>
+                              Hủy
+                            </button>
+                          </div>
+                        ) : bulkMode ? (
+                          <div className="adm-row-actions">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleSelect(id)}
+                            />
+                          </div>
+                        ) : (
+                          <div className="adm-row-actions">
+                            <button className="adm-btn small" onClick={() => startInlineEdit(item)}>
+                              <AdminIcon name="edit" />
+                              Sửa
+                            </button>
+                            <button className="adm-btn small danger" onClick={() => deleteIngredient(id)}>
+                              <AdminIcon name="trash" />
+                              Xóa
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
                 })}
                 {filteredItems.length === 0 && (
-                  <tr><td colSpan="4" className="adm-empty">Không có nguyên liệu phù hợp.</td></tr>
+                  <tr><td colSpan={bulkMode ? 5 : 5} className="adm-empty">Không có nguyên liệu phù hợp.</td></tr>
                 )}
               </tbody>
             </table>
@@ -236,6 +365,33 @@ export default function AdminStorageManagement({ currentUser }) {
           </div>
         )}
       </section>
+
+      {bulkMode && selected.size > 0 && (
+        <div className="adm-bulk-bar">
+          <div className="adm-bulk-bar-actions">
+            <span>Đã chọn <strong>{selected.size}</strong> nguyên liệu</span>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button className="adm-btn primary" onClick={saveBulk} disabled={saving}>
+                {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+              </button>
+              <button className="adm-btn" onClick={cancelBulk} style={{ background: 'rgba(255,255,255,0.15)', color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}>
+                Hủy
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {bulkMode && selected.size === 0 && (
+        <div className="adm-bulk-bar">
+          <div className="adm-bulk-bar-actions">
+            <span>Chọn nguyên liệu để chỉnh sửa hàng loạt</span>
+            <button className="adm-btn" onClick={cancelBulk} style={{ background: 'rgba(255,255,255,0.15)', color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}>
+              Thoát chế độ
+            </button>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

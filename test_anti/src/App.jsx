@@ -18,6 +18,7 @@ import AdminUserManagement from './pages/AdminPage/AdminUserManagement';
 import AdminTransactionManagement from './pages/AdminPage/AdminTransactionManagement';
 import AdminOrderManagement from './pages/AdminPage/AdminOrderManagement';
 import AdminStatisticsPage from './pages/AdminPage/AdminStatisticsPage';
+import ChatWidget from './components/ChatWidget';
 import api from './services/apiService';
 import { useToast } from './components/Toast';
 import './App.css';
@@ -627,6 +628,9 @@ export default function App() {
 
         <Route path="*" element={<HomePageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
       </Routes>
+
+      {/* AI Chatbot — floating, hiển thị trên mọi trang */}
+      <ChatWidget />
 
       {/* Toast lỗi đặt món (OUT_OF_STOCK, thiếu nguyên liệu, v.v.) */}
       {toastEl}

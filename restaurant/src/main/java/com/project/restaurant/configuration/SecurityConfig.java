@@ -77,6 +77,8 @@ public class SecurityConfig {
                   // MoMo IPN (POST) và return URL (GET) — public, không cần JWT
                   .requestMatchers(HttpMethod.POST, "/payment/momo/ipn").permitAll()
                   .requestMatchers(HttpMethod.GET, "/payment/momo/return").permitAll()
+                  // AI chatbot — public, không cần JWT
+                  .requestMatchers(HttpMethod.POST, "/ai/chat").permitAll()
                   .anyRequest().authenticated();
       });
 

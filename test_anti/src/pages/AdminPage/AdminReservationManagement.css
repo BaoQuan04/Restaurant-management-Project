@@ -155,25 +155,28 @@
   min-height: 600px;
   margin: 18px;
   padding: 54px 34px 64px;
-  background: #fbfdfb;
+  background: #faf7f0;
   border-radius: 8px;
+  overflow: hidden;
 }
 
-.admin-res-wall {
+.admin-floor-plan-bg {
   position: absolute;
-  left: 20px;
-  right: 20px;
-  height: 4px;
-  border-radius: 99px;
-  background: #172015;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
 }
 
-.admin-res-wall.top {
-  top: 0;
+/* Cho combined-main fill hết chiều ngang còn lại sau rmap-left */
+.admin-res-floor .combined-main {
+  flex: 1;
+  min-width: 0;
 }
 
-.admin-res-wall.bottom {
-  bottom: 38px;
+/* Dùng 1fr thay vì px cứng để các cột co giãn theo container */
+.admin-res-floor .mhall-row {
+  grid-template-columns: repeat(7, minmax(70px, 1fr));
 }
 
 .admin-res-table-grid {

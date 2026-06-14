@@ -3,6 +3,220 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-14 #81] – Frontend: AdminReservationManagement — Fix layout combined-main + tách FloorPlanBg thành shared component
+
+### Frontend (`test_anti/`)
+
+#### `src/components/FloorPlanBg.jsx` *(file mới)*
+- Tách 3 hàm `Plant`, `Window`, `FloorPlanBg` từ `ReservationPage.jsx` ra thành shared component.
+- Nhận prop `className` để mỗi nơi dùng có thể style riêng.
+
+#### `src/pages/ReservationPage.jsx`
+- Xóa định nghĩa local của `Plant`, `Window`, `FloorPlanBg`.
+- Thêm `import FloorPlanBg from '../components/FloorPlanBg'`.
+
+#### `src/pages/AdminPage/AdminReservationManagement.jsx`
+- **Fix `ALL_ROWS` thừa cột:** mỗi hàng có thêm `null` ở đầu (8 cột) so với ReservationPage (7 cột) → gây layout giãn ngang và N-04 bị đẩy ra ngoài màn hình. Sửa về đúng 7 cột.
+- Thêm `import FloorPlanBg from '../../components/FloorPlanBg'`.
+- Thay 2 div `.admin-res-wall` (top/bottom) bằng `<FloorPlanBg className="admin-floor-plan-bg" />`.
+- Thêm `style={{ position: 'relative', zIndex: 1 }}` cho `combined-wrapper` để nổi trên SVG.
+
+#### `src/pages/AdminPage/AdminReservationManagement.css`
+- Xóa style `.admin-res-wall` (không còn dùng).
+- Thêm `.admin-floor-plan-bg`: `position: absolute; inset: 0; width/height: 100%; z-index: 0`.
+- Đổi `background: #fbfdfb` → `#faf7f0` và thêm `overflow: hidden` cho `.admin-res-floor`.
+- Thêm `.admin-res-floor .combined-main { flex: 1; min-width: 0 }` — kéo dài grid bàn fill hết chiều ngang còn lại sau cột VIP.
+- Thêm `.admin-res-floor .mhall-row { grid-template-columns: repeat(7, minmax(70px, 1fr)) }` — 7 cột co giãn thay vì cố định 88px, xóa khoảng trắng thừa bên phải sơ đồ.
+
+---
+
+## [2026-06-14 #80] – Backend: AiService — Nhấn mạnh N-04 có 2 mặt cửa sổ
+
+### Backend (`restaurant/`)
+
+#### `src/main/java/com/project/restaurant/ai/AiService.java`
+- Cập nhật mô tả N-04: ghi rõ "BÀN DUY NHẤT CÓ 2 MẶT CỬA SỔ" (tường trên + tường phải) để phân biệt với N-01/N-02/N-03 chỉ có 1 mặt cửa sổ.
+- Thêm dòng nhắc ở phần QUAN TRỌNG: khi được hỏi so sánh, AI **bắt buộc** đề cập điểm này.
+
+---
+
+## [2026-06-14 #79] – Backend: AiService — Hiệu chỉnh mô tả sơ đồ bàn theo layout thực tế
+
+### Backend (`restaurant/`)
+
+#### `src/main/java/com/project/restaurant/ai/AiService.java`
+
+**Sửa mô tả sai lệch so với `ReservationPage.jsx`:**
+- **N-01**: bỏ "gần cây trang trí góc trái" (không tồn tại) → "góc trái khu sảnh chính (giáp khu VIP)".
+- **N-02**: làm rõ chậu cây ở "giữa cửa sổ 1 và 2", không phải phía trên N-02.
+- **N-03**: bổ sung "có chậu cây trang trí ngay phía trên" (plant tại `cx=690` trong SVG được ghi rõ là gần N-03).
+- **N-04**: đổi "sát cửa sổ thứ 4" → "gần cửa sổ thứ 4" (N-04 ở col 6, x≈794–900; cửa sổ 4 ở x=720–800, N-04 nằm về bên phải cửa sổ chứ không sát trực tiếp).
+- **N-08/N-09**: đổi "giữa sảnh" → "nửa trái sảnh" (N-08 ở col 0, N-09 ở col 2 — không phải trung tâm ngang).
+- **S-01**: tách riêng mô tả "nửa phải sảnh, bàn lớn Special".
+- **S-02**: tách riêng, bổ sung rõ "góc phải hàng giữa, gần cửa sổ tường phải".
+- **V-05/V-06 (sửa quan trọng)**: bỏ hoàn toàn "nằm ngay phía trên lối vào" (sai — lối vào ở x=620–820, V-05/V-06 ở x≈423–529, lệch trái). Thay bằng mô tả đúng: "phía dưới sảnh, lệch về bên trái so với lối vào"; V-05 có chậu cây bên trái (`cx=225`); V-06 gần chậu cây trái cổng vào (`cx=602`).
+- Cập nhật phần QUAN TRỌNG: ghi rõ lối vào ở giữa-phải tường dưới; V-05/V-06 không phải ngay trên cổng.
+- Cập nhật tóm tắt nhanh: "Muốn gần lối vào, không gian VIP nhỏ" → "Muốn không gian VIP nhỏ, phía dưới sảnh (gần lối vào)".
+
+---
+
+## [2026-06-14 #78] – Backend: AiService — Bổ sung mô tả sơ đồ bàn + chuẩn hóa format liệt kê
+
+### Backend (`restaurant/`)
+
+#### `src/main/java/com/project/restaurant/ai/AiService.java`
+
+**Thêm mô tả sơ đồ bàn vào `SYSTEM_PROMPT_TEMPLATE`:**
+- Bổ sung toàn bộ layout 20 bàn (3 khu: VIP trái, sảnh chính 5 hàng, V-05/V-06 gần lối vào).
+- Mô tả từng bàn kèm: loại (Standard/Special/VIP), số chỗ, hệ số phụ phí, vị trí, đặc điểm.
+- Ghi rõ các bàn **gần cửa sổ**: chỉ N-01–N-04 (tường trên, 4 cửa sổ) và S-02 (tường phải).
+- Ghi rõ các bàn **gần cây trang trí**: N-01/N-02/N-03 (cây tường trên), N-04 (cây góc), V-05/V-06 (cây 2 bên cổng lối vào).
+- Nhấn mạnh khu VIP (V-01–V-06) **KHÔNG CÓ CỬA SỔ** để AI không gợi ý sai khi khách hỏi bàn gần cửa sổ.
+- Thêm dòng QUAN TRỌNG tổng kết bàn gần cửa sổ ở cuối phần sơ đồ.
+- Thêm bảng tóm tắt nhanh theo nhu cầu (ánh sáng / riêng tư / gần lối vào / nhóm đông / loại bàn).
+
+**Thêm quy tắc format liệt kê bàn:**
+- Bắt buộc liệt kê tên từng bàn cụ thể (không được chỉ nói "có X bàn còn trống").
+- Format mỗi bàn một dòng: `• **Tên bàn** — X chỗ — [đặc điểm nổi bật]`.
+
+---
+
+## [2026-06-13 #77] – Frontend: ReservationPage — Bố trí cây xanh SVG + tinh chỉnh layout grid
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/ReservationPage.jsx`
+
+**Thêm prop `opacity` cho component `Plant`:**
+- Cho phép điều chỉnh độ mờ từng cây; mặc định `0.82` như cũ.
+
+**Bổ sung và tinh chỉnh chậu cây SVG:**
+- Thêm cây lối vào trái `(602,524)` đối xứng với cây phải `(838,524)`.
+- Thêm cây tường trên: `(330,22)` giữa N-01 và N-02.
+- Thêm cây tường đáy gần V-05: `(225,526)`.
+- Xóa các cây gây nhiễu hoặc sai vị trí: góc trái VIP `(68,42/508)`, vách ngăn VIP `(170,130/225/318)`, góc bổ sung `(36,24/526)`, privacy screen V-06 `(576/598)`, island V-05 `(370/392)`, tường phải `(856,268)`, giữa N-09–S-01 `(574,278)`, giữa N-02–N-03 `(520,22)`.
+- Dịch cây lối vào trái: `622` → `580` → `602` (căn đối xứng với cây phải).
+- Dịch cây tường trên: `356` → `330` (giữa N-01 và N-02 sau khi xóa cột trống).
+- Dịch cây tường đáy: `460` → `310` → `225` (ra xa V-05, gần góc trái).
+
+**Xóa cột trống (col 0) khỏi `ALL_ROWS`:**
+- Mọi hàng đều có `null` ở index 0 → loại bỏ để grid gọn hơn.
+- 5 hàng giảm từ 8 ô xuống 7 ô mỗi hàng.
+
+#### `src/pages/ReservationPage.css`
+
+**Cập nhật `.mhall-row` và tất cả breakpoints:**
+- `grid-template-columns`: `repeat(8, ...)` → `repeat(7, ...)` ở 4 breakpoints (88px / 72px / 60px / 46px).
+
+---
+
+## [2026-06-13 #76] – Frontend: ReservationPage — Tinh chỉnh SVG background (lối vào, cửa sổ, cây)
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/ReservationPage.jsx`
+
+**Dịch lối vào sang phải:**
+- Gap tường đáy: `320–520` → `620–820` (dịch +300) để tránh đè lên V-05/V-06.
+- Cập nhật đồng bộ: 2 cột cửa, 2 arc swing, thảm (`rect`), 2 đường kẻ thảm, nhãn "LỐI VÀO" (center x: 420 → 720).
+
+**Thêm cửa sổ tường trên:**
+- Thêm `Window x1={720} x2={800}` — lấp khoảng trống giữa cửa sổ cũ (640) và góc tường phải.
+
+**Làm lại bố cục chậu cây (4 → 7 cây, 3 kích cỡ):**
+- Xóa toàn bộ 4 cây cũ, thay bằng 7 cây bố trí có chủ đích:
+  - `r=12`: góc trên phải `(876,22)` sát giao tường trên–phải; góc phải lối vào `(838,524)`.
+  - `r=11`: góc trên trái VIP `(68,42)`; góc dưới trái VIP `(68,508)`.
+  - `r=10`: tường trên gần N-03 `(690,42)`; tường phải giữa 2 cửa sổ `(856,268)`.
+- Xóa cây cạnh trái lối vào (cx=602) — nằm lấn vào khu bàn.
+
+---
+
+## [2026-06-12 #75] – Frontend: ReservationPage — Làm lại giao diện khu VIP + khôi phục SVG background
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/ReservationPage.jsx`
+
+**Khôi phục SVG background (`FloorPlanBg`):**
+- Thêm lại component `Plant` và `FloorPlanBg` sau khi bị xóa ở phiên trước.
+- Tách component `Window` riêng để tái sử dụng cho cửa sổ tường trên và tường phải.
+- SVG background gồm: nền sàn tile, vùng VIP tô `#fdf6e3`, tường ngoài 4 cạnh, 3 cửa sổ tường trên, 2 cửa sổ tường phải, 4 chậu cây, lối vào có arc cửa + thảm + nhãn "LỐI VÀO".
+
+**Xóa 2 chậu cây lấn vào vị trí bàn:**
+- Xóa `Plant cx={840} cy={60}` — nằm đè lên khu vực bàn N-04.
+- Xóa `Plant cx={560} cy={520}` — nằm đè lên khu vực bàn V-06.
+
+#### `src/pages/ReservationPage.css`
+
+**Đổi style `.rmap-left-cell` từ card sang phòng:**
+- Xóa `border: 2px solid #d1a520` và `border-radius: 10px` — ô không còn trông như card nổi.
+- Đổi thành `border: 2px solid transparent` + `border-radius: 0` + `background: transparent`.
+- `.rmap-left-cell-selected`: chuyển từ `border-color` sang `box-shadow: inset 0 0 0 2px #F59E0B` + `background: rgba(245,158,11,0.07)`.
+
+**Thêm nền cho khu VIP:**
+- `.rmap-left`: thêm `background: #fdf6e3` — khớp màu vùng VIP trong SVG background.
+
+---
+
+## [2026-06-12 #74] – Frontend: ReservationPage — Refactor vách VIP sang CSS + fix layout
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/ReservationPage.jsx`
+
+**Xóa khu bếp khỏi SVG:**
+- Xóa constants `kitX`, `kitH`; xóa 2 rect nền bếp, pattern `fpHatch`, 2 đường vách tường bếp, text label "BẾP".
+
+**Chuyển vách phòng VIP từ SVG sang CSS:**
+- Xóa toàn bộ phần SVG phức tạp: 5 đoạn tường phải VIP, 4 cửa arc, 3 vách ngang (`vipDivY`), constants `vipDivY`/`dSz`/`vipDoorY`.
+- SVG `FloorPlanBg` giờ chỉ còn: nền sàn, tường ngoài, cửa sổ, chậu cây, lối vào — không có phần nào cần khớp với DOM.
+
+**Fix class `.floor-plan-bg` bị linter xóa:**
+- Thêm lại rule `.floor-plan-bg { position: absolute; inset: 0; ... }` vào CSS.
+
+**Fix `.floor-map` mất `position: relative`:**
+- Linter đã xóa `position: relative` khỏi `.floor-map`, khiến SVG thoát khỏi container và bàn render bên dưới thay vì overlay. Đã khôi phục.
+
+#### `src/pages/ReservationPage.css`
+
+**Vách phòng VIP bằng CSS:**
+- `.rmap-left`: `gap: 0`, `padding-right: 0`, `border-right: 4px solid #1c1c1c` làm tường phải VIP; `align-self: stretch` để column kéo dài bằng cột chính.
+- `.rmap-left-cell`: thêm `flex: 1` — 4 phòng chia đều chiều cao, tự căn theo layout thực mà không cần tính tọa độ SVG.
+- `.rmap-left-cell:not(:last-child)`: `border-bottom: 3px solid #1c1c1c` làm vách ngăn giữa các phòng.
+- Cập nhật responsive breakpoints (max-width: 768px, 480px): `gap: 0`, `padding-right: 0`.
+- `.combined-wrapper`: `align-items: flex-start` → `align-items: stretch` để cột VIP stretch đồng bộ với cột chính.
+
+---
+
+## [2026-06-12 #73] – Frontend: ReservationPage — Cải thiện sơ đồ phòng VIP
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/ReservationPage.jsx`
+
+**Dọn nhãn khu vực trên SVG:**
+- Xóa text label `PHÒNG VIP` và `KHU VỰC CHÍNH` khỏi SVG background (giữ lại `BẾP` và `LỐI VÀO`).
+- Xóa `<p className="rmap-section-label">VIP Room</p>` khỏi cột trái JSX.
+
+**Legend:**
+- Chuyển `<div className="floor-legend">` ra ngoài `floor-map` div, đặt bên dưới bản đồ thay vì overlay lên trên.
+
+**Phòng VIP riêng biệt (`FloorPlanBg`):**
+- Xóa 2 chậu cây trong khu VIP (`cx=68, cy=42` và `cx=68, cy=508`).
+- Thay tường phải VIP nguyên khối (có 1 cửa 80px) → 5 đoạn tường + **4 cửa nhỏ 32px** (mỗi phòng 1 cửa).
+- Thêm 3 vách ngang (`vipDivY`) chia khu VIP thành **4 phòng riêng bằng nhau**.
+- Vị trí vách: `[140, 275, 411]` — chia đều SVG từ y=4 đến y=546 (135–136 units/phòng).
+- Vị trí cửa (`vipDoorY`): `[56, 192, 327, 463]` — mỗi cửa nằm chính giữa tường phòng tương ứng.
+
+#### `src/pages/ReservationPage.css`
+
+**Bỏ viền mặc định bàn VIP:**
+- `.rmap-left-cell`: đổi `border: 2px solid #d1a520` → `transparent`, `background: #fffbf0` → `transparent`. Viền vàng chỉ hiện qua `.rmap-left-cell-selected` khi được chọn.
+- `.rmap-bordered-cell`: tương tự — border và background về transparent. Viền chỉ hiện qua `.rmap-bordered-cell-selected`.
+
+---
+
 ## [2026-06-10 #72] – Frontend: AdminStatisticsPage — Tab switch Bán Chạy/Chậm + Fix Hour Chart
 
 ### Frontend (`test_anti/`)

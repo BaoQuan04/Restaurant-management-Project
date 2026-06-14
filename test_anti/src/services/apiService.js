@@ -478,7 +478,15 @@ const uploads = {
 };
 
 // ─────────────────────────────────────────────────────
+//  AI CHATBOT
+// ─────────────────────────────────────────────────────
+const ai = {
+  /** Gửi tin nhắn tới AI chatbot; trả về { reply: string } */
+  chat: (message) => request('POST', '/ai/chat', { message }),
+};
+
+// ─────────────────────────────────────────────────────
 //  EXPORT
 // ─────────────────────────────────────────────────────
-const api = { auth, categories, products, reviews, ingredients, orders, orderItems, users, reservations, tables, transactions, payment, checkoutV2, uploads };
+const api = { auth, categories, products, reviews, ingredients, orders, orderItems, users, reservations, tables, transactions, payment, checkoutV2, uploads, ai };
 export default api;

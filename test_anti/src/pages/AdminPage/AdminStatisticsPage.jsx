@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import api from '../../services/apiService';
+import { SkeletonStatisticsPage } from './AdminSkeleton';
 import './AdminStatisticsPage.css';
+import './AdminManagement.css';
 
 const MONTH_LABELS = ['T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','T11','T12'];
 
@@ -386,12 +388,7 @@ export default function AdminStatisticsPage() {
   for (let y = now.getFullYear() - 2; y <= now.getFullYear(); y++) years.push(y);
 
   if (loading) {
-    return (
-      <div className="st-loading">
-        <div className="st-spinner" />
-        <p>Đang tải dữ liệu thống kê...</p>
-      </div>
-    );
+    return <SkeletonStatisticsPage />;
   }
 
   if (error) {

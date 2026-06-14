@@ -2,17 +2,19 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import './AdminReservationManagement.css';
 import '../../pages/ReservationPage.css';
 import api from '../../services/apiService';
+import { SkeletonReservationCards } from './AdminSkeleton';
 import AdminTableDetailModal from '../../components/AdminTableDetailModal';
+import FloorPlanBg from '../../components/FloorPlanBg';
 
 /* ── Floor layout — mirrors ReservationPage exactly ── */
 const VIP_LEFT_COL = ['V-01', 'V-02', 'V-03', 'V-04'];
 const VIP_SMALL_SET = new Set(['V-05', 'V-06']);
 const ALL_ROWS = [
-  [null,  'N-01', null,  'N-02', null,  'N-03', null,  'N-04'],
-  [null,  null,   'N-05', null,  'N-06', null,  'N-07', null  ],
-  [null,  'N-08', null,  'N-09', null,  'S-01', null,  'S-02'],
-  [null,  null,   'S-03', null,  'S-04', null,  'S-05', null  ],
-  [null,  null,   null,  'V-05', 'V-06', null,  null,  null  ],
+  ['N-01', null,  'N-02', null,  'N-03', null,  'N-04'],
+  [null,   'N-05', null,  'N-06', null,  'N-07', null  ],
+  ['N-08', null,  'N-09', null,  'S-01', null,  'S-02'],
+  [null,   'S-03', null,  'S-04', null,  'S-05', null  ],
+  [null,   null,  'V-05', 'V-06', null,  null,  null  ],
 ];
 
 const STATUS_CONFIG = {
@@ -872,10 +874,7 @@ export default function AdminReservationManagement({ currentUser }) {
       </div> */}
 
       {loading ? (
-        <div className="admin-res-loading">
-          <div className="admin-res-spinner"></div>
-          <p>Đang tải dữ liệu...</p>
-        </div>
+        <SkeletonReservationCards count={6} />
       ) : (
         <>
         {/* ── Đang phục vụ (expandable, tích hợp xác nhận thu tiền) ── */}
@@ -1070,11 +1069,10 @@ export default function AdminReservationManagement({ currentUser }) {
         <section className="admin-res-map-layout">
           <div className="admin-res-map-panel">
             <div className="admin-res-floor">
-              <div className="admin-res-wall top" />
-              <div className="admin-res-wall bottom" />
+              <FloorPlanBg className="admin-floor-plan-bg" />
 
               {/* Combined layout — mirrors ReservationPage */}
-              <div className="combined-wrapper">
+              <div className="combined-wrapper" style={{ position: 'relative', zIndex: 1 }}>
                 {/* VIP column — left */}
                 <div className="rmap-left">
                   <p className="rmap-section-label">VIP Room</p>

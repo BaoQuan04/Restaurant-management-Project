@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import api from '../../services/apiService';
 import AdminIcon from './AdminIcon';
+import { SkeletonRows } from './AdminSkeleton';
 import './AdminManagement.css';
 
 const ITEMS_PER_PAGE = 10;
@@ -306,7 +307,7 @@ export default function AdminTransactionManagement() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan="9" className="adm-empty">Đang tải dữ liệu...</td></tr>
+                <SkeletonRows rows={8} cols={9} />
               ) : filteredReservations.length === 0 ? (
                 <tr><td colSpan="9" className="adm-empty">Không có lịch sử đặt bàn nào.</td></tr>
               ) : filteredReservations.map(r => (

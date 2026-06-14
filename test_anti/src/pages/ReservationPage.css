@@ -101,11 +101,23 @@
 }
 
 .floor-map {
-  background: white;
+  background: #faf7f0;
   border-radius: 12px;
   overflow-x: auto;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  position: relative;
 }
+
+.floor-plan-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  display: block;
+  border-radius: 12px;
+}
+
 
 .floor-wall-top,
 .floor-wall-bottom {
@@ -702,7 +714,7 @@
   gap: 0;
   padding: 32px 28px;
   overflow-x: auto;
-  align-items: flex-start;
+  align-items: stretch;
 }
 
 .combined-main {
@@ -723,7 +735,7 @@
 /* row-individual: 8 cols */
 .mhall-row {
   display: grid;
-  grid-template-columns: repeat(8, 88px);
+  grid-template-columns: repeat(7, 88px);
   gap: 16px;
   align-items: center;
 }
@@ -743,14 +755,24 @@
   align-items: flex-start;
 }
 
-/* Left column: VIP 8-slot bordered cells */
+/* Left column: VIP rooms */
 .rmap-left {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-right: 24px;
-  border-right: 2px solid #e5e7eb;
+  gap: 0;
+  padding-right: 0;
+  border-right: 4px solid #1c1c1c;
   flex-shrink: 0;
+  align-self: stretch;
+  background: #fdf6e3;
+}
+
+.rmap-left-cell {
+  flex: 1;
+}
+
+.rmap-left-cell:not(:last-child) {
+  border-bottom: 3px solid #1c1c1c;
 }
 
 .rmap-section-label {
@@ -764,15 +786,15 @@
 }
 
 .rmap-left-cell {
-  border: 2px solid #d1a520;
-  border-radius: 10px;
+  border: 2px solid transparent;
+  border-radius: 0;
   padding: 12px 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fffbf0;
+  background: transparent;
   box-sizing: border-box;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: box-shadow 0.2s;
 }
 
 .rmap-left-cell-placeholder {
@@ -781,9 +803,8 @@
 }
 
 .rmap-left-cell-selected {
-  border-color: #F59E0B;
-  border-width: 3px;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+  background: rgba(245, 158, 11, 0.07);
+  box-shadow: inset 0 0 0 2px #F59E0B;
 }
 
 /* Right: sparse 7-column grid */
@@ -895,7 +916,7 @@
     gap: 12px;
   }
   .mhall-row {
-    grid-template-columns: repeat(8, 72px);
+    grid-template-columns: repeat(7, 72px);
     gap: 10px;
   }
   .mhall-row.mhall-row-short {
@@ -936,7 +957,7 @@
     overflow-x: auto;
   }
   .mhall-row {
-    grid-template-columns: repeat(8, 60px);
+    grid-template-columns: repeat(7, 60px);
     gap: 8px;
   }
   .mhall-row.mhall-row-short {
@@ -946,8 +967,8 @@
     padding: 20px 12px;
   }
   .rmap-left {
-    padding-right: 14px;
-    gap: 8px;
+    padding-right: 0;
+    gap: 0;
   }
   .rmap-right {
     padding-left: 14px;
@@ -987,7 +1008,7 @@
     gap: 8px;
   }
   .mhall-row {
-    grid-template-columns: repeat(8, 46px);
+    grid-template-columns: repeat(7, 46px);
     gap: 4px;
   }
   .mhall-row.mhall-row-short {
@@ -997,8 +1018,8 @@
     padding: 14px 8px;
   }
   .rmap-left {
-    padding-right: 10px;
-    gap: 6px;
+    padding-right: 0;
+    gap: 0;
   }
   .rmap-right {
     padding-left: 10px;

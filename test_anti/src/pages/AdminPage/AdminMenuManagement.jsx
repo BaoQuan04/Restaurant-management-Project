@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import api from '../../services/apiService';
 import AdminIcon from './AdminIcon';
+import { SkeletonCards } from './AdminSkeleton';
 import './AdminManagement.css';
 
 const emptyDish = {
@@ -699,7 +700,7 @@ export default function AdminMenuManagement({ currentUser }) {
       {error && <div className="adm-alert">{error}</div>}
 
       {loading ? (
-        <div className="adm-panel adm-muted">Đang tải dữ liệu...</div>
+        <section className="adm-dish-grid"><SkeletonCards count={8} /></section>
       ) : (
         <>
           <section className="adm-dish-grid">

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import api from '../services/apiService';
 import './ChatWidget.css';
 
@@ -52,6 +53,8 @@ export default function ChatWidget() {
   const [loading, setLoading]   = useState(false);
   const bottomRef               = useRef(null);
   const inputRef                = useRef(null);
+  const location                = useLocation();
+  const isTablePage             = location.pathname.startsWith('/table/');
 
   useEffect(() => {
     if (open) bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -147,7 +150,7 @@ export default function ChatWidget() {
     <>
       {/* Floating button */}
       <button
-        className={`chat-fab ${open ? 'chat-fab--open' : ''}`}
+        className={`chat-fab ${open ? 'chat-fab--open' : ''} ${isTablePage ? 'chat-fab--left' : ''}`}
         onClick={() => setOpen(v => !v)}
         aria-label="Mở trợ lý AI"
       >
@@ -161,7 +164,7 @@ export default function ChatWidget() {
 
       {/* Chat panel */}
       {open && (
-        <div className="chat-panel">
+        <div className={`chat-panel ${isTablePage ? 'chat-panel--left' : ''}`}>
           <div className="chat-header">
             <div className="chat-header__info">
               <span className="chat-header__dot" />

@@ -256,12 +256,12 @@
   .tt-card-header { padding: 10px 14px; }
   .tt-card-body   { padding: 14px; overflow-x: auto; }
 
-  .tt-actions { flex-direction: column; }
-  .tt-actions .tt-btn { width: 100%; justify-content: center; }
+  .tt-actions { flex-direction: column; gap: 8px; }
+  .tt-actions .tt-btn { width: 100%; justify-content: center; padding: 13px 14px; font-size: 14px; }
 
-  .tt-order-price { font-size: 18px; }
+  .tt-order-price { font-size: 20px; }
 
-  .tt-pay-selector { gap: 6px; }
+  .tt-pay-selector { gap: 6px; padding: 10px 12px; }
 
   .tt-res-detail-row { flex-direction: column; gap: 2px; }
   .tt-detail-label   { min-width: unset; padding-top: 0; }
@@ -269,13 +269,26 @@
   .tt-item-name  { font-size: 12px; }
   .tt-item-price { font-size: 12px; }
   .tt-item-total { font-size: 14px; }
+
+  /* Pre-login card full screen feel on small phones */
+  .ttp-prelogin-card { padding: 28px 20px; }
+
+  /* Pay chips bigger touch target */
+  .tt-pay-chip { padding: 8px 16px; font-size: 13px; }
 }
 
 @media (max-width: 480px) {
-  .tt-info-panel { padding: 8px; gap: 10px; }
+  .tt-info-panel { padding: 8px; gap: 8px; }
   .tt-card-body  { padding: 12px; }
-  .tt-order-price { font-size: 16px; }
-  .tt-pay-chip { font-size: 11px; padding: 4px 10px; }
+  .tt-order-price { font-size: 18px; }
+  .tt-pay-chip { font-size: 12px; padding: 8px 14px; }
+
+  /* Thông tin đặt bàn: compact hơn */
+  .tt-res-detail-grid { gap: 8px; }
+  .tt-detail-value { font-size: 13px; }
+
+  /* Đặt bàn badge */
+  .ttp-prelogin-table-badge { font-size: 12px; padding: 4px 14px; }
 }
 
 /* ── Pre-login screen ── */

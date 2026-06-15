@@ -271,17 +271,14 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
             {currentUser ? (
               <button
                 className="nb-user-btn"
-                onClick={() => !disableDropdown && setDropdownOpen(prev => !prev)}
+                onClick={() => setDropdownOpen(prev => !prev)}
                 aria-expanded={dropdownOpen}
-                style={disableDropdown ? { cursor: 'default' } : undefined}
               >
                 <div className="nb-avatar"><Avatar avatarUrl={avatarUrl} initials={initials} className="nb-avatar" /></div>
                 <span className="nb-username">{username}</span>
-                {!disableDropdown && (
-                  <svg className={`nb-chevron ${dropdownOpen ? 'open' : ''}`} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
-                )}
+                <svg className={`nb-chevron ${dropdownOpen ? 'open' : ''}`} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
               </button>
             ) : (
               <button className="nb-login-btn" onClick={() => setDropdownOpen(prev => !prev)} aria-expanded={dropdownOpen}>
@@ -289,7 +286,7 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
               </button>
             )}
 
-            {dropdownOpen && !disableDropdown && (
+            {dropdownOpen && (
               <div className="nb-dropdown">
                 {currentUser ? (
                   <div className="nb-dropdown-menu">
@@ -297,12 +294,12 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
                       <div className="nb-dd-avatar"><Avatar avatarUrl={avatarUrl} initials={initials} className="nb-dd-avatar" /></div>
                       <div>
                         <p className="nb-dd-name">{username}</p>
-                        <p className="nb-dd-label">{isAdmin ? 'Admin' : 'Đã đăng nhập'}</p>
+                        <p className="nb-dd-label">{disableDropdown ? 'Tài khoản bàn' : isAdmin ? 'Admin' : 'Đã đăng nhập'}</p>
                       </div>
                     </div>
                     <hr className="nb-dd-divider" />
 
-                    {isAdmin && (
+                    {!disableDropdown && isAdmin && (
                       <>
                         <button className="nb-dd-item nb-dd-admin-title" onClick={() => { navigate('/admin'); setDropdownOpen(false); }}>
                           <NavIcon name="admin" />
@@ -312,15 +309,22 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
                       </>
                     )}
 
-                    <button className="nb-dd-item" onClick={() => { navigate('/profile'); setDropdownOpen(false); }}>
-                      <NavIcon name="user" />
-                      Trang cá nhân
-                    </button>
-                    <button className="nb-dd-item" onClick={() => { navigate('/'); setDropdownOpen(false); }}>
-                      <NavIcon name="home" />
-                      Trang chủ
-                    </button>
-                    <button className="nb-dd-item nb-dd-signout" onClick={handleLogout}>
+                    {!disableDropdown && (
+                      <button className="nb-dd-item" onClick={() => { navigate('/profile'); setDropdownOpen(false); }}>
+                        <NavIcon name="user" />
+                        Trang cá nhân
+                      </button>
+                    )}
+                    {!disableDropdown && (
+                      <button className="nb-dd-item" onClick={() => { navigate('/'); setDropdownOpen(false); }}>
+                        <NavIcon name="home" />
+                        Trang chủ
+                      </button>
+                    )}
+                    <button
+                      className="nb-dd-item nb-dd-signout"
+                      onClick={() => { setDropdownOpen(false); disableDropdown ? onLogout?.() : handleLogout(); }}
+                    >
                       <NavIcon name="logout" />
                       Đăng xuất
                     </button>

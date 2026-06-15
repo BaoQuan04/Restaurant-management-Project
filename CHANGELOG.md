@@ -3,6 +3,70 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-15 #87] – Frontend: Đăng xuất tài khoản bàn qua dropdown
+
+### Frontend (`test_anti/`)
+
+#### `src/components/Navbar.jsx`
+- Bỏ `disableDropdown` chặn click: user button của tài khoản bàn giờ mở dropdown bình thường (arrow chevron luôn hiển thị).
+- Dropdown tài khoản bàn hiện menu tối giản: chỉ hiển thị tên + label **"Tài khoản bàn"** + nút **Đăng xuất** (ẩn Trang cá nhân, Trang chủ, Site admin).
+- Nút Đăng xuất trong dropdown: khi `disableDropdown=true` gọi `onLogout?.()` trực tiếp (không `navigate('/')`) → người dùng tiếp theo thấy màn pre-login ngay tại trang bàn; tài khoản thường vẫn dùng `handleLogout()` cũ.
+
+#### `src/components/Navbar.css`
+- Xóa class `.nb-table-logout` / `.nb-table-logout-label` (không còn dùng nút riêng biệt nữa).
+
+---
+
+## [2026-06-15 #86] – Frontend: Tối ưu giao diện mobile TestTablePage + fix chatbot đè nút giỏ hàng
+
+### Frontend (`test_anti/`)
+
+#### `src/App.css`
+- **Fix bug floating buttons chồng nhau:** `.floating-cart-btn` đổi từ `position: fixed` (tự định vị) sang `position: relative` — nút cart và nút checkout giờ stack đúng trong flex group, không còn đè nhau.
+- `.floating-cart-group`: dịch vị trí về `bottom: 24px; right: 20px`, thêm gap hợp lý.
+- `.category-bar-wrapper`: thêm `position: sticky; top: 0; z-index: 40` — thanh danh mục giữ nguyên khi cuộn thực đơn.
+- `menu-grid` ở `≤768px` và `≤480px`: giữ **2 cột** (trước đây 480px xuống 1 cột) — hiển thị nhiều món hơn trên điện thoại.
+- `main-content` mobile: tăng `padding-bottom` lên `88px` để nội dung không bị che bởi nút floating.
+
+#### `src/components/CategoryTabs.css`
+- Mobile (`≤768px`): `.category-tabs` thêm `overflow-x: auto; scrollbar-width: none` — cuộn ngang mượt, không bị cắt khi nhiều danh mục.
+- Search box chuyển xuống hàng riêng (border-top), mở rộng `calc(100% - 44px)` khi focus.
+
+#### `src/components/Cart.css`
+- Mobile (`≤480px`): giỏ hàng đổi từ drawer bên phải sang **bottom sheet** — animation `slideUp`, `border-radius: 20px 20px 0 0`, handle bar ở đầu, `max-height: 88vh`.
+
+#### `src/components/FoodCard.jsx` + `FoodCard.css`
+- Thêm hàm `handleQuickAdd` — thêm 1 món vào giỏ ngay lập tức mà không cần mở overlay.
+- Thêm nút **"+"** tròn (`fc-quick-add`) luôn hiển thị ở góc phải dưới thẻ món — giảm từ 2 tap xuống **1 tap** trên mobile.
+- Đổi `<p className="food-card-price">` sang layout `.food-card-price-row` (flex) để chứa giá + nút "+".
+- Mobile: thu nhỏ padding card, font-size tên/giá để vừa 2 cột.
+
+#### `src/components/ChatWidget.jsx` + `ChatWidget.css`
+- Import `useLocation`; tính `isTablePage = pathname.startsWith('/table/')`.
+- Khi ở trang bàn: FAB và panel chatbot dịch sang **bottom-left** (`left: 20px`) tránh đè lên floating cart buttons ở bottom-right.
+- Mobile: panel vẫn full-width; FAB `left: 14px; bottom: 16px` đối xứng với cart buttons bên phải.
+
+#### `src/pages/TestTablePage.css`
+- Mobile: nút thanh toán full-width, `padding: 13px` tăng touch target; pay chips lớn hơn (`padding: 8px 16px`); spacing thông tin đặt bàn thoáng hơn.
+
+---
+
+## [2026-06-15 #84] – Backend: Fix NPE trong updateProductStatuses
+
+### Backend (`restaurant/`)
+
+#### `src/main/java/com/project/restaurant/services/impl/OrderServiceImpl.java`
+- `updateProductStatuses()`: thêm null check `if (ing == null) return false` — phòng thủ trường hợp `pi.getIngredient()` trả về `null` do `@SQLRestriction("is_deleted = 0")` trên `IngredientEntity` filter ra ingredient đã bị soft-delete, gây NPE khi gọi `ing.getIngredientId()`. Xử lý: product có recipe trỏ đến ingredient đã xóa sẽ bị đánh `OUT_OF_STOCK`.
+
+> **Lưu ý:** Cơ chế cascade soft-delete recipe trong `IngredientServiceImpl.delete()` đã có từ #83 — null guard này chỉ là lớp phòng thủ cho data cũ trước khi có cascade. Để dứt điểm, chạy SQL cleanup:
+> ```sql
+> UPDATE recipes SET is_deleted = extract(epoch from now()) * 1000
+> WHERE ingredient_id IN (SELECT ingredient_id FROM ingredients WHERE is_deleted != 0)
+> AND is_deleted = 0;
+> ```
+
+---
+
 ## [2026-06-15 #83] – Backend + Frontend: Nhiều fix đồng thời
 
 ### Backend (`restaurant/`)

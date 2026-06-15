@@ -636,6 +636,7 @@ public class OrderServiceImpl implements OrderService {
             boolean canMakeOne = product.getProductIngredients().stream()
                     .allMatch(pi -> {
                         IngredientEntity ing = pi.getIngredient();
+                        if (ing == null) return false; // recipe còn tham chiếu ingredient đã xóa
                         // Ưu tiên dùng giá trị đã cập nhật trong memory (tránh đọc DB cũ)
                         IngredientEntity updated = updatedIngredients.get(ing.getIngredientId());
                         double available = (updated != null) ? updated.getQuantity() : ing.getQuantity();

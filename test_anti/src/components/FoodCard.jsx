@@ -44,6 +44,14 @@ export default function FoodCard({ item, onAddToCart, onViewDetail, hideDetail =
     }, 1500);
   };
 
+  const handleQuickAdd = (e) => {
+    e.stopPropagation();
+    if (!onAddToCart) return;
+    onAddToCart(item, 1);
+    setAddedFeedback(true);
+    setTimeout(() => setAddedFeedback(false), 1000);
+  };
+
   const handleQtyChange = (e, delta) => {
     e.stopPropagation();
     setQty(q => Math.max(1, q + delta));
@@ -141,7 +149,18 @@ export default function FoodCard({ item, onAddToCart, onViewDetail, hideDetail =
             </span>
           )}
         </div>
-        <p className="food-card-price">{item.price.toLocaleString('vi-VN')} VND</p>
+        <div className="food-card-price-row">
+          <p className="food-card-price">{item.price.toLocaleString('vi-VN')} đ</p>
+          {showAddToCart && !isOutOfStock && (
+            <button
+              className={`fc-quick-add${addedFeedback ? ' added' : ''}`}
+              onClick={handleQuickAdd}
+              aria-label="Thêm vào giỏ"
+            >
+              {addedFeedback ? '✓' : '+'}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

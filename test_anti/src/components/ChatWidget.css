@@ -318,6 +318,17 @@
   color: #8B1A1A;
 }
 
+/* ── Table page: chatbot dịch sang bottom-left để không đè floating cart ── */
+.chat-fab--left {
+  right: auto;
+  left: 20px;
+}
+
+.chat-panel--left {
+  right: auto;
+  left: 20px;
+}
+
 /* ── Responsive ──────────────────────────────────────────── */
 @media (max-width: 480px) {
   .chat-panel {
@@ -328,8 +339,21 @@
     border-radius: 18px 18px 0 0;
   }
 
+  /* Panel left cũng full-width trên mobile */
+  .chat-panel--left {
+    left: 0;
+    right: 0;
+    width: 100vw;
+  }
+
   .chat-fab {
     right: 16px;
     bottom: 20px;
+  }
+
+  .chat-fab--left {
+    right: auto;
+    left: 14px;
+    bottom: 16px;
   }
 }

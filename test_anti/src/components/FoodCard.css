@@ -224,6 +224,43 @@
   color: #b91c1c;
 }
 
+/* Price row: tên + nút "+" */
+.food-card-price-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+/* Nút quick-add luôn hiển thị ở góc phải card */
+.fc-quick-add {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--green-primary);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s, transform 0.12s;
+  border: none;
+  cursor: pointer;
+}
+.fc-quick-add:hover { background: var(--green-dark); transform: scale(1.12); }
+.fc-quick-add.added { background: #16a34a; font-size: 14px; }
+
+@media (max-width: 768px) {
+  .food-card-info { padding: 10px 10px 12px; }
+  .food-card-name { font-size: 12px; }
+  .food-card-price { font-size: 12px; }
+  .fc-quick-add { width: 32px; height: 32px; font-size: 22px; }
+}
+
 /* Mobile: disable CSS hover, use tap (fc-mobile-active) instead */
 @media (hover: none) {
   .food-card:hover .food-card-overlay {

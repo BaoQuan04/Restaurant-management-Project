@@ -53,7 +53,9 @@ public class SecurityConfig {
             "/products/category/*",  // GET /products/category/{id} — lọc theo danh mục
             "/products/*",           // GET /products/{id} — chi tiết sản phẩm
             "/reviews",              // GET /reviews — danh sách đánh giá (hiển thị ở Homepage)
-            "/reviews/*"             // GET /reviews/{id} — chi tiết đánh giá
+            "/reviews/*",            // GET /reviews/{id} — chi tiết đánh giá
+            "/tables",               // GET /tables — sơ đồ bàn hiển thị cho khách chưa đăng nhập
+            "/tables/*"              // GET /tables/{id}
     };
 
     // MoMo IPN callback: MoMo server gọi trực tiếp, không có JWT.

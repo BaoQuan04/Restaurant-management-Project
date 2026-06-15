@@ -3,6 +3,47 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-15 #83] – Backend + Frontend: Nhiều fix đồng thời
+
+### Backend (`restaurant/`)
+
+#### `src/main/java/com/project/restaurant/services/impl/ProductServiceImpl.java`
+- Thêm import `Sort`.
+- `findAllPaged()` (cả 2 overload): thêm `Sort.by("name").ascending()` vào `PageRequest` → danh sách "Tất cả" luôn sắp xếp A→Z, ổn định sau mỗi lần sửa/thêm món.
+
+#### `src/main/java/com/project/restaurant/domain/entities/ProductEntity.java`
+- Trường `description`: thêm `columnDefinition = "TEXT"` → đổi kiểu cột từ `VARCHAR(255)` sang `TEXT` trong PostgreSQL, không giới hạn độ dài mô tả.
+
+#### `src/main/java/com/project/restaurant/configuration/SecurityConfig.java`
+- Thêm `/tables` và `/tables/*` vào `PUBLIC_UNAUTHORIZE_ENDPOINT` → `GET /tables` public, user chưa đăng nhập vẫn thấy sơ đồ bàn.
+
+#### `src/main/java/com/project/restaurant/repositories/ProductIngredientRepository.java`
+- Xóa import thừa `RequestBody`.
+- Thêm method `findByIngredient_IngredientId(UUID ingredientId)` để tìm tất cả recipe dùng một ingredient.
+
+#### `src/main/java/com/project/restaurant/services/impl/IngredientServiceImpl.java`
+- Inject `ProductIngredientRepository`.
+- `delete()`: trước khi soft-delete ingredient, soft-delete tất cả `ProductIngredientEntity` (recipe) tham chiếu đến ingredient đó → tránh NPE trong `updateProductStatuses` khi JPA load ingredient đã xóa trả về `null`.
+
+#### `src/main/java/com/project/restaurant/services/impl/OrderServiceImpl.java`
+- `updateProductStatuses()`: thêm null check `if (ing == null) return false` để phòng thủ trường hợp recipe còn tham chiếu ingredient đã xóa (data cũ trước khi áp dụng cascade soft-delete).
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/AdminPage/AdminMenuManagement.jsx`
+- **Fix search chỉ tìm trên trang hiện tại:** thêm `debouncedSearch` state (debounce 300ms), truyền từ khóa vào `getAllPaged` / `getByCategoryPaged` → BE search server-side qua `?name=`, tìm được toàn bộ sản phẩm chứ không chỉ trang đang xem.
+- **Fix item "nảy" sau khi chỉnh:** khi edit sản phẩm, thay vì reload từ server (gây re-order), cập nhật trực tiếp phần tử trong `products` state tại đúng vị trí cũ (optimistic update). Chỉ reload khi tạo mới.
+- `loadData()`: thêm param `skipLoading` — khi `true` không set `loading=true`, tránh skeleton flash không cần thiết.
+- Xóa `filteredProducts` useMemo (client-side filter), thay bằng `products` trực tiếp vì search giờ là server-side.
+
+#### `src/pages/ReservationPage.jsx`
+- **Hiện sơ đồ bàn cho user chưa đăng nhập nhưng chặn tương tác:**
+  - `handleSelect()`: thêm guard `if (!currentUser) return` ở đầu.
+  - `renderSeat`, `renderBorderedSeat`, VIP left column: `isClickable = !!currentUser && t.status === 'available'` → bàn không có `onClick` khi chưa đăng nhập.
+  - Thêm banner vàng "🔒 Đăng nhập để chọn và đặt bàn" bên dưới sơ đồ khi chưa đăng nhập.
+
+---
+
 ## [2026-06-15 #82] – Backend + Frontend: Ingredient — Thêm phân trang, đồng bộ size = 13
 
 ### Backend (`restaurant/`)

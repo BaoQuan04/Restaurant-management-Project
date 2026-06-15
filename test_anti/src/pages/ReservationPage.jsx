@@ -363,6 +363,7 @@ export default function ReservationPage({ currentUser }) {
   const selectedStyle = selectedTables.length > 0 ? selectedTables[0].style : null;
 
   const handleSelect = (t) => {
+    if (!currentUser) return;
     const effective = getTable(t.name);
     if (effective.status !== 'available') return;
     if (selectedStyle && t.style !== selectedStyle) {
@@ -418,7 +419,7 @@ export default function ReservationPage({ currentUser }) {
     // Ẩn bàn không khớp loại đang lọc (kể cả bàn đang dùng)
     if (filterStyle && t.style !== filterStyle) return <div key={key} className="rmap-empty" />;
     const isSelected  = selectedTables.some(s => s.tableId === t.tableId);
-    const isClickable = t.status === 'available';
+    const isClickable = !!currentUser && t.status === 'available';
     const isDimmed    = isClickable && !!selectedStyle && t.style !== selectedStyle;
     return (
       <TableSeat
@@ -434,7 +435,7 @@ export default function ReservationPage({ currentUser }) {
     // Ẩn bàn không khớp loại đang lọc
     if (filterStyle && t.style !== filterStyle) return <div key={key} className="rmap-empty" />;
     const isSelected  = selectedTables.some(s => s.tableId === t.tableId);
-    const isClickable = t.status === 'available';
+    const isClickable = !!currentUser && t.status === 'available';
     const isDimmed    = isClickable && !!selectedStyle && t.style !== selectedStyle;
     return (
       <div
@@ -488,7 +489,7 @@ export default function ReservationPage({ currentUser }) {
                     if (filterStyle && t.style !== filterStyle)
                       return <div key={name} className="rmap-left-cell-placeholder" />;
                     const isSelected  = selectedTables.some(s => s.tableId === t.tableId);
-                    const isClickable = t.status === 'available';
+                    const isClickable = !!currentUser && t.status === 'available';
                     const isDimmed    = isClickable && !!selectedStyle && t.style !== selectedStyle;
                     return (
                       <div
@@ -525,6 +526,23 @@ export default function ReservationPage({ currentUser }) {
             )}
 
           </div>
+          {!currentUser && (
+            <div style={{
+              margin: '12px 0 0',
+              padding: '10px 16px',
+              borderRadius: '10px',
+              background: '#fffbeb',
+              border: '1px solid #fbbf24',
+              color: '#92400e',
+              fontSize: '14px',
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}>
+              🔒 Đăng nhập để chọn và đặt bàn
+            </div>
+          )}
           <div className="floor-legend">
             {LEGEND.map(l => (
               <div key={l.label} className="legend-item">

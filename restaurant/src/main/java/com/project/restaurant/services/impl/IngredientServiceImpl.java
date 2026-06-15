@@ -4,6 +4,7 @@ import com.project.restaurant.domain.entities.IngredientEntity;
 import com.project.restaurant.exception.AppException;
 import com.project.restaurant.exception.ErrorCode;
 import com.project.restaurant.repositories.IngredientRepository;
+import com.project.restaurant.repositories.ProductIngredientRepository;
 import com.project.restaurant.services.IngredientService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -20,9 +21,12 @@ import java.util.stream.StreamSupport;
 public class IngredientServiceImpl implements IngredientService {
 
     private IngredientRepository ingredientRepository;
+    private ProductIngredientRepository productIngredientRepository;
 
-    public IngredientServiceImpl(IngredientRepository ingredientRepository){
+    public IngredientServiceImpl(IngredientRepository ingredientRepository,
+                                  ProductIngredientRepository productIngredientRepository){
         this.ingredientRepository = ingredientRepository;
+        this.productIngredientRepository = productIngredientRepository;
     }
 
     @Override
@@ -97,6 +101,11 @@ public class IngredientServiceImpl implements IngredientService {
         if(!ingredientRepository.existsById(ingredientId)){
             throw new AppException(ErrorCode.INGREDIENT_NOT_EXISTED);
         }
+
+        // Soft-delete tất cả recipe (ProductIngredientEntity) dùng ingredient này
+        productIngredientRepository.deleteAll(
+            productIngredientRepository.findByIngredient_IngredientId(ingredientId)
+        );
 
         ingredientRepository.deleteById(ingredientId);
     }

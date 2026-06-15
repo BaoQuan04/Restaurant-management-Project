@@ -234,7 +234,7 @@ const ingredients = {
   /**getAll: () => request('GET', '/ingredients'),*/
 
   /** [ADMIN] Lấy nguyên liệu có phân trang */
-  getAll: (page = 0, size = 10) => request('GET', `/ingredients?page=${page}&size=${size}`),
+  getAll: (page = 0, size = 13) => request('GET', `/ingredients?page=${page}&size=${size}`),
 
   /** Lấy toàn bộ danh sách (không phân trang, dùng trong form thêm sản phẩm) */
   getAllFlat: async () => {

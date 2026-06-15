@@ -12,6 +12,7 @@ import com.project.restaurant.services.IngredientService;
 import com.project.restaurant.services.ProductService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
@@ -165,7 +166,7 @@ public class ProductServiceImpl implements ProductService {
      */
     @Override
     public Page<ProductEntity> findAllPaged(int page, int size) {
-        return productRepository.findAll(PageRequest.of(page, size));
+        return productRepository.findAll(PageRequest.of(page, size, Sort.by("name").ascending()));
     }
 
     /**
@@ -175,7 +176,7 @@ public class ProductServiceImpl implements ProductService {
      */
     @Override
     public Page<ProductEntity> findAllPaged(int page, int size, String name) {
-        PageRequest pageable = PageRequest.of(page, size);
+        PageRequest pageable = PageRequest.of(page, size, Sort.by("name").ascending());
         if (name != null && !name.isBlank()) {
             return productRepository.findByNameContainingIgnoreCase(name, pageable);
         }

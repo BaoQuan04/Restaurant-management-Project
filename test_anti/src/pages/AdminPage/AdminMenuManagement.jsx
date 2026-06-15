@@ -451,6 +451,7 @@ export default function AdminMenuManagement({ currentUser }) {
   const [editingCategoryId, setEditingCategoryId] = useState(null);
   const [editingCategoryName, setEditingCategoryName] = useState('');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalElements, setTotalElements] = useState(0);
@@ -476,15 +477,15 @@ export default function AdminMenuManagement({ currentUser }) {
     }
   };
 
-  const loadData = async (currentPage = page, currentCategory = activeCategory) => {
-    setLoading(true);
+  const loadData = async (currentPage = page, currentCategory = activeCategory, currentSearch = debouncedSearch, skipLoading = false) => {
+    if (!skipLoading) setLoading(true);
     setError('');
     try {
       let productRes;
       if (currentCategory === 'ALL') {
-        productRes = await api.products.getAllPaged(currentPage - 1, ITEMS_PER_PAGE);
+        productRes = await api.products.getAllPaged(currentPage - 1, ITEMS_PER_PAGE, currentSearch);
       } else {
-        productRes = await api.products.getByCategoryPaged(currentCategory, currentPage - 1, ITEMS_PER_PAGE);
+        productRes = await api.products.getByCategoryPaged(currentCategory, currentPage - 1, ITEMS_PER_PAGE, currentSearch);
       }
       setProducts(Array.isArray(productRes?.content) ? productRes.content : Array.isArray(productRes) ? productRes : []);
       setTotalPages(productRes?.totalPages ?? 1);
@@ -523,9 +524,9 @@ export default function AdminMenuManagement({ currentUser }) {
 
   useEffect(() => {
     if (isAdmin) {
-      loadData(page, activeCategory);
+      loadData(page, activeCategory, debouncedSearch);
     }
-  }, [isAdmin, page, activeCategory]);
+  }, [isAdmin, page, activeCategory, debouncedSearch]);
 
   useEffect(() => {
     if (!addingCategory) return undefined;
@@ -543,13 +544,6 @@ export default function AdminMenuManagement({ currentUser }) {
     return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [addingCategory]);
 
-  // Client-side search filter only on current page
-  const filteredProducts = useMemo(() => {
-    return products.filter(product => {
-      return !search.trim() || product.name?.toLowerCase().includes(search.trim().toLowerCase());
-    });
-  }, [products, search]);
-
   const pageNumbers = useMemo(() => {
     const maxButtons = 5;
     const half = Math.floor(maxButtons / 2);
@@ -560,7 +554,15 @@ export default function AdminMenuManagement({ currentUser }) {
 
   useEffect(() => {
     setPage(1);
-  }, [activeCategory, search]);
+  }, [activeCategory]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const addCategory = async (event) => {
     event.preventDefault();
@@ -632,10 +634,17 @@ export default function AdminMenuManagement({ currentUser }) {
 
     if (form.productId) {
       await api.products.patch(form.productId, { ...payload, category: { categoryId } });
+      // Update in-place to avoid position bounce caused by server reordering
+      const categoryObj = categories.find(c => c.categoryId === categoryId);
+      setProducts(prev => prev.map(p =>
+        p.productId === form.productId
+          ? { ...p, ...payload, category: { categoryId, name: categoryObj?.name || '' } }
+          : p
+      ));
     } else {
       await api.products.create(categoryId, payload);
+      await loadData(page, activeCategory, debouncedSearch, true);
     }
-    await loadData(page, activeCategory);
   };
 
   const deleteProduct = async (id) => {
@@ -704,7 +713,7 @@ export default function AdminMenuManagement({ currentUser }) {
       ) : (
         <>
           <section className="adm-dish-grid">
-            {filteredProducts.map(product => (
+            {products.map(product => (
               <FoodCard
                 key={product.productId}
                 product={product}

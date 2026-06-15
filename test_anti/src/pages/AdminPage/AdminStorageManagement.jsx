@@ -9,7 +9,7 @@ function isAdminUser(user) {
   return Array.isArray(user?.roles) && user.roles.map(role => String(role).toUpperCase()).includes('ADMIN');
 }
 
-const ITEMS_PER_PAGE = 8;
+const ITEMS_PER_PAGE = 13;
 
 function getIngredientStatus(quantity) {
   return Number(quantity || 0) < 30 ? 'low' : 'ok';
@@ -191,7 +191,7 @@ export default function AdminStorageManagement({ currentUser }) {
 
       <section className="adm-panel">
         <div className="adm-table-head">
-          <h2 style={{ fontSize: 22 }}>Danh sách kho <span className="adm-muted" style={{ fontSize: 14, fontWeight: 400 }}>({items.length})</span></h2>
+          <h2 style={{ fontSize: 22 }}>Danh sách kho <span className="adm-muted" style={{ fontSize: 14, fontWeight: 400 }}>({totalElements})</span></h2>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <div className="adm-search">
               <span className="adm-search-icon"><AdminIcon name="search" /></span>

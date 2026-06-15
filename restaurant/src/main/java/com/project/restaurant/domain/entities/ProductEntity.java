@@ -47,7 +47,7 @@ public class ProductEntity {
     @Column(name = "price",nullable = false)
     private Double price;
 
-    @Column(name = "description")
+    @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
     @ManyToOne

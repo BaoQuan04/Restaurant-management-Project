@@ -1,10 +1,9 @@
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import "./AdminStoragePage.css";
-import { getIngredients, type Ingredient } from "../../services/ingredientService";
-import { api } from "../../services/authService";
-import "../../components/AdmLayout/topnavbar.css";
-import "../../components/AdmLayout/page.css";
+import adminApi from "../../services/adminApiService";
+
+type Ingredient = { ingredientId: string; name: string; quantity: number };
 
 export default function AdminStoragePage() {
   const navigate = useNavigate();
@@ -29,7 +28,7 @@ export default function AdminStoragePage() {
 
   const loadData = async () => {
     try {
-      const data = await getIngredients();
+      const data = await adminApi.ingredients.getAllFlat();
       setItems(data);
     } catch (err) {
       console.error("Load ingredients failed", err);
@@ -46,7 +45,7 @@ export default function AdminStoragePage() {
   const handleUpdate = async () => {
     if (!editingItem) return;
 
-    await api.put(`/ingredients/${editingItem.ingredientId}`, {
+    await adminApi.ingredients.update(editingItem.ingredientId, {
       name: newName,
       quantity: Number(newQuantity)
     });
@@ -84,7 +83,7 @@ export default function AdminStoragePage() {
     const handleAdd = async () => {
       if (!newName || !newQuantity) return;
 
-      await api.post("/ingredients", {
+      await adminApi.ingredients.create({
         name: newName,
         quantity: Number(newQuantity)
       });

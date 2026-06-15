@@ -5,6 +5,8 @@ import com.project.restaurant.exception.AppException;
 import com.project.restaurant.exception.ErrorCode;
 import com.project.restaurant.repositories.IngredientRepository;
 import com.project.restaurant.services.IngredientService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
@@ -39,6 +41,15 @@ public class IngredientServiceImpl implements IngredientService {
         return StreamSupport.stream(ingredientRepository.findAll()
                 .spliterator(),
                 false).collect(Collectors.toList());
+    }
+
+    @Override
+    public Page<IngredientEntity> findAllPaged(int page, int size, String name) {
+        PageRequest pageable = PageRequest.of(page, size);
+        if (name != null && !name.isBlank()) {
+            return ingredientRepository.findByNameContainingIgnoreCase(name, pageable);
+        }
+        return ingredientRepository.findAll(pageable);
     }
 
     @Override

@@ -6,6 +6,7 @@ import com.project.restaurant.domain.entities.IngredientEntity;
 import com.project.restaurant.exception.ErrorCode;
 import com.project.restaurant.mapper.Mapper;
 import com.project.restaurant.services.IngredientService;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -47,15 +48,19 @@ public class IngredientController {
     //===================READ=============================
 //    @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
     @GetMapping(path = "/ingredients")
-    public ResponseEntity<ApiResponse<List<IngredientDto>>> listIngredients(
+    public ResponseEntity<ApiResponse<Page<IngredientDto>>> listIngredients(
+            @RequestParam(defaultValue = "0")  int page,
+            @RequestParam(defaultValue = "13") int size,
+            @RequestParam(required = false)    String name
     ){
-        List<IngredientEntity> ingredients = ingredientService.findAll();
+        Page<IngredientEntity> ingredientPage = ingredientService.findAllPaged(page, size, name);
+        Page<IngredientDto> dtoPage = ingredientPage.map(ingredientMapper::mapTo);
 
-        return new ResponseEntity<>(ApiResponse.<List<IngredientDto>>
+        return new ResponseEntity<>(ApiResponse.<Page<IngredientDto>>
                         builder()
                 .code(ErrorCode.SUCCESS.getCode())
                 .message(ErrorCode.SUCCESS.getMessage())
-                .result(ingredients.stream().map(ingredientMapper::mapTo).toList())
+                .result(dtoPage)
                 .build()
                 ,HttpStatus.OK);
 

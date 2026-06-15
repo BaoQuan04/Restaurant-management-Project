@@ -3,6 +3,41 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-15 #82] – Backend + Frontend: Ingredient — Thêm phân trang, đồng bộ size = 13
+
+### Backend (`restaurant/`)
+
+#### `src/main/java/com/project/restaurant/repositories/IngredientRepository.java`
+- Đổi extend từ `CrudRepository` → `JpaRepository` để dùng `findAll(Pageable)`.
+- Thêm method `findByNameContainingIgnoreCase(String name, Pageable pageable)` cho tìm kiếm theo tên.
+
+#### `src/main/java/com/project/restaurant/services/IngredientService.java`
+- Thêm method mới: `Page<IngredientEntity> findAllPaged(int page, int size, String name)`.
+
+#### `src/main/java/com/project/restaurant/services/impl/IngredientServiceImpl.java`
+- Thêm import `Page`, `PageRequest`.
+- Implement `findAllPaged()`: dùng `PageRequest.of(page, size)`, nếu `name` không rỗng thì lọc theo tên.
+
+#### `src/main/java/com/project/restaurant/controller/IngredientController.java`
+- `GET /ingredients` đổi từ trả `List<IngredientDto>` sang `Page<IngredientDto>`.
+- Nhận thêm `@RequestParam`: `page` (default 0), `size` (default 13), `name` (optional, tìm kiếm).
+- Thêm import `Page`.
+
+### Frontend (`test_anti/`)
+
+#### `src/services/apiService.js`
+- `ingredients.getAll`: đổi default `size = 10` → `size = 13`.
+
+#### `src/services/adminApiService.js`
+- `ingredients.getAll`: thêm tham số `(page = 0, size = 13)`, URL → `/ingredients?page=${page}&size=${size}`.
+- Thêm `ingredients.getAllFlat()`: gọi `size=10000` để lấy toàn bộ danh sách dùng cho dropdown.
+
+#### `src/pages/AdminPage/AdminStorageManagement.jsx`
+- Đổi `ITEMS_PER_PAGE` từ `8` → `13`.
+- Đổi badge đếm trong tiêu đề từ `items.length` (số item trang hiện tại) → `totalElements` (tổng toàn bộ).
+
+---
+
 ## [2026-06-14 #81] – Frontend: AdminReservationManagement — Fix layout combined-main + tách FloorPlanBg thành shared component
 
 ### Frontend (`test_anti/`)

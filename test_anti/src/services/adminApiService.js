@@ -165,8 +165,14 @@ const categories = {
 //  INGREDIENTS  (Admin: CRUD kho nguyên liệu)
 // ─────────────────────────────────────────────────────
 const ingredients = {
-  /** GET /ingredients */
-  getAll: () => request('GET', '/ingredients'),
+  /** GET /ingredients?page=0&size=14 */
+  getAll: (page = 0, size = 13) => request('GET', `/ingredients?page=${page}&size=${size}`),
+
+  /** Lấy toàn bộ danh sách (dùng cho dropdown) */
+  getAllFlat: async () => {
+    const data = await request('GET', '/ingredients?page=0&size=10000');
+    return data?.content ?? data;
+  },
 
   /** GET /ingredients/{id} */
   getById: (id) => request('GET', `/ingredients/${id}`),

@@ -538,9 +538,9 @@ export default function TableBookingModal({ tables = [], currentUser, onClose, o
               {/* Table discount / surcharge */}
               {(() => {
                 if (tableList.length === 0) return null;
-                const pct = primaryTable?.additionalFee != null
-                  ? Math.round((primaryTable.additionalFee - 1) * 100)
-                  : 0;
+                const pct = Math.round(
+                  tableList.reduce((s, t) => s + ((t.additionalFee ?? 1) - 1), 0) * 100
+                );
                 if (pct === 0) return null;
                 return (
                   <div className="tbm-fee-row">

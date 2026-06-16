@@ -28,7 +28,6 @@ public class TableController {
     TableService tableService;
 
     //=========================READ=============================
-    @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
     @GetMapping(path = "/tables")
     public ResponseEntity<ApiResponse<List<TableDto>>> getAll(
             ){

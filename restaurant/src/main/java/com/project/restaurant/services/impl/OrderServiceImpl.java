@@ -92,8 +92,7 @@ public class OrderServiceImpl implements OrderService {
             throw new AppException(ErrorCode.TABLE_NOT_EXISTED);
         }
 
-        UUID sameTableTypeId = null;
-        Double tableFee = 0.0;
+        Double totalSurchargeRate = 0.0;
         HashMap<UUID, TableEntity> tableToUpdate = new HashMap<>();
 
         for (OrderTableEntity orderTable : orderTableEntities) {
@@ -107,14 +106,7 @@ public class OrderServiceImpl implements OrderService {
                 throw new AppException(ErrorCode.TABLE_IS_OCCUPIED);
             }
 
-            if (sameTableTypeId == null) {
-                sameTableTypeId = tableEntity.getTableType().getTableTypeId();
-                tableFee = tableEntity.getTableType().getAdditionalFee();
-            } else {
-                if (!sameTableTypeId.equals(tableEntity.getTableType().getTableTypeId())) {
-                    throw new AppException(ErrorCode.TABLE_TYPE_MUST_BE_SAME);
-                }
-            }
+            totalSurchargeRate += (tableEntity.getTableType().getAdditionalFee() - 1);
 
             tableEntity.setTableStatus(TableStatus.OCCUPIED);
             tableToUpdate.put(tableEntity.getTableId(), tableEntity);
@@ -145,7 +137,7 @@ public class OrderServiceImpl implements OrderService {
 
         orderEntity.setOrderStatus(OrderStatus.PENDING);
         orderEntity.setUser(user);
-        orderEntity.setTotalPrice(totalPrice * tableFee);
+        orderEntity.setTotalPrice(totalPrice * (1 + totalSurchargeRate));
 
         PaymentMethod paymentMethod = resolvePaymentMethod(orderEntity);
 
@@ -262,6 +254,12 @@ public class OrderServiceImpl implements OrderService {
                     return orderRepository.save(order);
                 }
             }
+        }
+
+        // ── CUSTOMER: chỉ chủ order mới được đổi trạng thái ────────────────────
+        String currentUserName = SecurityContextHolder.getContext().getAuthentication().getName();
+        if (!order.getUser().getUserName().equals(currentUserName)) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
         }
 
         // ── CUSTOMER: state machine chuẩn ────────────────────────────────────────
@@ -396,7 +394,8 @@ public class OrderServiceImpl implements OrderService {
         if (tableIds.isEmpty()) return;
 
         List<ReservationEntity> arrivedReservations =
-                reservationRepository.findByTableIdsAndStatus(tableIds, ReservationStatus.ARRIVED);
+                reservationRepository.findByTableIdsAndStatusIn(
+                        tableIds, List.of(ReservationStatus.ARRIVED, ReservationStatus.CONFIRMED));
 
         for (ReservationEntity res : arrivedReservations) {
             res.setReservationStatus(ReservationStatus.COMPLETED);

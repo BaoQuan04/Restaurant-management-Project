@@ -61,6 +61,14 @@ public interface ReservationRepository extends JpaRepository<ReservationEntity, 
                 @Param("tableIds") List<UUID> tableIds,
                 @Param("status") ReservationStatus status);
 
+        @Query("SELECT DISTINCT r FROM ReservationEntity r " +
+                "JOIN r.reservationTables rt " +
+                "WHERE rt.table.tableId IN :tableIds " +
+                "AND r.reservationStatus IN :statuses")
+        List<ReservationEntity> findByTableIdsAndStatusIn(
+                @Param("tableIds") List<UUID> tableIds,
+                @Param("statuses") List<ReservationStatus> statuses);
+
         @Query("SELECT r FROM ReservationEntity r " +
                 "WHERE r.user.userName = :userName " +
                 "AND (:status IS NULL OR r.reservationStatus = :status) " +

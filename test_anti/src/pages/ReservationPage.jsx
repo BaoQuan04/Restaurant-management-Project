@@ -260,9 +260,6 @@ export default function ReservationPage({ currentUser }) {
   const [pendingTime,  setPendingTime]  = useState(getDefaultFilterTime);
   const [pendingStyle, setPendingStyle] = useState(null);
 
-  /* type-constraint toast */
-  const [typeError, setTypeError] = useState(false);
-
   /* user's own reservation panel */
   const [userReservations, setUserReservations] = useState([]);
   const [panelLoading, setPanelLoading]         = useState(false);
@@ -316,7 +313,7 @@ export default function ReservationPage({ currentUser }) {
   /* ── fetch reservations for all tables when filterDate or tableMap changes ── */
   const tableNamesKey = Object.keys(tableMap).sort().join(',');
   useEffect(() => {
-    if (!tableNamesKey) return;
+    if (!tableNamesKey || !currentUser) return;
     const names = tableNamesKey.split(',');
     setReservationLoading(true);
     setTableReservations({});
@@ -329,7 +326,7 @@ export default function ReservationPage({ currentUser }) {
       names.forEach((name, i) => { map[name] = Array.isArray(results[i]) ? results[i] : []; });
       setTableReservations(map);
     }).finally(() => setReservationLoading(false));
-  }, [filterDate, tableNamesKey]);
+  }, [filterDate, tableNamesKey, currentUser]);
 
   /* ── compute effective table availability ── */
   const getEffectiveStatus = (name) => {
@@ -356,29 +353,22 @@ export default function ReservationPage({ currentUser }) {
       style: 'STANDARD', type: 'Normal Room', additionalFee: 0,
     };
     if (loading || reservationLoading) return base;
+    // Khách chưa đăng nhập: chỉ hiện sơ đồ, không lộ trạng thái thực tế
+    if (!currentUser) return { ...base, status: 'available' };
     return { ...base, status: getEffectiveStatus(name) };
   };
-
-  /* ── selection: enforce same-type constraint ── */
-  const selectedStyle = selectedTables.length > 0 ? selectedTables[0].style : null;
 
   const handleSelect = (t) => {
     if (!currentUser) return;
     const effective = getTable(t.name);
     if (effective.status !== 'available') return;
-    if (selectedStyle && t.style !== selectedStyle) {
-      setTypeError(true);
-      setTimeout(() => setTypeError(false), 2800);
-      return;
-    }
-    setTypeError(false);
     setSelectedTables(prev => {
       const exists = prev.some(s => s.tableId === t.tableId);
       return exists ? prev.filter(s => s.tableId !== t.tableId) : [...prev, t];
     });
   };
 
-  const handleClearSelection = () => { setSelectedTables([]); setTypeError(false); };
+  const handleClearSelection = () => { setSelectedTables([]); };
 
   /* Áp dụng bộ lọc từ pending → applied, trigger fetch mới */
   const handleSearch = () => {
@@ -420,11 +410,10 @@ export default function ReservationPage({ currentUser }) {
     if (filterStyle && t.style !== filterStyle) return <div key={key} className="rmap-empty" />;
     const isSelected  = selectedTables.some(s => s.tableId === t.tableId);
     const isClickable = !!currentUser && t.status === 'available';
-    const isDimmed    = isClickable && !!selectedStyle && t.style !== selectedStyle;
     return (
       <TableSeat
         key={key} table={t}
-        isMultiSelected={isSelected} isDimmed={isDimmed}
+        isMultiSelected={isSelected}
         onClick={isClickable ? () => handleSelect(t) : undefined}
       />
     );
@@ -436,7 +425,6 @@ export default function ReservationPage({ currentUser }) {
     if (filterStyle && t.style !== filterStyle) return <div key={key} className="rmap-empty" />;
     const isSelected  = selectedTables.some(s => s.tableId === t.tableId);
     const isClickable = !!currentUser && t.status === 'available';
-    const isDimmed    = isClickable && !!selectedStyle && t.style !== selectedStyle;
     return (
       <div
         key={key}
@@ -444,15 +432,122 @@ export default function ReservationPage({ currentUser }) {
           'rmap-bordered-cell',
           isSelected  ? 'rmap-bordered-cell-selected' : '',
           isClickable ? 'rmap-cell-clickable'         : '',
-          isDimmed    ? 'rmap-bordered-cell-dimmed'   : '',
         ].filter(Boolean).join(' ')}
         onClick={isClickable ? () => handleSelect(t) : undefined}
         style={{ cursor: isClickable ? 'pointer' : 'default' }}
       >
-        <TableSeat table={t} isMultiSelected={isSelected} isDimmed={isDimmed} />
+        <TableSeat table={t} isMultiSelected={isSelected} />
       </div>
     );
   };
+
+  const sidebarEl = (
+    <aside className="res-sidebar">
+      <div className="res-side-panel">
+        <div className="res-side-tabs">
+          <button
+            className={`res-side-tab${sidebarTab === 'search' ? ' res-side-tab-active' : ''}`}
+            onClick={() => setSidebarTab('search')}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            Tìm kiếm
+          </button>
+          <button
+            className={`res-side-tab${sidebarTab === 'history' ? ' res-side-tab-active' : ''}`}
+            onClick={() => setSidebarTab('history')}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <rect x="3" y="4" width="18" height="18" rx="2"/>
+              <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
+              <line x1="3" y1="10" x2="21" y2="10"/>
+            </svg>
+            Lịch đặt bàn
+          </button>
+        </div>
+
+        {sidebarTab === 'search' && (
+          <div className="res-side-content">
+            <p className="res-side-content-label">Ngày</p>
+            <input
+              type="date"
+              className="res-filter-input-v2"
+              value={pendingDate}
+              min={todayStr()}
+              max={maxDateStr()}
+              onChange={e => setPendingDate(e.target.value)}
+            />
+            <p className="res-side-content-label" style={{ marginTop: 10 }}>Giờ bắt đầu</p>
+            <select
+              className="res-filter-input-v2"
+              value={pendingTime}
+              onChange={e => setPendingTime(e.target.value)}
+            >
+              {TIME_SLOTS.map(t => (
+                <option key={t} value={t}>{formatTime12(t)}</option>
+              ))}
+            </select>
+            <p className="res-side-content-label" style={{ marginTop: 10 }}>Loại bàn</p>
+            <div className="res-style-filter">
+              {[
+                { value: null,       label: 'Tất cả',  color: '#6b7280', bg: '#f3f4f6' },
+                { value: 'STANDARD', label: 'Thường',  color: '#fff',    bg: '#2E7D32' },
+                { value: 'SPECIAL',  label: 'Special', color: '#fff',    bg: '#43A047' },
+                { value: 'VIP',      label: 'VIP',     color: '#222',    bg: '#FFC107' },
+              ].map(opt => (
+                <button
+                  key={String(opt.value)}
+                  className={`res-style-btn${pendingStyle === opt.value ? ' res-style-btn-active' : ''}`}
+                  style={pendingStyle === opt.value ? { background: opt.bg, color: opt.color, borderColor: opt.bg } : {}}
+                  onClick={() => setPendingStyle(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <p className="res-filter-card-hint">Tối đa 7 ngày tới • Mỗi lượt đặt 2 tiếng</p>
+            <div className="res-filter-actions">
+              <button className="res-filter-btn-reset" onClick={handleReset}>↺ Reset</button>
+              <button className="res-filter-btn-search" onClick={handleSearch}>
+                {reservationLoading ? <span className="res-filter-spinner" /> : null}
+                Tìm kiếm
+              </button>
+            </div>
+          </div>
+        )}
+
+        {sidebarTab === 'history' && (
+          <div className="res-side-history">
+            {panelLoading ? (
+              <div className="res-panel-loading"><div className="res-panel-spinner" /></div>
+            ) : userReservations.length === 0 ? (
+              <div className="res-panel-empty">
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#d1d5db" strokeWidth="1.5">
+                  <rect x="3" y="4" width="18" height="18" rx="2"/>
+                  <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
+                  <line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+                <p>Chưa có đặt bàn nào sắp tới.</p>
+                <p className="res-panel-hint">Chọn bàn trên sơ đồ để đặt chỗ!</p>
+              </div>
+            ) : (
+              <div className="res-rsv-list">
+                {userReservations.map(r => (
+                  <UserReservationCard
+                    key={r.reservationId}
+                    reservation={r}
+                    onCancelled={handleCancelReservation}
+                  />
+                ))}
+              </div>
+            )}
+            <a className="res-panel-profile-link" href="/profile">Xem tất cả →</a>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
 
   return (
     <div className="res-page">
@@ -490,20 +585,18 @@ export default function ReservationPage({ currentUser }) {
                       return <div key={name} className="rmap-left-cell-placeholder" />;
                     const isSelected  = selectedTables.some(s => s.tableId === t.tableId);
                     const isClickable = !!currentUser && t.status === 'available';
-                    const isDimmed    = isClickable && !!selectedStyle && t.style !== selectedStyle;
                     return (
                       <div
                         key={name}
                         className={[
                           'rmap-left-cell',
-                          isSelected  ? 'rmap-left-cell-selected'   : '',
-                          isClickable ? 'rmap-cell-clickable'       : '',
-                          isDimmed    ? 'rmap-bordered-cell-dimmed' : '',
+                          isSelected  ? 'rmap-left-cell-selected' : '',
+                          isClickable ? 'rmap-cell-clickable'     : '',
                         ].filter(Boolean).join(' ')}
                         onClick={isClickable ? () => handleSelect(t) : undefined}
                         style={{ cursor: isClickable ? 'pointer' : 'default' }}
                       >
-                        <TableSeat table={t} isMultiSelected={isSelected} isDimmed={isDimmed} />
+                        <TableSeat table={t} isMultiSelected={isSelected} />
                       </div>
                     );
                   })}
@@ -553,136 +646,9 @@ export default function ReservationPage({ currentUser }) {
           </div>
         </div>
 
-        {/* Right: unified tabbed panel */}
-        <aside className="res-sidebar">
-          <div className="res-side-panel">
-            {/* Tab header */}
-            <div className="res-side-tabs">
-              <button
-                className={`res-side-tab${sidebarTab === 'search' ? ' res-side-tab-active' : ''}`}
-                onClick={() => setSidebarTab('search')}
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                </svg>
-                Tìm kiếm
-              </button>
-              <button
-                className={`res-side-tab${sidebarTab === 'history' ? ' res-side-tab-active' : ''}`}
-                onClick={() => setSidebarTab('history')}
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <rect x="3" y="4" width="18" height="18" rx="2"/>
-                  <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
-                  <line x1="3" y1="10" x2="21" y2="10"/>
-                </svg>
-                Lịch đặt bàn
-              </button>
-            </div>
-
-            {/* Tab: Tìm kiếm — dùng pendingDate/Time/Style cho input, chỉ apply khi bấm Tìm kiếm */}
-            {sidebarTab === 'search' && (
-              <div className="res-side-content">
-                <p className="res-side-content-label">Ngày</p>
-                <input
-                  type="date"
-                  className="res-filter-input-v2"
-                  value={pendingDate}
-                  min={todayStr()}
-                  max={maxDateStr()}
-                  onChange={e => setPendingDate(e.target.value)}
-                />
-                <p className="res-side-content-label" style={{ marginTop: 10 }}>Giờ bắt đầu</p>
-                <select
-                  className="res-filter-input-v2"
-                  value={pendingTime}
-                  onChange={e => setPendingTime(e.target.value)}
-                >
-                  {TIME_SLOTS.map(t => (
-                    <option key={t} value={t}>{formatTime12(t)}</option>
-                  ))}
-                </select>
-                <p className="res-side-content-label" style={{ marginTop: 10 }}>Loại bàn</p>
-                <div className="res-style-filter">
-                  {[
-                    { value: null,       label: 'Tất cả',  color: '#6b7280', bg: '#f3f4f6' },
-                    { value: 'STANDARD', label: 'Thường',  color: '#fff',    bg: '#2E7D32' },
-                    { value: 'SPECIAL',  label: 'Special', color: '#fff',    bg: '#43A047' },
-                    { value: 'VIP',      label: 'VIP',     color: '#222',    bg: '#FFC107' },
-                  ].map(opt => (
-                    <button
-                      key={String(opt.value)}
-                      className={`res-style-btn${pendingStyle === opt.value ? ' res-style-btn-active' : ''}`}
-                      style={pendingStyle === opt.value ? { background: opt.bg, color: opt.color, borderColor: opt.bg } : {}}
-                      onClick={() => setPendingStyle(opt.value)}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-                <p className="res-filter-card-hint">Tối đa 7 ngày tới • Mỗi lượt đặt 2 tiếng</p>
-                {/* Nút hành động */}
-                <div className="res-filter-actions">
-                  <button className="res-filter-btn-reset" onClick={handleReset}>↺ Reset</button>
-                  <button className="res-filter-btn-search" onClick={handleSearch}>
-                    {reservationLoading ? <span className="res-filter-spinner" /> : null}
-                    Tìm kiếm
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Tab: Lịch đặt bàn */}
-            {sidebarTab === 'history' && (
-              <div className="res-side-history">
-                {!currentUser ? (
-                  <div className="res-panel-empty">
-                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#d1d5db" strokeWidth="1.5">
-                      <rect x="3" y="4" width="18" height="18" rx="2"/>
-                      <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
-                      <line x1="3" y1="10" x2="21" y2="10"/>
-                    </svg>
-                    <p>Đăng nhập để xem lịch đặt bàn.</p>
-                  </div>
-                ) : panelLoading ? (
-                  <div className="res-panel-loading"><div className="res-panel-spinner" /></div>
-                ) : userReservations.length === 0 ? (
-                  <div className="res-panel-empty">
-                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#d1d5db" strokeWidth="1.5">
-                      <rect x="3" y="4" width="18" height="18" rx="2"/>
-                      <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
-                      <line x1="3" y1="10" x2="21" y2="10"/>
-                    </svg>
-                    <p>Chưa có đặt bàn nào sắp tới.</p>
-                    <p className="res-panel-hint">Chọn bàn trên sơ đồ để đặt chỗ!</p>
-                  </div>
-                ) : (
-                  <div className="res-rsv-list">
-                    {userReservations.map(r => (
-                      <UserReservationCard
-                        key={r.reservationId}
-                        reservation={r}
-                        onCancelled={handleCancelReservation}
-                      />
-                    ))}
-                  </div>
-                )}
-                <a className="res-panel-profile-link" href="/profile">Xem tất cả →</a>
-              </div>
-            )}
-          </div>
-        </aside>
+        {/* Right: unified tabbed panel — chỉ hiện khi đã đăng nhập */}
+        {currentUser && sidebarEl}
       </div>
-
-      {/* Type-constraint toast */}
-      {typeError && (
-        <div className="rmap-type-toast">
-          ⚠ Chỉ được chọn bàn cùng loại ({
-            selectedStyle === 'VIP' ? 'VIP (V)' :
-            selectedStyle === 'SPECIAL' ? 'Special (S)' : 'Thường (N)'
-          })
-        </div>
-      )}
 
       {/* Floating selection bar */}
       {selectedTables.length > 0 && (

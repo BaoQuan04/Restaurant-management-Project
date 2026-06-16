@@ -5,6 +5,7 @@ import com.project.restaurant.domain.dto.request.MomoPaymentRequest;
 import com.project.restaurant.domain.dto.response.ApiResponse;
 import com.project.restaurant.domain.dto.response.MomoPaymentResponse;
 import com.project.restaurant.domain.entities.OrderEntity;
+import com.project.restaurant.exception.AppException;
 import com.project.restaurant.exception.ErrorCode;
 import com.project.restaurant.services.MomoPaymentService;
 import com.project.restaurant.services.OrderService;
@@ -15,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
@@ -53,6 +55,12 @@ public class PaymentController {
     public ResponseEntity<ApiResponse<MomoPaymentResponse>> initiatePayment(
             @RequestBody MomoPaymentRequest request
     ) {
+        String currentUserName = SecurityContextHolder.getContext().getAuthentication().getName();
+        OrderEntity order = orderService.findOne(request.getOrderId());
+        if (!order.getUser().getUserName().equals(currentUserName)) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+
         MomoPaymentResponse momoResponse = momoPaymentService.initPayment(request.getOrderId());
 
         return new ResponseEntity<>(

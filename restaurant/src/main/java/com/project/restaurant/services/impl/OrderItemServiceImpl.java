@@ -146,7 +146,10 @@ public class OrderItemServiceImpl implements OrderItemService {
             throw new AppException(ErrorCode.ORDER_TABLE_LIST_EMPTY);
         }
 
-        return orderTables.get(0).getTable().getTableType().getAdditionalFee();
+        double totalSurchargeRate = orderTables.stream()
+                .mapToDouble(ot -> ot.getTable().getTableType().getAdditionalFee() - 1)
+                .sum();
+        return 1 + totalSurchargeRate;
     }
 
     private void updatePendingTransactionAmount(UUID orderId, Double totalPrice) {

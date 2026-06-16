@@ -3,6 +3,53 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-16 #89] – Fix: Free bàn sau thanh toán + Guest auto-logout + Bảo mật thanh toán
+
+### Backend (`restaurant/`)
+
+#### `ReservationRepository.java`
+- Thêm query `findByTableIdsAndStatusIn()` — tìm reservation theo list table IDs và nhiều status cùng lúc.
+
+#### `OrderServiceImpl.java`
+- `updateReservationCOMPLETEIfPresent()`: đổi từ chỉ tìm status `ARRIVED` sang tìm cả `ARRIVED` lẫn `CONFIRMED` → đảm bảo free đủ tất cả bàn trong reservation khi thanh toán, kể cả khi reservation chưa kịp chuyển sang ARRIVED.
+- `changeStatus()`: thêm ownership check cho CUSTOMER — chỉ chủ order mới được đổi trạng thái; ADMIN bypass như cũ.
+
+#### `OrderItemServiceImpl.java`
+- `resolveTableFee()`: đổi từ lấy fee của bàn đầu tiên sang tích lũy surcharge tất cả bàn trong `orderTables` — nhất quán với công thức mới khi thêm món vào order đa bàn.
+
+#### `PaymentController.java`
+- `initiatePayment()`: thêm ownership check — chỉ chủ order mới tạo được link MoMo; User khác gọi API trực tiếp nhận `UNAUTHORIZED`.
+
+---
+
+## [2026-06-16 #88] – Feature: Đặt nhiều loại bàn + Guest ordering flow
+
+### Backend (`restaurant/`)
+
+#### `OrderServiceImpl.java`
+- Xóa constraint `TABLE_TYPE_MUST_BE_SAME` — cho phép tạo 1 order chứa nhiều loại bàn (STANDARD + SPECIAL + VIP).
+- Đổi tính phụ phí từ `totalPrice * tableFee` (lấy bàn đầu tiên) sang `totalPrice * (1 + totalSurchargeRate)` với `totalSurchargeRate` tích lũy qua từng bàn.
+- Ví dụ: SPECIAL (×1.1) + VIP (×1.2) → surcharge = 0.1 + 0.2 = 0.3 → total = subtotal × 1.3.
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/ReservationPage.jsx`
+- Xóa `typeError` state, `selectedStyle` derived variable, block check cùng loại trong `handleSelect`.
+- Xóa `isDimmed` khỏi `renderSeat`, `renderBorderedSeat`, VIP left column.
+- Xóa toast cảnh báo "Chỉ được chọn bàn cùng loại".
+
+#### `src/components/TableBookingModal.jsx`
+- Phụ phí hiển thị: từ dùng `primaryTable.additionalFee` → tổng `.reduce()` tất cả bàn trong `tableList` → hiện đúng khi chọn nhiều loại bàn khác nhau.
+
+#### `src/pages/TestTablePage.jsx`
+- Tạo order: `orderTables` gộp tất cả bàn từ `reservation.reservationTables` thay vì chỉ bàn hiện tại → 1 order cover toàn bộ bàn trong reservation.
+- Thêm `isGuest = wrongUser && !!order` — phân biệt "sai bàn hoàn toàn" vs "người đi chung có order đang mở".
+- Guest (User B): thấy menu, chọn và thêm món được; tab thanh toán hiển thị "Đơn hàng đang được quản lý bởi [User A]" thay vì nút thanh toán/hủy.
+- Owner check: `handleThanhToan`, `canUseTable`, overlay wrongUser đều phân biệt guest vs blocked.
+- Polling guest: mỗi 5 giây check order status; khi PAID/CANCELLED → toast + tự navigate về `/` sau 2.5 giây.
+
+---
+
 ## [2026-06-15 #87] – Frontend: Đăng xuất tài khoản bàn qua dropdown
 
 ### Frontend (`test_anti/`)

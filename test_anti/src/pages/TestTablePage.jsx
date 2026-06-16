@@ -339,6 +339,30 @@ export default function TestTablePage() {
     }
   }, [order?.orderStatus, order?.orderId]);
 
+  // Poll cho guest: khi chủ bàn thanh toán xong → guest tự động về trang chủ
+  useEffect(() => {
+    if (!isGuest || !order?.orderId) return;
+    if (!['PENDING', 'PREPARE', 'AWAITING_PAYMENT'].includes(order.orderStatus)) return;
+    const orderId = order.orderId;
+    const timer = setInterval(async () => {
+      try {
+        const refreshed = await api.orders.getById(orderId);
+        if (!refreshed) return;
+        setOrder(refreshed);
+        if (refreshed.orderStatus === 'PAID' || refreshed.orderStatus === 'CANCELLED') {
+          clearInterval(timer);
+          const msg = refreshed.orderStatus === 'PAID'
+            ? '✅ Đơn hàng đã thanh toán. Cảm ơn bạn đã dùng bữa!'
+            : '❌ Đơn hàng đã bị hủy.';
+          showToast(msg, refreshed.orderStatus === 'PAID' ? 'success' : 'error');
+          window.setTimeout(() => navigate('/'), 2500);
+        }
+      } catch { /* silent */ }
+    }, 5000);
+    return () => clearInterval(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isGuest, order?.orderId, order?.orderStatus]);
+
   // Poll khi đang chờ admin xác nhận tiền mặt
   // Cứ 3 giây check 1 lần; khi PAID → hiện toast + redirect/logout tự động
   useEffect(() => {
@@ -518,6 +542,9 @@ export default function TestTablePage() {
   const canAddToExistingOrder = !!order &&
     (order.orderStatus === 'PENDING' || order.orderStatus === 'PREPARE');
 
+  // Guest = không phải chủ reservation nhưng bàn đang có order active → được thêm món, không được thanh toán
+  const isGuest = wrongUser && !!order;
+
   const addToExistingOrder = async (item) => {
     if (!order?.orderId) return;
     setOrderLoading(true); setOrderError('');
@@ -537,7 +564,7 @@ export default function TestTablePage() {
   const handleThanhToan = async () => {
     if (!cartItems.length) return;
     if (!targetTable) { setOrderError(`Không tìm thấy bàn ${tableName}`); return; }
-    if (wrongUser) { setOrderError('Bàn này đang có reservation của tài khoản khác'); return; }
+    if (wrongUser && !order) { setOrderError('Bàn này đang có reservation của tài khoản khác'); return; }
     if (!reservation && (!resChecked || resError)) { setOrderError('Không kiểm tra được reservation của bàn'); return; }
 
     // Order da sang thanh toan/hoan tat thi khong duoc nhan them mon; BE cung chan rule nay.
@@ -560,7 +587,10 @@ export default function TestTablePage() {
           items: cartItems.map(ci => ({
             priceInPurchase: 0, quantity: ci.qty, product: { productId: ci.id },
           })),
-          orderTables: [{ table: { tableId: targetTable.tableId } }],
+          orderTables: (reservation?.reservationTables?.length
+            ? reservation.reservationTables
+            : [{ table: { tableId: targetTable.tableId } }]
+          ).map(rt => ({ table: { tableId: rt.table.tableId } })),
         });
         setCartItems([]);
         // Fetch lại để có items đầy đủ từ BE
@@ -727,7 +757,7 @@ export default function TestTablePage() {
     : menuItems;
   const categoryNames  = categories.map(c => c.name);
   const confirmedTotal = confirmedItems.reduce((s, i) => s + i.price * i.qty, 0);
-  const canUseTable = !!currentUser && !wrongUser && (reservation || (resChecked && !resError));
+  const canUseTable = !!currentUser && (!wrongUser || isGuest) && (reservation || (resChecked && !resError));
 
   // ── Multi-table computed ──────────────────────────────
   // Orders của bàn khác trong cùng reservation (chỉ tính active orders)
@@ -854,8 +884,8 @@ export default function TestTablePage() {
         </div>
       )}
 
-      {/* ── Overlay sai tài khoản ── */}
-      {wrongUser && (
+      {/* ── Overlay sai tài khoản (chỉ hiện khi chưa có order để thêm món) ── */}
+      {wrongUser && !order && (
         <div className="ttp-wrong-user">
           <div className="ttp-wrong-user-card">
             <div className="ttp-wrong-user-icon">⚠️</div>
@@ -1239,6 +1269,14 @@ export default function TestTablePage() {
                           </div>
                         )}
 
+                        {/* Guest: chỉ xem, không được thanh toán */}
+                        {isGuest ? (
+                          <p className="tt-warning" style={{ marginTop: 8 }}>
+                            Đơn hàng đang được quản lý bởi <strong>{order.user?.displayName || order.user?.userName}</strong>. Chỉ người tạo đơn mới có quyền thanh toán.
+                          </p>
+                        ) : (
+                        <>
+
                         {/* PENDING → hiển thị chọn phương thức luôn, không cần "Bắt đầu nấu" */}
                         {order.orderStatus === 'PENDING' && (
                           <>
@@ -1360,6 +1398,9 @@ export default function TestTablePage() {
                               <button className="tt-btn secondary" onClick={handleReset}>↺ Đặt lại</button>
                             </div>
                           </>
+                        )}
+
+                        </>
                         )}
 
                       </div>

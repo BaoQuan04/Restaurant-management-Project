@@ -1137,13 +1137,14 @@ export default function AdminReservationManagement({ currentUser }) {
                 </div>
               </div>
 
-              <div className="admin-res-legend">
-                <span><i className="available" /> Trống</span>
-                <span><i className="reserved" /> Đã đặt</span>
-                <span><i className="occupied" /> Đang dùng</span>
-                <span><i className="unavailable" /> Không khả dụng</span>
-                <span><i className="cash" /> Thu tiền</span>
-              </div>
+            </div>
+
+            <div className="admin-res-legend">
+              <span><i className="available" /> Trống</span>
+              <span><i className="reserved" /> Đã đặt</span>
+              <span><i className="occupied" /> Đang dùng</span>
+              <span><i className="unavailable" /> Không khả dụng</span>
+              <span><i className="cash" /> Thu tiền</span>
             </div>
           </div>
 

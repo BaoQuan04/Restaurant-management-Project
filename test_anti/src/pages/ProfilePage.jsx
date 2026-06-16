@@ -912,6 +912,7 @@ export default function ProfilePage() {
           <RecentReservationsPreview
             onViewAll={() => setActiveTab('history')}
             onDetail={handleOpenDetail}
+            onCancel={setCancelConfirm}
           />
         </div>
       )}
@@ -965,7 +966,7 @@ export default function ProfilePage() {
             <>
             <div className="prof-res-list">
               {reservations.map((res) => {
-                const tableName = res.reservationTables?.[0]?.table?.tableName ?? '—';
+                const tableName = (res.reservationTables ?? []).map(rt => rt.table?.tableName).filter(Boolean).join(', ') || '—';
                 const status = res.reservationStatus;
                 const canCancel = status === 'PENDING' || status === 'CONFIRMED';
                 return (
@@ -1226,7 +1227,7 @@ export default function ProfilePage() {
 }
 
 /* ─── Mini preview of latest 3 reservations ─── */
-function RecentReservationsPreview({ onViewAll, onDetail }) {
+function RecentReservationsPreview({ onViewAll, onDetail, onCancel }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -1256,8 +1257,9 @@ function RecentReservationsPreview({ onViewAll, onDetail }) {
       ) : (
         <div className="prof-res-list">
           {items.map((res) => {
-            const tableName = res.reservationTables?.[0]?.table?.tableName ?? '—';
+            const tableName = (res.reservationTables ?? []).map(rt => rt.table?.tableName).filter(Boolean).join(', ') || '—';
             const status = res.reservationStatus;
+            const canCancel = status === 'PENDING' || status === 'CONFIRMED';
             return (
             <div key={res.reservationId} className="prof-res-card">
               <ReservationIcon status={status} />
@@ -1271,6 +1273,14 @@ function RecentReservationsPreview({ onViewAll, onDetail }) {
                 </span>
               </div>
               <div className="prof-res-actions">
+                {canCancel && (
+                  <button
+                    className="prof-res-btn prof-res-btn-cancel"
+                    onClick={() => onCancel && onCancel(res.reservationId)}
+                  >
+                    Hủy bàn
+                  </button>
+                )}
                 <button
                   className="prof-res-btn prof-res-btn-detail"
                   onClick={() => onDetail && onDetail(res)}

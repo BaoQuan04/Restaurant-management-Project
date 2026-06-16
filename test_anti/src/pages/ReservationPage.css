@@ -154,22 +154,23 @@
 
 /* Legend */
 .floor-legend {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 24px;
-  padding: 16px 24px;
   flex-wrap: wrap;
-  border: 1px solid #f0f0f0;
+  gap: 20px;
+  padding: 10px 16px;
+  margin-top: 10px;
+  background: #ffffff;
   border-radius: 8px;
-  margin: 16px;
+  border: 1px solid #e8ede9;
 }
 
 .legend-item {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12.5px;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--text-medium);
 }
 

@@ -3,6 +3,28 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-16 #90] – Fix & UI: Bugfix trang trắng + UI Legend + ProfilePage
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/TestTablePage.jsx`
+- Fix **trang trắng** `/table/:tableName`: `const isGuest` bị Temporal Dead Zone vì khai báo sau `useEffect` có dùng nó trong dependency array → dời lên trước useEffect.
+
+#### `src/pages/ProfilePage.jsx`
+- Vùng "Lịch sử đặt bàn gần đây" (preview): thêm nút **Hủy bàn** cho reservation `PENDING` / `CONFIRMED`, dùng lại dialog confirm sẵn có qua prop `onCancel={setCancelConfirm}`.
+- Cả preview lẫn tab lịch sử đầy đủ: hiển thị **tất cả tên bàn** của reservation thay vì chỉ bàn đầu tiên — dùng `.map().join(', ')` thay vì `[0]`.
+
+#### `src/pages/AdminPage/AdminReservationManagement.jsx` + `.css`
+- Legend sơ đồ bàn (admin): dời ra khỏi `.admin-res-floor` (bỏ `position: absolute`) → nằm bên dưới sơ đồ dưới dạng flow thường với `border-top`.
+- Tăng kích thước legend: dot 8px → 11px, font 11px → 13px, gap 16px → 20px.
+
+#### `src/pages/ReservationPage.css`
+- Legend sơ đồ bàn (user): đồng bộ kích thước với admin (font 13px, dot 11px, gap 20px).
+- Thêm `background: #ffffff`, `border-radius: 8px`, `border: 1px solid #e8ede9` để làm nổi bật.
+- Đổi `display: flex` → `display: inline-flex` — co đúng kích thước nội dung, không kéo full width.
+
+---
+
 ## [2026-06-16 #89] – Fix: Free bàn sau thanh toán + Guest auto-logout + Bảo mật thanh toán
 
 ### Backend (`restaurant/`)

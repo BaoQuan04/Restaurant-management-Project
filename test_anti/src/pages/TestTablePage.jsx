@@ -339,6 +339,9 @@ export default function TestTablePage() {
     }
   }, [order?.orderStatus, order?.orderId]);
 
+  // Guest = không phải chủ reservation nhưng bàn đang có order active → được thêm món, không được thanh toán
+  const isGuest = wrongUser && !!order;
+
   // Poll cho guest: khi chủ bàn thanh toán xong → guest tự động về trang chủ
   useEffect(() => {
     if (!isGuest || !order?.orderId) return;
@@ -541,9 +544,6 @@ export default function TestTablePage() {
   // Các trạng thái còn lại (AWAITING_PAYMENT, PAID, CANCELLED) → không cho thêm.
   const canAddToExistingOrder = !!order &&
     (order.orderStatus === 'PENDING' || order.orderStatus === 'PREPARE');
-
-  // Guest = không phải chủ reservation nhưng bàn đang có order active → được thêm món, không được thanh toán
-  const isGuest = wrongUser && !!order;
 
   const addToExistingOrder = async (item) => {
     if (!order?.orderId) return;

@@ -270,32 +270,31 @@
 }
 
 .admin-res-legend {
-  position: absolute;
-  right: 18px;
-  bottom: 10px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  padding: 8px 12px;
-  border: 1px solid #e4ece6;
-  border-radius: 8px;
+  gap: 20px;
+  padding: 12px 20px;
+  border-top: 1px solid #e4ece6;
   background: #ffffff;
   color: #667568;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 0 0 8px 8px;
 }
 
 .admin-res-legend span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
 }
 
 .admin-res-legend i {
-  width: 8px;
-  height: 8px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   background: #21833a;
+  flex-shrink: 0;
 }
 
 .admin-res-legend i.reserved {
@@ -1357,8 +1356,6 @@
   }
 
   .admin-res-legend {
-    left: 14px;
-    right: 14px;
     flex-wrap: wrap;
   }
 

@@ -85,26 +85,14 @@ function useCart({ showToast } = {}) {
  * ─────────────────────────────────────────────────────────── */
 function SkeletonCard() {
   return (
-    <div style={{
-      borderRadius: 16, overflow: 'hidden',
-      background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,0.07)',
-    }}>
-      <style>{`
-        @keyframes shimmer {
-          0%   { background-position: -400px 0; }
-          100% { background-position:  400px 0; }
-        }
-        .skeleton-shine {
-          background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-          background-size: 800px 100%;
-          animation: shimmer 1.4s infinite linear;
-        }
-      `}</style>
-      <div className="skeleton-shine" style={{ height: 180 }} />
-      <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div className="skeleton-shine" style={{ height: 18, borderRadius: 6, width: '70%' }} />
-        <div className="skeleton-shine" style={{ height: 14, borderRadius: 6, width: '45%' }} />
-        <div className="skeleton-shine" style={{ height: 36, borderRadius: 8, marginTop: 4 }} />
+    <div className="sk-card">
+      <div className="sk-img" />
+      <div className="sk-body">
+        <div className="sk-line sk-name" />
+        <div className="sk-price-row">
+          <div className="sk-line sk-price" />
+          <div className="sk-btn" />
+        </div>
       </div>
     </div>
   );

@@ -32,8 +32,10 @@ public class IngredientServiceImpl implements IngredientService {
     @Override
     @PreAuthorize("hasRole('ADMIN')")
     public IngredientEntity createIngredient(IngredientEntity ingredientEntity) {
+        String name = ingredientEntity.getName().trim();
+        ingredientEntity.setName(name);
 
-        if(ingredientRepository.existsByName(ingredientEntity.getName())){
+        if(ingredientRepository.existsByNameIgnoreCase(name)){
             throw new AppException(ErrorCode.INGREDIENT_EXISTED);
         }
 
@@ -75,6 +77,13 @@ public class IngredientServiceImpl implements IngredientService {
             throw new AppException(ErrorCode.INGREDIENT_NOT_EXISTED);
         }
 
+        String name = ingredientEntity.getName().trim();
+        ingredientEntity.setName(name);
+
+        if(ingredientRepository.existsByNameIgnoreCaseAndIngredientIdNot(name, ingredientId)){
+            throw new AppException(ErrorCode.INGREDIENT_EXISTED);
+        }
+
         ingredientEntity.setIngredientId(ingredientId);
         return ingredientRepository.save(ingredientEntity);
     }
@@ -86,7 +95,13 @@ public class IngredientServiceImpl implements IngredientService {
         return ingredientRepository.findById(ingredientId).map(
                 existingIngredient ->{
                     Optional.ofNullable(ingredientEntity.getName())
-                            .ifPresent(existingIngredient::setName);
+                            .map(String::trim)
+                            .ifPresent(name -> {
+                                if(ingredientRepository.existsByNameIgnoreCaseAndIngredientIdNot(name, ingredientId)){
+                                    throw new AppException(ErrorCode.INGREDIENT_EXISTED);
+                                }
+                                existingIngredient.setName(name);
+                            });
                     Optional.ofNullable(ingredientEntity.getQuantity())
                             .ifPresent(existingIngredient::setQuantity);
 

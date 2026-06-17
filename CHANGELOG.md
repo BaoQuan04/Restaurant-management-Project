@@ -3,6 +3,51 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-17 #98] – Fix skeleton card menu + duplicate ingredient case-insensitive
+
+### Frontend (`test_anti/`)
+
+#### `src/App.jsx`
+- Refactor `SkeletonCard`: bỏ inline `<style>` inject lặp 12 lần, chuyển sang dùng CSS class `sk-*`.
+- Image placeholder dùng `padding-top: 72%` khớp đúng tỉ lệ thực của `FoodCard` (thay vì height cứng 180px).
+- Price row skeleton có layout `space-between` với nút tròn bên phải — phản ánh đúng nút `+` trong card thật.
+
+#### `src/App.css`
+- Thêm `@keyframes sk-shimmer` và các class `.sk-card`, `.sk-img`, `.sk-body`, `.sk-line`, `.sk-name`, `.sk-price`, `.sk-price-row`, `.sk-btn`.
+- Media query `≤768px` điều chỉnh padding và kích thước skeleton cho mobile.
+
+### Backend (`restaurant/`)
+
+#### `IngredientRepository.java`
+- Thêm `existsByNameIgnoreCase(String name)` — dùng khi tạo nguyên liệu mới.
+- Thêm `existsByNameIgnoreCaseAndIngredientIdNot(String name, UUID ingredientId)` — dùng khi cập nhật, bỏ qua chính bản ghi đang sửa.
+
+#### `IngredientServiceImpl.java`
+- `createIngredient()`: trim tên trước khi lưu; đổi sang `existsByNameIgnoreCase` → "Cà Chua" và "cà chua" bị từ chối trùng.
+- `fullUpdate()`: trim tên + kiểm tra trùng case-insensitive với ingredient khác trước khi lưu.
+- `partialUpdate()`: khi tên được cập nhật, trim + kiểm tra trùng case-insensitive; ném `INGREDIENT_EXISTED` nếu vi phạm.
+
+---
+
+## [2026-06-17 #96] – Navbar hamburger menu cho mobile
+
+### Frontend (`test_anti/`)
+
+#### `src/components/Navbar.jsx`
+- Thêm state `mobileMenuOpen` và ref `mobileMenuRef` để quản lý trạng thái mở/đóng mobile menu.
+- Nút hamburger (3 gạch → ✕ khi mở) được đặt **bên trái logo** — luôn render, ẩn trên desktop bằng CSS.
+- Áp dụng cho **cả 2 mode**: `tabs` (TestTablePage) và `links` (các trang thường) — trên mobile đều thu vào hamburger.
+- Mobile drawer (`nb-mobile-menu`) xuất hiện bên dưới navbar khi mở, liệt kê tab/link theo chiều dọc; tab active có border-left xanh; badge số món vẫn hiển thị trong drawer.
+- Tự đóng khi: chọn item, bấm ra ngoài, nhấn Escape, hoặc đổi route.
+
+#### `src/components/Navbar.css`
+- `@media ≤ 768px`: ẩn `.navbar-links` và `.navbar-tabs`, hiện `.nb-hamburger`.
+- `.navbar-right` được thêm `margin-left: auto` trên mobile để đẩy thông báo và tài khoản sang phải.
+- Thêm styles: `.nb-hamburger` (animation 3 gạch → ✕), `.nb-mobile-menu` (drawer slide-down), `.nb-mobile-link` (item dọc + active state), `.nb-mobile-badge` (badge trong drawer).
+- Hỗ trợ variant trong suốt `.home-navbar-wrapper` (trang chủ nền tối).
+
+---
+
 ## [2026-06-16 #95] – Hỗ trợ thanh toán MoMo cho bill tổng nhiều bàn
 
 ### Backend (`restaurant/`)

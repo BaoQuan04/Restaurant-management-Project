@@ -636,6 +636,129 @@
   }
 }
 
+/* ── Mobile badge in mobile menu ── */
+.nb-mobile-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--green-primary);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 10px;
+  min-width: 16px;
+  line-height: 1.6;
+  margin-left: 8px;
+}
+
+/* ── Hamburger button ── */
+.nb-hamburger {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+
+.nb-hamburger:hover { background: var(--green-bg); }
+
+.nb-hamburger span {
+  display: block;
+  width: 22px;
+  height: 2px;
+  background: var(--text-dark, #1b3a1d);
+  border-radius: 2px;
+  transform-origin: center;
+  transition: transform 0.22s ease, opacity 0.22s ease, width 0.22s ease;
+}
+
+.nb-hamburger.open span:nth-child(1) {
+  transform: translateY(7px) rotate(45deg);
+}
+.nb-hamburger.open span:nth-child(2) {
+  opacity: 0;
+  width: 0;
+}
+.nb-hamburger.open span:nth-child(3) {
+  transform: translateY(-7px) rotate(-45deg);
+}
+
+/* ── Mobile menu drawer ── */
+.nb-mobile-menu {
+  border-top: 1px solid var(--border);
+  background: var(--white);
+  animation: nbMobileIn 0.2s ease both;
+}
+
+@keyframes nbMobileIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.nb-mobile-links {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0 12px;
+}
+
+.nb-mobile-link {
+  display: block;
+  width: 100%;
+  padding: 13px 20px;
+  background: none;
+  border: none;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-medium);
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.nb-mobile-link:hover {
+  color: var(--green-primary);
+  background: var(--green-bg);
+}
+
+.nb-mobile-link.active {
+  color: var(--green-primary);
+  font-weight: 700;
+  background: var(--green-bg);
+  border-left: 3px solid var(--green-primary);
+  padding-left: 17px;
+}
+
+/* home navbar transparent variant */
+.home-navbar-wrapper .nb-mobile-menu {
+  background: rgba(13, 35, 18, 0.92);
+  border-top-color: rgba(255,255,255,0.12);
+  backdrop-filter: blur(12px);
+}
+.home-navbar-wrapper .nb-mobile-link {
+  color: rgba(255,255,255,0.85);
+}
+.home-navbar-wrapper .nb-mobile-link:hover,
+.home-navbar-wrapper .nb-mobile-link.active {
+  color: #fff;
+  background: rgba(255,255,255,0.1);
+}
+.home-navbar-wrapper .nb-mobile-link.active {
+  border-left-color: #fff;
+}
+.home-navbar-wrapper .nb-hamburger span {
+  background: rgba(255,255,255,0.9);
+}
+
 @media (max-width: 768px) {
   .navbar-inner {
     height: 58px;
@@ -647,14 +770,18 @@
     font-size: 19px;
   }
 
-  .navbar-links {
-    justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
+  /* Ẩn cả links lẫn tabs trên mobile — thay bằng hamburger */
+  .navbar-links,
+  .navbar-tabs {
+    display: none;
   }
 
-  .navbar-links::-webkit-scrollbar {
-    display: none;
+  .nb-hamburger {
+    display: flex;
+  }
+
+  .navbar-right {
+    margin-left: auto;
   }
 
   .nav-link.active::after {
@@ -675,15 +802,6 @@
   .nb-username {
     display: none;
   }
-
-  .navbar-tabs {
-    height: 58px;
-  }
-
-  .navbar-tab {
-    padding: 0 14px;
-    font-size: 13px;
-  }
 }
 
 @media (max-width: 560px) {
@@ -694,15 +812,6 @@
 
   .logo-icon {
     font-size: 20px;
-  }
-
-  .logo-text {
-    display: none;
-  }
-
-  .nav-link {
-    font-size: 12.5px;
-    padding: 7px 8px;
   }
 
   .nb-chevron {

@@ -200,7 +200,9 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
   const navigate = useNavigate();
   const location = useLocation();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
+  const mobileMenuRef = useRef(null);
 
   const { username, roles, avatarUrl } = normalizeUser(currentUser);
   const initials = username.slice(0, 2).toUpperCase();
@@ -220,10 +222,24 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setDropdownOpen(false);
       }
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(event.target)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') { setDropdownOpen(false); setMobileMenuOpen(false); }
     };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
 
   const handleLoginSuccess = (loginUsername) => {
     onLoginSuccess?.(loginUsername);
@@ -236,9 +252,20 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
     navigate('/');
   };
 
+  const resolvedLinks = (links ?? navLinks).filter(link => !link.authOnly || currentUser);
+
   return (
-    <nav className="navbar">
+    <nav className="navbar" ref={mobileMenuRef}>
       <div className="navbar-inner">
+        <button
+          className={`nb-hamburger${mobileMenuOpen ? ' open' : ''}`}
+          onClick={() => setMobileMenuOpen(v => !v)}
+          aria-label="Menu"
+          aria-expanded={mobileMenuOpen}
+        >
+          <span /><span /><span />
+        </button>
+
         <div className="navbar-logo" style={{ cursor: 'pointer' }} onClick={() => navigate('/')}>
           <span className="logo-icon">🍃</span>
           <span className="logo-text">La Verde</span>
@@ -255,7 +282,7 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
           </div>
         ) : (
           <ul className="navbar-links">
-            {(links ?? navLinks).filter(link => !link.authOnly || currentUser).map(link => (
+            {resolvedLinks.map(link => (
               <li key={link.label}>
                 <button className={`nav-link ${isActive(link) ? 'active' : ''}`} onClick={() => link.path && navigate(link.path)}>
                   {link.label}
@@ -337,6 +364,33 @@ export default function Navbar({ currentUser, onLoginSuccess, onLogout, links, t
           </div>
         </div>}
       </div>
+
+      {mobileMenuOpen && (
+        <div className="nb-mobile-menu">
+          <ul className="nb-mobile-links">
+            {tabs ? tabs.map(tab => (
+              <li key={tab.label}>
+                <button
+                  className={`nb-mobile-link${tab.active ? ' active' : ''}`}
+                  onClick={() => { tab.onClick?.(); setMobileMenuOpen(false); }}
+                >
+                  {tab.label}
+                  {tab.badge > 0 && <span className="nb-mobile-badge">{tab.badge}</span>}
+                </button>
+              </li>
+            )) : resolvedLinks.map(link => (
+              <li key={link.label}>
+                <button
+                  className={`nb-mobile-link${isActive(link) ? ' active' : ''}`}
+                  onClick={() => { link.path && navigate(link.path); setMobileMenuOpen(false); }}
+                >
+                  {link.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </nav>
   );
 }

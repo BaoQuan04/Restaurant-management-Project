@@ -13,6 +13,10 @@ public interface IngredientRepository extends JpaRepository<IngredientEntity, UU
 
     boolean existsByName(String name);
 
+    boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCaseAndIngredientIdNot(String name, UUID ingredientId);
+
     IngredientEntity findIngredientEntityByName(String name);
 
     Page<IngredientEntity> findByNameContainingIgnoreCase(String name, Pageable pageable);

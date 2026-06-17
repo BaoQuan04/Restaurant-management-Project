@@ -1,5 +1,6 @@
 package com.project.restaurant.controller;
 
+import com.project.restaurant.domain.dto.request.MomoBulkPaymentRequest;
 import com.project.restaurant.domain.dto.request.MomoIpnRequest;
 import com.project.restaurant.domain.dto.request.MomoPaymentRequest;
 import com.project.restaurant.domain.dto.response.ApiResponse;
@@ -57,6 +58,14 @@ public class PaymentController {
     ) {
         String currentUserName = SecurityContextHolder.getContext().getAuthentication().getName();
         OrderEntity order = orderService.findOne(request.getOrderId());
+
+        boolean isMultiTable = order.getReservation() != null
+                && order.getReservation().getReservationTables() != null
+                && order.getReservation().getReservationTables().size() > 1;
+        if (isMultiTable) {
+            // Reservation nhiều bàn: phải thanh toán toàn bộ đơn qua bulk-checkout (CASH).
+            throw new AppException(ErrorCode.MULTI_TABLE_ORDER_MUST_PAY_ALL);
+        }
         if (!order.getUser().getUserName().equals(currentUserName)) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
@@ -67,6 +76,33 @@ public class PaymentController {
                 ApiResponse.<MomoPaymentResponse>builder()
                         .code(ErrorCode.SUCCESS.getCode())
                         .message("MoMo payment link created successfully")
+                        .result(momoResponse)
+                        .build(),
+                HttpStatus.OK
+        );
+    }
+
+    // =====================================================================
+    // TẠO LINK THANH TOÁN MOMO CHO BILL TỔNG (NHIỀU BÀN)
+    // =====================================================================
+
+    /**
+     * Khởi tạo giao dịch MoMo cho TOÀN BỘ đơn của một reservation nhiều bàn
+     * (thanh toán bill tổng qua MoMo, thay cho việc chỉ hỗ trợ CASH trước đây).
+     * Mọi order trong danh sách phải đang PREPARE; chỉ chủ reservation (hoặc admin)
+     * mới được gọi — dùng chung rule với /orders/bulk-checkout.
+     */
+    @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
+    @PostMapping("/initiate-bulk")
+    public ResponseEntity<ApiResponse<MomoPaymentResponse>> initiateBulkPayment(
+            @RequestBody MomoBulkPaymentRequest request
+    ) {
+        MomoPaymentResponse momoResponse = momoPaymentService.initBulkPayment(request.getOrderIds());
+
+        return new ResponseEntity<>(
+                ApiResponse.<MomoPaymentResponse>builder()
+                        .code(ErrorCode.SUCCESS.getCode())
+                        .message("MoMo bulk payment link created successfully")
                         .result(momoResponse)
                         .build(),
                 HttpStatus.OK

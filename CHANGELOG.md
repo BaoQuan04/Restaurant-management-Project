@@ -3,6 +3,125 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-16 #95] – Hỗ trợ thanh toán MoMo cho bill tổng nhiều bàn
+
+### Backend (`restaurant/`)
+
+#### `OrderService.java` / `OrderServiceImpl.java`
+- Tách logic validate dùng chung cho mọi hình thức thanh toán gộp nhiều bàn thành `validateBulkPayable(orderIds)`: kiểm tra order tồn tại, đang `PREPARE`, và người gọi là chủ reservation đa bàn (hoặc ADMIN). `bulkCheckout()` (CASH) refactor lại để gọi hàm này thay vì lặp logic inline.
+- Thêm `processMomoBulkPaymentSuccess(orderIds, momoTransId)`: đánh `PAID` cho từng order trong nhóm (bỏ qua order đã `CANCELLED`).
+- Thêm `processMomoBulkPaymentFailed(orderIds)`: với mỗi order — đánh `FAILED` transaction cũ, tạo transaction `PENDING` mới (MOMO) để thử lại, trả order về `PREPARE`.
+
+#### `MomoPaymentServiceImpl.java` / `MomoPaymentService.java`
+- Refactor phần gọi API MoMo (build signature + request body + gọi `restTemplate`) thành helper riêng `callMomoApi()`, dùng chung cho cả thanh toán đơn lẻ và gộp nhiều bàn.
+- Thêm `initBulkPayment(orderIds)`: validate qua `orderService.validateBulkPayable()`, tính `amount` = tổng `totalPrice` của tất cả order, sinh `momoOrderId` dạng `BULK_<uuid>_<timestamp>` (không gắn với 1 order thật), nhúng danh sách orderId thật vào `extraData` (comma-joined) để MoMo echo lại trong IPN. Set `paymentMethod = MOMO` + `momoRequestId` + `AWAITING_PAYMENT` cho từng order trong nhóm.
+- `handleIpnCallback()`: nhận diện `momoOrderId` bắt đầu bằng `BULK_` → parse `extraData` để lấy lại danh sách orderId thật, gọi `processMomoBulkPaymentSuccess`/`processMomoBulkPaymentFailed` tương ứng; giữ nguyên luồng cũ (`uuid_timestamp`) cho thanh toán 1 bàn.
+
+#### `PaymentController.java`
+- Thêm endpoint `POST /payment/momo/initiate-bulk` (role CUSTOMER/ADMIN) nhận `MomoBulkPaymentRequest { orderIds }`, trả về `payUrl` như endpoint đơn lẻ.
+
+#### `MomoBulkPaymentRequest.java` (mới)
+- DTO `{ List<UUID> orderIds }` cho request thanh toán MoMo gộp nhiều bàn.
+
+### Frontend (`test_anti/`)
+
+#### `src/services/apiService.js`
+- Thêm `api.payment.momo.initiateBulk(orderIds)` → `POST /payment/momo/initiate-bulk`.
+
+#### `src/pages/TestTablePage.jsx`
+- Thêm `handleMultiTableMomo()`: gọi `initiateBulk` với toàn bộ `allActiveOrders`, set `momoUrl` từ kết quả, refresh lại order hiện tại.
+- Section thanh toán khi `canBulkCheckout` (tất cả bàn trong reservation đã `PREPARE`): thêm lại selector **Tiền mặt / MoMo** (trước đó MoMo bị disable vì BE chưa hỗ trợ) — chọn MoMo sẽ tạo link thanh toán cho **tổng tiền cả nhóm bàn**, dùng lại UI `AWAITING_PAYMENT`/`PAID` có sẵn.
+
+---
+
+## [2026-06-16 #94] – Thanh toán nhiều bàn: bỏ tự xác nhận, bắt buộc qua xác nhận của nhân viên
+
+### Backend (`restaurant/`)
+
+- Không đổi rule backend — `bulkCheckout()` (CASH) trước đó cho phép role CUSTOMER gọi trực tiếp và tự đánh `PAID` ngay, không qua bước nhân viên xác nhận thực tế đã thu tiền. Đây là lỗ hổng nghiệp vụ: khách có thể tự "xác nhận" đã trả tiền mà chưa thực sự trả.
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/TestTablePage.jsx`
+- Xóa `handleBulkCheckout()` — hàm gọi `api.orders.bulkCheckout()` trực tiếp từ phía khách, tự đánh `PAID` toàn bộ nhóm bàn mà không cần nhân viên xác nhận ("đơn phương xác nhận").
+- Nút "Thanh toán tất cả N bàn (Tiền mặt)" khi `canBulkCheckout` được thay bằng đúng luồng của khách walk-in 1 bàn: bấm "🔔 Gọi nhân viên thu tiền (N bàn)" → gọi `handlePay('CASH')` — chỉ đặt cờ "đã yêu cầu thu tiền" (`cashRequested` + `localStorage`) và hiển thị màn hình chờ, **không** tự đánh `PAID`. Việc xác nhận thật vẫn do nhân viên thực hiện qua trang admin (`AdminReservationManagement` → modal "Xác nhận thu tiền" → `bulkCheckout`/`checkoutV2`).
+
+---
+
+## [2026-06-16 #93] – Bỏ trạng thái PENDING khi tạo order: order vào thẳng PREPARE, sẵn sàng thanh toán ngay
+
+### Backend (`restaurant/`)
+
+#### `OrderServiceImpl.java`
+- `createOrder()`: order mới tạo được gán thẳng `OrderStatus.PREPARE` thay vì `PENDING` — không cần admin/bếp xác nhận "bắt đầu nấu" trước, đơn sẵn sàng thanh toán ngay sau khi đặt món.
+- Hệ quả cho **reservation đa bàn**: tất cả order trong cụm đều ở `PREPARE` ngay từ đầu nên `canBulkCheckout` (FE) thoả điều kiện ngay, không còn bị kẹt ở màn hình chỉ có nút "Hủy đơn" chờ xác nhận thủ công như trước.
+- Hệ quả phụ: khách không còn hủy được đơn ở bất kỳ trường hợp nào, vì state machine hiện tại chỉ cho phép CUSTOMER chuyển sang `CANCELLED` khi `oldStatus = PENDING` (`changeStatus()`), và order giờ không bao giờ ở trạng thái đó.
+
+---
+
+## [2026-06-16 #92] – Bảo mật thanh toán: chỉ chủ reservation đa bàn mới được thanh toán, và phải thanh toán toàn bộ đơn
+
+### Backend (`restaurant/`)
+
+#### `ErrorCode.java`
+- Thêm `MULTI_TABLE_PAYMENT_REQUIRES_OWNER` (7012) và `MULTI_TABLE_ORDER_MUST_PAY_ALL` (7013).
+
+#### `OrderServiceImpl.java`
+- Thêm helper `isMultiTableReservation(order)` — kiểm tra order có thuộc reservation đặt từ 2 bàn trở lên.
+- `changeStatus()`: chặn CUSTOMER chuyển 1 order sang `PAID` riêng lẻ nếu order thuộc reservation đa bàn — bắt buộc phải thanh toán qua `bulkCheckout` (toàn bộ đơn cùng lúc).
+- `bulkCheckout()`: với mỗi order trong batch, nếu thuộc reservation đa bàn thì chỉ cho phép user hiện tại == chủ reservation (`reservation.user`) mới được gọi (ném `MULTI_TABLE_PAYMENT_REQUIRES_OWNER`); ADMIN vẫn bypass như cũ. Order không thuộc reservation đa bàn giữ rule cũ (chỉ chủ order).
+
+#### `OrderCheckoutTemplate.java` (`/checkout/v2` — CASH & MOMO)
+- `loadAndValidateOrder()`: thêm cùng rule — chặn thanh toán đơn lẻ cho order thuộc reservation đa bàn (`MULTI_TABLE_ORDER_MUST_PAY_ALL`), và kiểm tra ownership (`order.user`) cho trường hợp 1 bàn. ADMIN bypass.
+
+#### `CheckoutControllerV2.java`
+- Thêm `@PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")` bị thiếu trên `/checkout/v2` — trước đây endpoint này không yêu cầu xác thực/role nào.
+
+#### `PaymentController.java`
+- `initiatePayment()` (MoMo): chặn khởi tạo thanh toán MoMo riêng lẻ cho order thuộc reservation đa bàn (`MULTI_TABLE_ORDER_MUST_PAY_ALL`) — MoMo multi-table chưa hỗ trợ bulk nên buộc dùng CASH bulk checkout.
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/TestTablePage.jsx`
+- Thêm computed `isMultiTableReservation` (dựa trên `reservation.reservationTables.length > 1`), `isReservationOwner` (so `reservation.user.userName` với `currentUser`), `canPayMultiTable`.
+- Section "Thanh toán": nếu reservation đa bàn và user hiện tại không phải chủ reservation → ẩn toàn bộ control thanh toán, hiện cảnh báo "Chỉ [chủ đặt bàn] mới có quyền thanh toán, và sẽ thanh toán toàn bộ đơn".
+- Trạng thái `PENDING`: với reservation đa bàn, ẩn nút chọn phương thức/thanh toán riêng lẻ — chỉ còn nút "Hủy đơn", kèm ghi chú phải chờ tất cả bàn vào `PREPARE` rồi thanh toán gộp.
+- Trạng thái `PREPARE` (khi chưa đủ điều kiện `canBulkCheckout`): với reservation đa bàn, bỏ fallback "thanh toán đơn bàn này" — chỉ hiện thông báo chờ các bàn khác sẵn sàng, không cho thanh toán lẻ nữa.
+
+---
+
+## [2026-06-16 #91] – Fix: Multi-table order tách theo bàn + chặn xóa nguyên liệu đang dùng + tối ưu màn xác nhận thu tiền admin
+
+### Backend (`restaurant/`)
+
+#### `OrderServiceImpl.java`
+- `createOrder()`: thêm validate — nếu order có `reservationId`, mọi `tableId` trong `orderTables` phải thuộc đúng `reservation.reservationTables`, nếu không trả lỗi `INVALID_TABLE_FOR_ORDER`. Tránh client tự gửi tableId không liên quan để "chiếm" bàn ngoài ý muốn (đi kèm với thay đổi tách order theo bàn ở FE).
+- `updateReservationCOMPLETEIfPresent()`: **fix bug "bàn mồ côi"** — trước đây hễ 1 bàn trong reservation nhiều bàn được thanh toán là lập tức đánh `COMPLETED` cho cả reservation và giải phóng (AVAILABLE) **toàn bộ** các bàn trong cụm, kể cả bàn khác còn order chưa thanh toán. Bàn bị thả lỏng đó sau đó có người ghé/F5 (`api.tables.occupy()` tự gọi) sẽ quay lại OCCUPIED nhưng không còn gắn reservation nào → admin thấy thành "Khách Vãng Lai" mồ côi, không thao tác được. Giờ chỉ hoàn tất reservation (và giải phóng cả cụm bàn) khi **không còn order nào khác của chính reservation đó đang active** (PENDING/PREPARE/AWAITING_PAYMENT).
+
+### Frontend (`test_anti/`)
+
+#### `src/pages/TestTablePage.jsx`
+- Tạo order: `orderTables` giờ luôn chỉ gửi đúng 1 bàn hiện tại (`[{ table: { tableId: targetTable.tableId } }]`) thay vì gửi cả `reservation.reservationTables`. Trước đây gửi cả cụm khiến 1 order "nuốt" hết các bàn trong reservation, làm chết hẳn tính năng multi-table (breakdown từng bàn, bulk checkout) — nay mỗi bàn trong 1 reservation nhiều bàn sẽ luôn có order riêng.
+- `wrongUser` (kiểm tra đúng tài khoản đặt bàn): nới lỏng cho reservation **từ 2 bàn trở lên** khi đã `ARRIVED` — cho phép bất kỳ tài khoản nào (kể cả tài khoản bàn mặc định qua quét QR) gọi món tại bàn đó, không cần đúng tài khoản đã đứng ra đặt. Reservation 1 bàn vẫn giữ rule cũ.
+- `fmt()`: làm tròn về đơn vị đồng (`Math.round`) trước khi format — tránh hiện số lẻ kiểu "31.716,3 đ" do cộng phụ phí %.
+- Dọn comment lỗi cũ khi set `ARRIVED` thất bại (silent thay vì toast gây nhiễu, vì không ảnh hưởng tới việc đơn đã tạo thành công).
+
+#### `src/pages/AdminPage/AdminStorageManagement.jsx`
+- Thêm `loadProductUsage()`: tải toàn bộ sản phẩm (`api.products.getAll()`), build map `ingredientId → [tên sản phẩm dùng nguyên liệu đó]` dựa trên `productIngredients`.
+- `deleteIngredient()`: nếu nguyên liệu đang được dùng trong công thức của ít nhất 1 sản phẩm → chặn xóa, hiện **toast cảnh báo** (không dùng `window.alert`) liệt kê tối đa 3 món + số món còn lại; ngược lại vẫn `window.confirm` rồi xóa như cũ.
+- Thêm `useToast`/`toastEl` vào component.
+
+#### `src/pages/AdminPage/AdminReservationManagement.jsx` + `.css`
+- **Đổi cách lấy order cho panel "Đang Phục Vụ"**: `findActiveOrdersForTables()` mới gom **tất cả** order active (PENDING/PREPARE/AWAITING_PAYMENT) của cả cụm bàn/reservation, thay vì dừng lại ở order đầu tiên tìm được như trước — cần thiết vì giờ mỗi bàn có order riêng (xem fix multi-table ở trên).
+- Thêm `ExpandedOrdersPanel`: hiển thị breakdown từng bàn (tên bàn, status, items, phụ phí/chiết khấu riêng) + dòng "TỔNG TẤT CẢ (N bàn)" khi có nhiều order, cảnh báo nếu có bàn chưa yêu cầu thanh toán, và nút "Xác nhận thu tiền".
+- Đổi UI hiển thị từ **mở rộng ngay trong thẻ** (inline) sang **modal căn giữa màn hình** (dùng lại style `admin-res-modal` có sẵn) khi bấm vào thẻ "Đang Phục Vụ" — modal có header riêng (tên bàn + tên khách/SĐT/giờ/số người hoặc "Khách vãng lai"), nút đóng, và breakdown bên trong.
+- Thêm **modal xác nhận thanh toán** (`payConfirmModal`): bấm "Xác nhận thu tiền" không gọi API ngay mà mở bảng liệt kê chi tiết từng bàn (món, tạm tính, phụ phí, tổng từng bàn, tổng cộng) để admin xem lại rồi mới xác nhận — 1 bàn gọi `checkoutV2.checkout`, nhiều bàn gọi `orders.bulkCheckout`.
+- Thêm `fmtMoney()` (`Math.round` trước khi format) — áp dụng toàn bộ giá tiền trong panel + modal xác nhận, tránh số lẻ kiểu ".3 đ".
+- Fix CSS: `.admin-serving-order-items` chỉ set `overflow-y: auto` khiến trục còn lại tự bị đẩy thành `overflow-x: auto` theo spec CSS → sinh thanh kéo ngang không cần thiết. Thêm `overflow-x: hidden` để chặn.
+- Thêm các class CSS mới: `.admin-serving-order-block/table-name/fee-row/grand-total/warning`, `.admin-pay-confirm-*`, `.admin-serving-modal-subtitle`.
+
+---
+
 ## [2026-06-16 #90] – Fix & UI: Bugfix trang trắng + UI Legend + ProfilePage
 
 ### Frontend (`test_anti/`)

@@ -454,6 +454,11 @@ const payment = {
   momo: {
     /** Khởi tạo link thanh toán MoMo; trả về { payUrl, deeplink, qrCodeUrl } */
     initiate: (orderId) => request('POST', '/payment/momo/initiate', { orderId }),
+    /**
+     * Khởi tạo link thanh toán MoMo cho bill tổng nhiều bàn (reservation nhiều bàn).
+     * Amount = tổng totalPrice của tất cả order trong danh sách.
+     */
+    initiateBulk: (orderIds) => request('POST', '/payment/momo/initiate-bulk', { orderIds }),
   },
 };
 

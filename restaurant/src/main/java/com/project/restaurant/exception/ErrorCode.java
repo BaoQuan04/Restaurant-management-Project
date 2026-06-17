@@ -86,6 +86,8 @@ public enum ErrorCode {
     ORDER_STATUS_INVALID(7009, "Order Status must not be null or has a valid form ", HttpStatus.BAD_REQUEST),
     INVALID_ORDER_STATUS_TRANSITION(7010, "The order transition of the staus is not valid", HttpStatus.BAD_REQUEST),
     CANNOT_CANCEL_ORDER(7011,"You cannot cancel the order while it is in preparing !", HttpStatus.BAD_REQUEST),
+    MULTI_TABLE_PAYMENT_REQUIRES_OWNER(7012, "Only the person who made this multi-table reservation can pay for it", HttpStatus.FORBIDDEN),
+    MULTI_TABLE_ORDER_MUST_PAY_ALL(7013, "Orders belonging to a multi-table reservation must be paid together via bulk checkout", HttpStatus.BAD_REQUEST),
 
     //=================================TABLE_TYPE====================================
     TABLE_TYPE_NOT_EXISTED(8001, "Table type does not exist", HttpStatus.NOT_FOUND),

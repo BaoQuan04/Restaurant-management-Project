@@ -41,9 +41,27 @@ function normalizeUser(user) {
     role: formatRole(user.role),
     backendRole: String(user.role || 'CUSTOMER').toUpperCase(),
     status: user.validToOrder === false ? 'Inactive' : 'Active',
+    canOrder: user.validToOrder !== false,
+    canReserve: user.validToReserve !== false,
     initials: getInitials(name),
     avatarUrl: user.avatarUrl || user.imageUrl || '',
   };
+}
+
+function PermissionSwitch({ checked, disabled, onToggle, label }) {
+  return (
+    <button
+      type="button"
+      className={`adm-user-switch ${checked ? 'on' : 'off'}`}
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onToggle}
+    >
+      <span className="adm-user-switch-knob" />
+    </button>
+  );
 }
 
 function StatCard({ icon, label, value }) {
@@ -231,6 +249,7 @@ export default function AdminUserManagement() {
   const [editingUser, setEditingUser] = useState(null);
   const [savingUser, setSavingUser] = useState(false);
   const [toastVisible, setToastVisible] = useState(false);
+  const [togglingFlag, setTogglingFlag] = useState(null); // `${userId}:${field}`
 
   const loadUsers = async () => {
     setLoading(true);
@@ -311,6 +330,23 @@ export default function AdminUserManagement() {
     }
   };
 
+  // Bật/tắt cờ phân quyền (đặt bàn / gọi món) cho một user — gọi PATCH /users/{id} với field tương ứng
+  const togglePermission = async (user, field, apiField) => {
+    const key = `${user.id}:${field}`;
+    const nextValue = !user[field];
+    setTogglingFlag(key);
+    setError('');
+    try {
+      const updated = await adminApi.users.update(user.id, { [apiField]: nextValue });
+      const normalized = normalizeUser(updated);
+      setUsers(prev => prev.map(item => item.id === user.id ? normalized : item));
+    } catch (err) {
+      setError(err.message || 'Cập nhật quyền thất bại.');
+    } finally {
+      setTogglingFlag(null);
+    }
+  };
+
   return (
     <main className="adm-page adm-user-page">
       {/* <section className="adm-user-header">
@@ -361,12 +397,14 @@ export default function AdminUserManagement() {
                 <th>Email</th>
                 <th>Vai trò</th>
                 <th>Trạng thái</th>
+                <th>Đặt bàn</th>
+                <th>Gọi món</th>
                 <th>Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <SkeletonRows rows={8} cols={5} />
+                <SkeletonRows rows={8} cols={7} />
               ) : pagedUsers.map(user => (
                 <tr key={user.id}>
                   <td>
@@ -382,6 +420,22 @@ export default function AdminUserManagement() {
                   <td><RoleBadge role={user.role} /></td>
                   <td><StatusBadge status={user.status} /></td>
                   <td>
+                    <PermissionSwitch
+                      checked={user.canReserve}
+                      disabled={togglingFlag === `${user.id}:canReserve`}
+                      label={`Cho phép ${user.name} đặt bàn`}
+                      onToggle={() => togglePermission(user, 'canReserve', 'validToReserve')}
+                    />
+                  </td>
+                  <td>
+                    <PermissionSwitch
+                      checked={user.canOrder}
+                      disabled={togglingFlag === `${user.id}:canOrder`}
+                      label={`Cho phép ${user.name} gọi món`}
+                      onToggle={() => togglePermission(user, 'canOrder', 'validToOrder')}
+                    />
+                  </td>
+                  <td>
                     <div className="adm-user-actions">
                       <button title="Sửa người dùng" aria-label="Sửa người dùng" onClick={() => setEditingUser(user)}>
                         <AdminIcon name="edit" />
@@ -392,7 +446,7 @@ export default function AdminUserManagement() {
               ))}
               {!loading && pagedUsers.length === 0 && (
                 <tr>
-                  <td colSpan="5" className="adm-empty">Không có người dùng phù hợp.</td>
+                  <td colSpan="7" className="adm-empty">Không có người dùng phù hợp.</td>
                 </tr>
               )}
             </tbody>

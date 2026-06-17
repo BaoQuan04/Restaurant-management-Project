@@ -227,19 +227,19 @@ export default function AdminShell({ currentUser, onLogout, children }) {
         </button>
 
         <nav className="admin-shell-nav">
-          <NavLink to="/admin/reservations">Bàn Ăn</NavLink>
-          <NavLink to="/admin/transactions">Lịch sử</NavLink>
-          <NavLink to="/admin/orders">Đơn hàng</NavLink>
-          <NavLink to="/admin/menu">Thực đơn</NavLink>
-          <NavLink to="/admin/storage">Nhà kho</NavLink>
-          <NavLink to="/admin/users">Người dùng</NavLink>
-          <NavLink to="/admin/statistics">Thống kê</NavLink>
+          <NavLink to="/admin/reservations">BÀN ĂN</NavLink>
+          <NavLink to="/admin/transactions">ĐẶT BÀN</NavLink>
+          <NavLink to="/admin/orders">ĐƠN HÀNG</NavLink>
+          <NavLink to="/admin/menu">THỰC ĐƠN</NavLink>
+          <NavLink to="/admin/storage">NGUYÊN LIỆU</NavLink>
+          <NavLink to="/admin/users">NGƯỜI DÙNG</NavLink>
+          <NavLink to="/admin/statistics">THỐNG KÊ</NavLink>
         </nav>
 
         <div className="admin-shell-actions">
           <NotificationBell onNavigate={navigate} />
-          <button className="admin-shell-link" onClick={() => navigate('/')}>Site khách</button>
-          <button className="admin-shell-btn danger" onClick={handleLogout}>Đăng xuất</button>
+          <button className="admin-shell-link" onClick={() => navigate('/')}>Site Khách</button>
+          <button className="admin-shell-btn danger" onClick={handleLogout}>Đăng Xuất</button>
         </div>
       </header>
 

@@ -3,6 +3,7 @@ import api from '../../services/apiService';
 import AdminIcon from './AdminIcon';
 import AddIngredientModal from './AddIngredientModal';
 import { SkeletonRows } from './AdminSkeleton';
+import { useToast } from '../../components/Toast';
 import './AdminManagement.css';
 
 function isAdminUser(user) {
@@ -16,7 +17,9 @@ function getIngredientStatus(quantity) {
 }
 
 export default function AdminStorageManagement({ currentUser }) {
+  const { showToast, toastEl } = useToast();
   const [items, setItems] = useState([]);
+  const [productUsage, setProductUsage] = useState({}); // { [ingredientId]: [productName, ...] }
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -53,8 +56,29 @@ export default function AdminStorageManagement({ currentUser }) {
     }
   };
 
+  const loadProductUsage = async () => {
+    try {
+      const allProducts = await api.products.getAll();
+      const map = {};
+      (Array.isArray(allProducts) ? allProducts : []).forEach(product => {
+        (product.productIngredients || []).forEach(pi => {
+          const ingredientId = pi.ingredient?.ingredientId || pi.ingredientId;
+          if (!ingredientId) return;
+          if (!map[ingredientId]) map[ingredientId] = [];
+          map[ingredientId].push(product.name);
+        });
+      });
+      setProductUsage(map);
+    } catch {
+      // Không chặn UI nếu lấy danh sách sản phẩm thất bại — chỉ ảnh hưởng cảnh báo, không phải dữ liệu kho.
+    }
+  };
+
   useEffect(() => {
-    if (isAdmin) loadData(page);
+    if (isAdmin) {
+      loadData(page);
+      loadProductUsage();
+    }
   }, [isAdmin, page]);
 
   const filteredItems = useMemo(() => {
@@ -103,7 +127,14 @@ export default function AdminStorageManagement({ currentUser }) {
     }
   };
 
-  const deleteIngredient = async (id) => {
+  const deleteIngredient = async (id, name) => {
+    const usedByProducts = productUsage[id];
+    if (usedByProducts && usedByProducts.length > 0) {
+      const preview = usedByProducts.slice(0, 3).join(', ');
+      const more = usedByProducts.length > 3 ? ` và ${usedByProducts.length - 3} món khác` : '';
+      showToast(`Không thể xóa "${name}" vì đang được dùng trong công thức của: ${preview}${more}.`, 'warning');
+      return;
+    }
     if (!window.confirm('Xóa nguyên liệu này khỏi kho?')) return;
     try {
       await api.ingredients.delete(id);
@@ -179,6 +210,7 @@ export default function AdminStorageManagement({ currentUser }) {
 
   return (
     <main className="adm-page adm-storage-page">
+      {toastEl}
       {error && <div className="adm-alert">{error}</div>}
 
       {addModalOpen && (
@@ -327,7 +359,7 @@ export default function AdminStorageManagement({ currentUser }) {
                               <AdminIcon name="edit" />
                               Sửa
                             </button>
-                            <button className="adm-btn small danger" onClick={() => deleteIngredient(id)}>
+                            <button className="adm-btn small danger" onClick={() => deleteIngredient(id, item.name)}>
                               <AdminIcon name="trash" />
                               Xóa
                             </button>
@@ -338,7 +370,7 @@ export default function AdminStorageManagement({ currentUser }) {
                   );
                 })}
                 {filteredItems.length === 0 && (
-                  <tr><td colSpan={bulkMode ? 5 : 5} className="adm-empty">Không có nguyên liệu phù hợp.</td></tr>
+                  <tr><td colSpan={4} className="adm-empty">Không có nguyên liệu phù hợp.</td></tr>
                 )}
               </tbody>
             </table>

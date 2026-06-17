@@ -34,6 +34,18 @@ public interface OrderService {
      */
     void processMomoPaymentFailed(UUID orderId);
 
+    /**
+     * Xử lý khi MoMo xác nhận thanh toán thành công cho một nhóm order gộp
+     * (thanh toán tổng nhiều bàn qua MoMo). Mỗi order trong nhóm được đánh PAID riêng.
+     */
+    void processMomoBulkPaymentSuccess(List<UUID> orderIds, String momoTransId);
+
+    /**
+     * Hoàn tác khi MoMo báo thất bại cho thanh toán gộp nhiều bàn.
+     * Mọi order trong nhóm quay về PREPARE để thử lại.
+     */
+    void processMomoBulkPaymentFailed(List<UUID> orderIds);
+
     List<OrderEntity> getMyOrders();
 
     Page<OrderEntity> getMyOrdersPaged(int page, int size, String sortDir,
@@ -58,6 +70,14 @@ public interface OrderService {
      * @return Map { paidCount, totalAmount, message }
      */
     Map<String, Object> bulkCheckout(List<UUID> orderIds);
+
+    /**
+     * Validate chung cho thanh toán gộp nhiều bàn (dùng cho cả CASH bulkCheckout
+     * và MoMo initBulkPayment): order tồn tại, đang PREPARE, và người gọi có quyền
+     * thanh toán (chủ reservation nhiều bàn, hoặc admin).
+     * @return danh sách OrderEntity đã load, sẵn sàng để xử lý thanh toán.
+     */
+    List<OrderEntity> validateBulkPayable(List<UUID> orderIds);
 
     /**
      * [ADMIN] Xóa vĩnh viễn một order.

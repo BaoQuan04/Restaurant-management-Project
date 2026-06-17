@@ -92,6 +92,32 @@ public class OrderServiceImpl implements OrderService {
             throw new AppException(ErrorCode.TABLE_NOT_EXISTED);
         }
 
+        // Gắn reservation nếu FE truyền reservationId, đồng thời validate rằng mọi bàn
+        // trong orderTables thực sự thuộc reservation này — tránh client tự gửi tableId
+        // không liên quan để "chiếm" bàn ngoài ý muốn (walk-in order để reservationId
+        // null thì bỏ qua check này).
+        // OrderMapper tạo ReservationEntity proxy shell chỉ có reservationId.
+        // Fetch entity đầy đủ từ DB để tránh reference dangling khi JPA cascade save.
+        ReservationEntity reservation = null;
+        if (orderEntity.getReservation() != null) {
+            UUID reservationId = orderEntity.getReservation().getReservationId();
+            if (reservationId != null) {
+                reservation = reservationRepository.findById(reservationId).orElse(null); // null-safe
+                if (reservation != null) {
+                    Set<UUID> reservationTableIds = reservation.getReservationTables().stream()
+                            .map(rt -> rt.getTable().getTableId())
+                            .collect(Collectors.toSet());
+                    boolean allTablesBelongToReservation = orderTableEntities.stream()
+                            .map(ot -> ot.getTable().getTableId())
+                            .allMatch(reservationTableIds::contains);
+                    if (!allTablesBelongToReservation) {
+                        throw new AppException(ErrorCode.INVALID_TABLE_FOR_ORDER);
+                    }
+                }
+            }
+        }
+        orderEntity.setReservation(reservation);
+
         Double totalSurchargeRate = 0.0;
         HashMap<UUID, TableEntity> tableToUpdate = new HashMap<>();
 
@@ -121,21 +147,10 @@ public class OrderServiceImpl implements OrderService {
         tableRepository.saveAll(tableToUpdate.values());
         updateProductStatuses(ingredientToUpdate);
 
-        // Gắn reservation nếu FE truyền reservationId.
-        // OrderMapper tạo ReservationEntity proxy shell chỉ có reservationId.
-        // Fetch entity đầy đủ từ DB để tránh reference dangling khi JPA cascade save.
-        if (orderEntity.getReservation() != null) {
-            UUID reservationId = orderEntity.getReservation().getReservationId();
-            if (reservationId != null) {
-                ReservationEntity reservation = reservationRepository.findById(reservationId)
-                        .orElse(null); // null-safe: walk-in order không truyền reservationId
-                orderEntity.setReservation(reservation);
-            } else {
-                orderEntity.setReservation(null);
-            }
-        }
-
-        orderEntity.setOrderStatus(OrderStatus.PENDING);
+        // Đặt thẳng PREPARE (bỏ qua PENDING) — đơn sẵn sàng thanh toán ngay khi tạo,
+        // không cần chờ admin/bếp xác nhận. Hệ quả: khách không còn hủy được đơn
+        // (state machine chỉ cho CANCELLED từ PENDING).
+        orderEntity.setOrderStatus(OrderStatus.PREPARE);
         orderEntity.setUser(user);
         orderEntity.setTotalPrice(totalPrice * (1 + totalSurchargeRate));
 
@@ -269,6 +284,12 @@ public class OrderServiceImpl implements OrderService {
             throw new AppException(ErrorCode.INVALID_ORDER_STATUS_TRANSITION);
         }
 
+        // Reservation từ 2 bàn trở lên: không cho thanh toán lẻ từng bàn —
+        // phải thanh toán toàn bộ đơn qua bulkCheckout (và chỉ người đặt bàn mới gọi được).
+        if (newStatus == OrderStatus.PAID && isMultiTableReservation(order)) {
+            throw new AppException(ErrorCode.MULTI_TABLE_ORDER_MUST_PAY_ALL);
+        }
+
         if (newStatus == OrderStatus.PREPARE && oldStatus == OrderStatus.PENDING) {
             order.setOrderStatus(OrderStatus.PREPARE);
             order.getUser().setValidToOrder(false);
@@ -384,6 +405,17 @@ public class OrderServiceImpl implements OrderService {
      * Dùng JPQL query trực tiếp thay vì traverse lazy collection
      * để đảm bảo kết quả chính xác bất kể fetch strategy.
      */
+    /**
+     * Order có thuộc một reservation đặt từ 2 bàn trở lên không.
+     * Dùng để chặn thanh toán lẻ từng bàn — bắt buộc đi qua bulkCheckout.
+     */
+    private boolean isMultiTableReservation(OrderEntity order) {
+        ReservationEntity reservation = order.getReservation();
+        return reservation != null
+                && reservation.getReservationTables() != null
+                && reservation.getReservationTables().size() > 1;
+    }
+
     private void updateReservationCOMPLETEIfPresent(OrderEntity order) {
         if (order == null) return;
 
@@ -397,7 +429,19 @@ public class OrderServiceImpl implements OrderService {
                 reservationRepository.findByTableIdsAndStatusIn(
                         tableIds, List.of(ReservationStatus.ARRIVED, ReservationStatus.CONFIRMED));
 
+        List<OrderStatus> terminalStatuses = List.of(OrderStatus.PAID, OrderStatus.CANCELLED);
+
         for (ReservationEntity res : arrivedReservations) {
+            // Reservation nhiều bàn: mỗi bàn giờ có order riêng. Chỉ hoàn tất reservation
+            // (và giải phóng TẤT CẢ bàn trong cụm) khi không còn order nào khác của
+            // reservation này đang active — tránh phóng nhầm bàn của khách chưa thanh toán
+            // chỉ vì 1 bàn trong cụm vừa được trả tiền trước.
+            boolean hasOtherActiveOrder = orderRepository
+                    .findByReservation_ReservationIdAndOrderStatusNotIn(res.getReservationId(), terminalStatuses)
+                    .stream()
+                    .anyMatch(o -> !o.getOrderId().equals(order.getOrderId()));
+            if (hasOtherActiveOrder) continue;
+
             res.setReservationStatus(ReservationStatus.COMPLETED);
             res.setCheckOutTime(LocalDateTime.now());
 
@@ -557,20 +601,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
     public Map<String, Object> bulkCheckout(List<UUID> orderIds) {
-        if (orderIds == null || orderIds.isEmpty()) {
-            throw new AppException(ErrorCode.ORDER_ITEMS_EMPTY);
-        }
-
-        List<OrderEntity> orders = orderIds.stream()
-                .map(id -> orderRepository.findById(id)
-                        .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_EXISTED)))
-                .collect(Collectors.toList());
-
-        for (OrderEntity order : orders) {
-            if (order.getOrderStatus() != OrderStatus.PREPARE) {
-                throw new AppException(ErrorCode.INVALID_ORDER_STATUS_TRANSITION);
-            }
-        }
+        List<OrderEntity> orders = validateBulkPayable(orderIds);
 
         double totalAmount = 0.0;
         for (OrderEntity order : orders) {
@@ -587,6 +618,108 @@ public class OrderServiceImpl implements OrderService {
         result.put("totalAmount", totalAmount);
         result.put("message", "Đã thanh toán " + orders.size() + " bàn thành công");
         return result;
+    }
+
+    /**
+     * Validate chung cho mọi hình thức thanh toán gộp nhiều bàn (CASH qua bulkCheckout,
+     * MoMo qua initBulkPayment): tất cả order phải tồn tại, đang PREPARE, và nếu thuộc
+     * reservation nhiều bàn thì người gọi phải là chủ reservation đó (hoặc admin).
+     */
+    @Override
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
+    public List<OrderEntity> validateBulkPayable(List<UUID> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) {
+            throw new AppException(ErrorCode.ORDER_ITEMS_EMPTY);
+        }
+
+        List<OrderEntity> orders = orderIds.stream()
+                .map(id -> orderRepository.findById(id)
+                        .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_EXISTED)))
+                .collect(Collectors.toList());
+
+        for (OrderEntity order : orders) {
+            if (order.getOrderStatus() != OrderStatus.PREPARE) {
+                throw new AppException(ErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+            }
+        }
+
+        // Đơn từ reservation nhiều bàn: chỉ người đã đặt những bàn đó (chủ reservation)
+        // mới có quyền thanh toán, và khi thanh toán phải thanh toán toàn bộ đơn cùng lúc.
+        boolean isAdmin = SecurityContextHolder.getContext().getAuthentication()
+                .getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().contains("ADMIN"));
+        if (!isAdmin) {
+            String currentUserName = SecurityContextHolder.getContext().getAuthentication().getName();
+            for (OrderEntity order : orders) {
+                ReservationEntity reservation = order.getReservation();
+                if (reservation != null && (reservation.getReservationTables() != null
+                        && reservation.getReservationTables().size() > 1)) {
+                    String ownerName = reservation.getUser() != null ? reservation.getUser().getUserName() : null;
+                    if (ownerName == null || !ownerName.equals(currentUserName)) {
+                        throw new AppException(ErrorCode.MULTI_TABLE_PAYMENT_REQUIRES_OWNER);
+                    }
+                } else if (!order.getUser().getUserName().equals(currentUserName)) {
+                    throw new AppException(ErrorCode.UNAUTHORIZED);
+                }
+            }
+        }
+
+        return orders;
+    }
+
+    @Override
+    @Transactional
+    public void processMomoBulkPaymentSuccess(List<UUID> orderIds, String momoTransId) {
+        for (UUID orderId : orderIds) {
+            OrderEntity order = orderRepository.findById(orderId)
+                    .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_EXISTED));
+
+            if (order.getOrderStatus() == OrderStatus.CANCELLED) {
+                log.warn("[MoMo Bulk IPN] SUCCESS callback received for CANCELLED order {}. Skipping.", orderId);
+                continue;
+            }
+
+            TransactionEntity transaction = transactionRepository
+                    .findFirstByOrder_OrderIdOrderByPaymentTimeDesc(orderId)
+                    .orElseThrow(() -> new AppException(ErrorCode.TRANSACTION_NOT_EXISTED));
+
+            transaction.setMomoTransactionId(momoTransId);
+            handlePaid(order, transaction);
+            orderRepository.save(order);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void processMomoBulkPaymentFailed(List<UUID> orderIds) {
+        for (UUID orderId : orderIds) {
+            OrderEntity order = orderRepository.findById(orderId)
+                    .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_EXISTED));
+
+            transactionRepository
+                    .findFirstByOrder_OrderIdOrderByPaymentTimeDesc(orderId)
+                    .ifPresent(t -> {
+                        t.setTransactionStatus(TransactionStatus.FAILED);
+                        t.setPaymentTime(LocalDateTime.now());
+                        transactionRepository.save(t);
+                    });
+
+            UserEntity user = userRepository.findById(order.getUser().getUserID())
+                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+
+            TransactionEntity retryTransaction = TransactionEntity.builder()
+                    .order(order)
+                    .user(user)
+                    .amount(order.getTotalPrice())
+                    .paymentMethod(PaymentMethod.MOMO)
+                    .transactionStatus(TransactionStatus.PENDING)
+                    .build();
+            transactionRepository.save(retryTransaction);
+
+            // [FIX BUG-2] Reset to PREPARE (not PENDING): bếp đã xác nhận đơn này rồi.
+            order.setOrderStatus(OrderStatus.PREPARE);
+            orderRepository.save(order);
+        }
     }
 
     @Override

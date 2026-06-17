@@ -13,7 +13,7 @@ import { useToast } from '../components/Toast';
 import api from '../services/apiService';
 import './TestTablePage.css';
 
-const fmt     = n  => typeof n === 'number' ? n.toLocaleString('vi-VN') + ' đ' : '—';
+const fmt     = n  => typeof n === 'number' ? Math.round(n).toLocaleString('vi-VN') + ' đ' : '—';
 const shortId = id => id ? `…${id.slice(-10)}` : '—';
 const fmtDate = dt => dt ? new Date(dt).toLocaleString('vi-VN') : '—';
 
@@ -399,8 +399,13 @@ export default function TestTablePage() {
   useEffect(() => {
     if (!reservation || !currentUser) { setWrongUser(false); return; }
     const ownerName = reservation.user?.userName;
+    const isMultiTableReservation = (reservation.reservationTables?.length ?? 0) > 1;
     if (reservation.reservationStatus === 'ARRIVED') {
-      // ARRIVED: chỉ đúng chủ reservation mới được dùng bàn
+      // Reservation nhiều bàn: khi đã ARRIVED (khách đã check-in, do tự gọi món hoặc
+      // do admin xác nhận tại lễ tân), mở quyền dùng bàn cho BẤT KỲ tài khoản nào —
+      // mỗi bàn tự tạo order riêng, không cần đúng tài khoản đã đặt mới gọi được món.
+      if (isMultiTableReservation) { setWrongUser(false); return; }
+      // Reservation 1 bàn: giữ rule cũ — chỉ đúng chủ reservation mới được dùng bàn.
       // Nếu không lấy được ownerName thì cũng block (an toàn hơn là cho qua)
       setWrongUser(!ownerName || ownerName !== currentUser);
     } else if (ownerName && ownerName !== currentUser) {
@@ -587,10 +592,10 @@ export default function TestTablePage() {
           items: cartItems.map(ci => ({
             priceInPurchase: 0, quantity: ci.qty, product: { productId: ci.id },
           })),
-          orderTables: (reservation?.reservationTables?.length
-            ? reservation.reservationTables
-            : [{ table: { tableId: targetTable.tableId } }]
-          ).map(rt => ({ table: { tableId: rt.table.tableId } })),
+          // Mỗi bàn luôn tạo order riêng của chính nó — kể cả khi reservation gồm nhiều bàn.
+          // (Trước đây gửi cả reservation.reservationTables khiến 1 order "nuốt" hết các bàn
+          // trong cụm, làm chết tính năng multi-table bulk checkout.)
+          orderTables: [{ table: { tableId: targetTable.tableId } }],
         });
         setCartItems([]);
         // Fetch lại để có items đầy đủ từ BE
@@ -604,9 +609,7 @@ export default function TestTablePage() {
           try {
             await api.reservations.changeStatus(reservation.reservationId, 'ARRIVED');
             setReservation(prev => ({ ...prev, reservationStatus: 'ARRIVED' }));
-          } catch {
-            showToast('Đơn đã tạo nhưng không set ARRIVED được.', 'warning');
-          }
+          } catch { /* silent */ }
         }
       } else {
         // Đã có order (PENDING/PREPARE) → thêm từng món qua OrderItem API
@@ -705,6 +708,21 @@ export default function TestTablePage() {
     } finally { setOrderLoading(false); }
   };
 
+  // Thanh toán bill tổng nhiều bàn qua MoMo — tương tự handlePay('MOMO') của 1 bàn,
+  // nhưng amount = tổng tất cả order trong nhóm (BE xử lý qua /payment/momo/initiate-bulk).
+  const handleMultiTableMomo = async () => {
+    if (!canBulkCheckout || !order?.orderId) return;
+    setMomoLoading(true); setOrderError('');
+    try {
+      const orderIds = allActiveOrders.map(o => o.orderId);
+      const result = await api.payment.momo.initiateBulk(orderIds);
+      if (result?.payUrl) setMomoUrl(result.payUrl);
+      setOrder(await api.orders.getById(order.orderId));
+    } catch (err) {
+      showToast(err.message || 'Khởi tạo MoMo (bill tổng) thất bại');
+    } finally { setMomoLoading(false); }
+  };
+
   const handleRefreshOrder = async () => {
     if (!order?.orderId) return;
     try {
@@ -720,19 +738,6 @@ export default function TestTablePage() {
         logoutAfterPayment();
       }
     } catch { /* ignore */ }
-  };
-
-  const handleBulkCheckout = async () => {
-    if (!canBulkCheckout) return;
-    setOrderLoading(true);
-    try {
-      const orderIds = allActiveOrders.map(o => o.orderId);
-      await api.orders.bulkCheckout(orderIds);
-      await loadReservationAndTable();
-      logoutAfterPayment();
-    } catch (err) {
-      showToast(err.message || 'Thanh toán tất cả bàn thất bại');
-    } finally { setOrderLoading(false); }
   };
 
   const handleReset = () => {
@@ -768,6 +773,12 @@ export default function TestTablePage() {
     ), [allReservationOrders, tableName]);
 
   const isMultiTable = siblingOrders.length > 0;
+
+  // Reservation đặt từ 2 bàn trở lên: chỉ chủ reservation (người đã đặt những bàn đó)
+  // mới có quyền thanh toán, và khi thanh toán phải thanh toán toàn bộ đơn (mọi bàn).
+  const isMultiTableReservation = (reservation?.reservationTables?.length ?? 0) > 1;
+  const isReservationOwner = !!reservation?.user?.userName && reservation.user.userName === currentUser;
+  const canPayMultiTable = !isMultiTableReservation || isReservationOwner;
 
   // Tất cả active orders trong reservation (gồm cả bàn hiện tại)
   const allActiveOrders = useMemo(() => [
@@ -1274,35 +1285,54 @@ export default function TestTablePage() {
                           <p className="tt-warning" style={{ marginTop: 8 }}>
                             Đơn hàng đang được quản lý bởi <strong>{order.user?.displayName || order.user?.userName}</strong>. Chỉ người tạo đơn mới có quyền thanh toán.
                           </p>
+                        ) : !canPayMultiTable ? (
+                          <p className="tt-warning" style={{ marginTop: 8 }}>
+                            Đặt bàn này gồm nhiều bàn. Chỉ <strong>{reservation?.user?.displayName || reservation?.user?.userName}</strong> (người đã đặt) mới có quyền thanh toán, và sẽ thanh toán toàn bộ đơn cho tất cả các bàn cùng lúc.
+                          </p>
                         ) : (
                         <>
 
                         {/* PENDING → hiển thị chọn phương thức luôn, không cần "Bắt đầu nấu" */}
                         {order.orderStatus === 'PENDING' && (
                           <>
-                            <div className="tt-pay-selector" style={{ marginBottom: 12 }}>
-                              <span style={{ fontSize: 11, fontWeight: 700, color: '#666' }}>Phương thức:</span>
-                              <button className={`tt-pay-chip${payMethod === 'CASH' ? ' active' : ''}`} onClick={() => setPayMethod('CASH')}>
-                                Tiền mặt
-                              </button>
-                              <button className={`tt-pay-chip${payMethod === 'MOMO' ? ' active momo' : ''}`} onClick={() => setPayMethod('MOMO')}>
-                                MoMo
-                              </button>
-                            </div>
-                            <div className="tt-actions">
-                              {payMethod === 'CASH' ? (
-                                <button className="tt-btn primary" onClick={() => handlePay('CASH')} disabled={orderLoading}>
-                                  {orderLoading ? <span className="tt-spin" /> : '🔔'} Gọi nhân viên thu tiền
-                                </button>
-                              ) : (
-                                <button className="tt-btn momo" onClick={() => handlePay('MOMO')} disabled={momoLoading || orderLoading}>
-                                  {momoLoading ? <span className="tt-spin" /> : null} Thanh toán MoMo
-                                </button>
-                              )}
-                              <button className="tt-btn danger" onClick={() => handleChangeOrderStatus('CANCELLED')} disabled={orderLoading}>
-                                ✕ Hủy đơn
-                              </button>
-                            </div>
+                            {isMultiTableReservation ? (
+                              <>
+                                <p className="tt-warning" style={{ marginBottom: 10, fontSize: 12 }}>
+                                  Đặt bàn nhiều bàn: chờ tất cả các bàn vào trạng thái "đang chuẩn bị" rồi thanh toán toàn bộ đơn cùng lúc.
+                                </p>
+                                <div className="tt-actions">
+                                  <button className="tt-btn danger" onClick={() => handleChangeOrderStatus('CANCELLED')} disabled={orderLoading}>
+                                    ✕ Hủy đơn
+                                  </button>
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <div className="tt-pay-selector" style={{ marginBottom: 12 }}>
+                                  <span style={{ fontSize: 11, fontWeight: 700, color: '#666' }}>Phương thức:</span>
+                                  <button className={`tt-pay-chip${payMethod === 'CASH' ? ' active' : ''}`} onClick={() => setPayMethod('CASH')}>
+                                    Tiền mặt
+                                  </button>
+                                  <button className={`tt-pay-chip${payMethod === 'MOMO' ? ' active momo' : ''}`} onClick={() => setPayMethod('MOMO')}>
+                                    MoMo
+                                  </button>
+                                </div>
+                                <div className="tt-actions">
+                                  {payMethod === 'CASH' ? (
+                                    <button className="tt-btn primary" onClick={() => handlePay('CASH')} disabled={orderLoading}>
+                                      {orderLoading ? <span className="tt-spin" /> : '🔔'} Gọi nhân viên thu tiền
+                                    </button>
+                                  ) : (
+                                    <button className="tt-btn momo" onClick={() => handlePay('MOMO')} disabled={momoLoading || orderLoading}>
+                                      {momoLoading ? <span className="tt-spin" /> : null} Thanh toán MoMo
+                                    </button>
+                                  )}
+                                  <button className="tt-btn danger" onClick={() => handleChangeOrderStatus('CANCELLED')} disabled={orderLoading}>
+                                    ✕ Hủy đơn
+                                  </button>
+                                </div>
+                              </>
+                            )}
                           </>
                         )}
 
@@ -1322,20 +1352,41 @@ export default function TestTablePage() {
                               </div>
                             ) : (
                               <>
-                                {/* Thanh toán gộp nhiều bàn (CASH only) */}
+                                {/* Nhiều bàn đã sẵn sàng: thanh toán bill tổng y như khách walk-in —
+                                    Tiền mặt gọi nhân viên tới thu (staff xác nhận qua trang admin,
+                                    không tự xác nhận thanh toán); MoMo tạo link thanh toán cho tổng
+                                    tiền của cả nhóm bàn. */}
                                 {canBulkCheckout ? (
-                                  <div className="tt-actions">
-                                    <button className="tt-btn primary" onClick={handleBulkCheckout} disabled={orderLoading}>
-                                      {orderLoading ? <span className="tt-spin" /> : '✓'} Thanh toán tất cả {allActiveOrders.length} bàn (Tiền mặt)
-                                    </button>
-                                  </div>
+                                  <>
+                                    <div className="tt-pay-selector" style={{ marginBottom: 12 }}>
+                                      <span style={{ fontSize: 11, fontWeight: 700, color: '#666' }}>Phương thức:</span>
+                                      <button className={`tt-pay-chip${payMethod === 'CASH' ? ' active' : ''}`} onClick={() => setPayMethod('CASH')}>
+                                        Tiền mặt
+                                      </button>
+                                      <button className={`tt-pay-chip${payMethod === 'MOMO' ? ' active momo' : ''}`} onClick={() => setPayMethod('MOMO')}>
+                                        MoMo
+                                      </button>
+                                    </div>
+                                    <div className="tt-actions">
+                                      {payMethod === 'CASH' ? (
+                                        <button className="tt-btn primary" onClick={() => handlePay('CASH')} disabled={orderLoading}>
+                                          {orderLoading ? <span className="tt-spin" /> : '🔔'} Gọi nhân viên thu tiền ({allActiveOrders.length} bàn)
+                                        </button>
+                                      ) : (
+                                        <button className="tt-btn momo" onClick={handleMultiTableMomo} disabled={momoLoading || orderLoading}>
+                                          {momoLoading ? <span className="tt-spin" /> : null} Tạo link MoMo (bill tổng {allActiveOrders.length} bàn)
+                                        </button>
+                                      )}
+                                    </div>
+                                  </>
+                                ) : isMultiTableReservation ? (
+                                  // Đặt nhiều bàn: không cho thanh toán lẻ từng bàn — phải chờ
+                                  // tất cả bàn sẵn sàng rồi thanh toán toàn bộ đơn cùng lúc.
+                                  <p className="tt-warning" style={{ marginBottom: 10, fontSize: 12 }}>
+                                    Một số bàn chưa ở trạng thái sẵn sàng thanh toán. Vui lòng chờ để thanh toán toàn bộ đơn cùng lúc.
+                                  </p>
                                 ) : (
                                   <>
-                                    {isMultiTable && (
-                                      <p className="tt-warning" style={{ marginBottom: 10, fontSize: 12 }}>
-                                        Một số bàn chưa ở trạng thái sẵn sàng thanh toán. Thanh toán đơn bàn này:
-                                      </p>
-                                    )}
                                     <div className="tt-pay-selector" style={{ marginBottom: 12 }}>
                                       <span style={{ fontSize: 11, fontWeight: 700, color: '#666' }}>Phương thức:</span>
                                       <button className={`tt-pay-chip${payMethod === 'CASH' ? ' active' : ''}`} onClick={() => setPayMethod('CASH')}>

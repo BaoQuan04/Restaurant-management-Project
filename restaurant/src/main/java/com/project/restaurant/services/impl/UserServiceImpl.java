@@ -128,6 +128,11 @@ public class UserServiceImpl implements UserService {
                 .ifPresent(user::setDisplayName);
         Optional.ofNullable(userEntity.getAvatarUrl())
                 .ifPresent(user::setAvatarUrl);
+        // Cờ phân quyền: cho phép admin bật/tắt khả năng gọi món và đặt bàn của user
+        Optional.ofNullable(userEntity.getValidToOrder())
+                .ifPresent(user::setValidToOrder);
+        Optional.ofNullable(userEntity.getValidToReserve())
+                .ifPresent(user::setValidToReserve);
 
         // Chỉ hash và cập nhật password khi admin truyền vào (không bắt buộc)
         if (userEntity.getPassword() != null && !userEntity.getPassword().isBlank()) {

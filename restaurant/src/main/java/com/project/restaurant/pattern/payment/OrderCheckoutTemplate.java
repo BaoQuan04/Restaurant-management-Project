@@ -1,6 +1,7 @@
 package com.project.restaurant.pattern.payment;
 
 import com.project.restaurant.domain.entities.OrderEntity;
+import com.project.restaurant.domain.entities.ReservationEntity;
 import com.project.restaurant.domain.entities.TransactionEntity;
 import com.project.restaurant.domain.enumEntity.OrderStatus;
 import com.project.restaurant.exception.AppException;
@@ -9,6 +10,7 @@ import com.project.restaurant.repositories.OrderRepository;
 import com.project.restaurant.repositories.TransactionRepository;
 import com.project.restaurant.repositories.UserRepository;
 import jakarta.transaction.Transactional;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.UUID;
 
@@ -65,6 +67,26 @@ public abstract class OrderCheckoutTemplate {
         // Chỉ cho phép thanh toán khi order đang ở trạng thái PREPARE
         if (order.getOrderStatus() != OrderStatus.PREPARE) {
             throw new AppException(ErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+        }
+
+        boolean isAdmin = SecurityContextHolder.getContext().getAuthentication()
+                .getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().contains("ADMIN"));
+        if (!isAdmin) {
+            String currentUserName = SecurityContextHolder.getContext().getAuthentication().getName();
+            ReservationEntity reservation = order.getReservation();
+            boolean isMultiTable = reservation != null
+                    && reservation.getReservationTables() != null
+                    && reservation.getReservationTables().size() > 1;
+
+            // Reservation từ 2 bàn trở lên: phải thanh toán toàn bộ đơn qua bulk-checkout,
+            // và chỉ người đã đặt những bàn đó mới có quyền thanh toán.
+            if (isMultiTable) {
+                throw new AppException(ErrorCode.MULTI_TABLE_ORDER_MUST_PAY_ALL);
+            }
+            if (!order.getUser().getUserName().equals(currentUserName)) {
+                throw new AppException(ErrorCode.UNAUTHORIZED);
+            }
         }
 
         return order;

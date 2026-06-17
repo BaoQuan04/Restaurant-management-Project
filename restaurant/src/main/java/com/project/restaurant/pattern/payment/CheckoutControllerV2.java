@@ -3,6 +3,7 @@ package com.project.restaurant.pattern.payment;
 import com.project.restaurant.domain.dto.response.ApiResponse;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -29,6 +30,7 @@ public class CheckoutControllerV2 {
      * Gọi đúng 1 hàm processCheckout() — Template Method tự điều phối
      * các bước bên trong theo luồng đã định nghĩa.
      */
+    @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
     @PostMapping("/v2")
     public ResponseEntity<ApiResponse<CheckoutResult>> checkout(
             @RequestParam UUID orderId,

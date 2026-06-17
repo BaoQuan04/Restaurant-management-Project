@@ -1177,6 +1177,12 @@
   font-family: "Inter", sans-serif;
 }
 
+.admin-serving-modal-subtitle {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #6b7280;
+}
+
 .admin-res-modal-close {
   width: 32px;
   height: 32px;
@@ -1685,6 +1691,7 @@
   margin-bottom: 6px;
   max-height: 180px;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .admin-serving-order-item-row {
@@ -1806,6 +1813,108 @@
   text-align: center;
   padding: 8px 0;
   margin: 0;
+}
+
+/* ── Breakdown từng bàn trong panel "Đang phục vụ" (reservation nhiều bàn) ── */
+.admin-serving-order-block {
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px dashed #e5e7eb;
+}
+
+.admin-serving-order-block:last-of-type {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.admin-serving-order-table-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #374151;
+  margin-right: auto;
+}
+
+.admin-serving-order-fee-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #b45309;
+  padding: 2px 0;
+}
+
+.admin-serving-order-grand-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #166534;
+  background: #f0fdf4;
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin: 4px 0 8px;
+}
+
+.admin-serving-warning {
+  font-size: 11px;
+  color: #b45309;
+  background: #fffbeb;
+  border-radius: 6px;
+  padding: 5px 8px;
+  margin: 0 0 6px;
+}
+
+/* ── Modal "Xác nhận thanh toán" ── */
+.admin-pay-confirm-block {
+  padding: 10px 0;
+  border-bottom: 1px dashed #e5e7eb;
+}
+
+.admin-pay-confirm-block:last-of-type {
+  border-bottom: none;
+}
+
+.admin-pay-confirm-table {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1f2937;
+  margin-bottom: 6px;
+}
+
+.admin-pay-confirm-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: #4b5563;
+  padding: 2px 0;
+}
+
+.admin-pay-confirm-row.admin-pay-confirm-subtotal {
+  border-top: 1px solid #f3f4f6;
+  margin-top: 4px;
+  padding-top: 5px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.admin-pay-confirm-row.admin-pay-confirm-total {
+  font-weight: 800;
+  color: #166534;
+  font-size: 13.5px;
+}
+
+.admin-pay-confirm-grand-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 800;
+  color: #166534;
+  background: #f0fdf4;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-top: 6px;
 }
 
 .admin-serving-detail-btn {

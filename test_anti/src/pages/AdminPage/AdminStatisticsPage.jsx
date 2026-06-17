@@ -466,13 +466,13 @@ export default function AdminStatisticsPage() {
       </div>
 
       {/* ── Biểu đồ doanh thu ── */}
-      <div className="st-section">
+      {/* <div className="st-section">
         <h2 className="st-section-title">
           Doanh thu 12 tháng gần nhất
           <span className="st-section-badge">Chỉ tính đơn đã thanh toán</span>
         </h2>
         <BarChart data={stats.monthlyRevenue} height={220} />
-      </div>
+      </div> */}
 
       {/* ── Top món + Trạng thái đơn hàng ── */}
       <div className="st-row-2col">

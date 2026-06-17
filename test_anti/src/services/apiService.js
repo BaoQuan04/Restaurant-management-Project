@@ -233,8 +233,12 @@ const ingredients = {
 
   /**getAll: () => request('GET', '/ingredients'),*/
 
-  /** [ADMIN] Lấy nguyên liệu có phân trang */
-  getAll: (page = 0, size = 13) => request('GET', `/ingredients?page=${page}&size=${size}`),
+  /** [ADMIN] Lấy nguyên liệu có phân trang, hỗ trợ tìm kiếm theo tên */
+  getAll: (page = 0, size = 13, name = '') => {
+    const params = new URLSearchParams({ page, size });
+    if (name && name.trim()) params.set('name', name.trim());
+    return request('GET', `/ingredients?${params.toString()}`);
+  },
 
   /** Lấy toàn bộ danh sách (không phân trang, dùng trong form thêm sản phẩm) */
   getAllFlat: async () => {

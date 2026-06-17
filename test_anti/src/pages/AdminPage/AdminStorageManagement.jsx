@@ -22,6 +22,7 @@ export default function AdminStorageManagement({ currentUser }) {
   const [productUsage, setProductUsage] = useState({}); // { [ingredientId]: [productName, ...] }
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalElements, setTotalElements] = useState(0);
@@ -41,11 +42,11 @@ export default function AdminStorageManagement({ currentUser }) {
 
   const isAdmin = isAdminUser(currentUser);
 
-  const loadData = async (currentPage = page) => {
+  const loadData = async (currentPage = page, currentSearch = debouncedSearch) => {
     setLoading(true);
     setError('');
     try {
-      const response = await api.ingredients.getAll(currentPage - 1, ITEMS_PER_PAGE);
+      const response = await api.ingredients.getAll(currentPage - 1, ITEMS_PER_PAGE, currentSearch);
       setItems(Array.isArray(response?.content) ? response.content : Array.isArray(response) ? response : []);
       setTotalPages(response?.totalPages ?? 1);
       setTotalElements(response?.totalElements ?? 0);
@@ -76,21 +77,30 @@ export default function AdminStorageManagement({ currentUser }) {
 
   useEffect(() => {
     if (isAdmin) {
-      loadData(page);
+      loadData(page, debouncedSearch);
       loadProductUsage();
     }
-  }, [isAdmin, page]);
+  }, [isAdmin, page, debouncedSearch]);
+
+  // Debounce search: 300ms sau khi gõ → cập nhật debouncedSearch + reset page 1 cùng lúc
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const filteredItems = useMemo(() => {
+    // Search đã được xử lý ở BE — chỉ cần filter/sort client-side cho trang hiện tại
     let result = items.filter(item => {
       if (filter === 'low' && Number(item.quantity || 0) >= 30) return false;
-      if (!search.trim()) return true;
-      return item.name?.toLowerCase().includes(search.trim().toLowerCase());
+      return true;
     });
     if (filter === 'az') result = [...result].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi'));
     if (filter === 'za') result = [...result].sort((a, b) => (b.name || '').localeCompare(a.name || '', 'vi'));
     return result;
-  }, [items, search, filter]);
+  }, [items, filter]);
 
   const pageNumbers = useMemo(() => {
     const maxBtns = 5;
@@ -100,7 +110,7 @@ export default function AdminStorageManagement({ currentUser }) {
     return Array.from({ length: end - start + 1 }, (_, i) => start + i);
   }, [page, totalPages]);
 
-  useEffect(() => { setPage(1); }, [search, filter]);
+  useEffect(() => { setPage(1); }, [filter]);
 
 
   // --- Inline single edit ---

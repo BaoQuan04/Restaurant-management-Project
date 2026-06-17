@@ -3,6 +3,19 @@
 > Ghi lại toàn bộ các thay đổi theo thứ tự thời gian.
 ---
 
+## [2026-06-17 #99] – Fix search icon CategoryTabs trên mobile
+
+### Frontend (`test_anti/`)
+
+#### `src/components/CategoryTabs.jsx`
+- Thêm `useRef` gắn vào `<input>` search.
+- Icon SVG tìm kiếm có thêm `onClick={() => inputRef.current?.focus()}` — click/tap vào icon sẽ focus input và hiện khung nhập (trước đây icon không có handler, input ẩn hoàn toàn và không thể tương tác).
+
+#### `src/components/CategoryTabs.css`
+- Trong `@media (max-width: 768px)`: thêm rule `.search-input { width: calc(100% - 44px); opacity: 1; }` — trên mobile input luôn hiển thị đầy đủ thay vì ẩn theo kiểu expand-on-click của desktop.
+
+---
+
 ## [2026-06-17 #98] – Fix skeleton card menu + duplicate ingredient case-insensitive
 
 ### Frontend (`test_anti/`)

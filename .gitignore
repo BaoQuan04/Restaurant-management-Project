@@ -1,10 +1,12 @@
 .claude/*
+.env
 
 restaurant/*
 !restaurant/src/
 !restaurant/src/**
 !restaurant/.env.example
 !restaurant/Dockerfile
+!restaurant/.dockerignore
 !restaurant/pom.xml
 !restaurant/mvnw
 !restaurant/mvnw.cmd
@@ -28,6 +30,9 @@ test_anti/*
 !test_anti/index.html
 !test_anti/eslint.config.js
 !test_anti/vercel.json
+!test_anti/Dockerfile
+!test_anti/nginx.conf
+!test_anti/.dockerignore
 *.md
 !CHANGELOG.md
 !FLOW.md

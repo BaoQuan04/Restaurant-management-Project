@@ -61,6 +61,11 @@
     box-sizing: border-box;
   }
 
+  .search-input {
+    width: calc(100% - 44px);
+    opacity: 1;
+  }
+
   .search-input:focus,
   .search-input:not(:placeholder-shown) {
     width: calc(100% - 44px);

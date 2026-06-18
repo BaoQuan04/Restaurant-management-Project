@@ -389,11 +389,13 @@ export default function ReservationPage({ currentUser }) {
     setTypeError(false);
   };
   const handleOpenModal  = () => { if (selectedTables.length > 0) setModalOpen(true); };
-  const handleModalClose = () => setModalOpen(false);
+  const handleModalClose = () => {
+    setModalOpen(false);
+    setSelectedTables([]);
+  };
   const handleModalConfirm = () => {
     loadTables();
     loadUserReservations();
-    setSelectedTables([]);
   };
 
   const handleCancelReservation = (reservationId) => {

@@ -4,7 +4,13 @@ import AdminIcon from './AdminIcon';
 import './AdminManagement.css';
 
 function isAdminUser(user) {
-  return Array.isArray(user?.roles) && user.roles.map(role => String(role).toUpperCase()).includes('ADMIN');
+  if (!user) return false;
+  const username = typeof user === 'string' ? user : (user.username ?? '');
+  const roles = typeof user === 'string' ? [] : (user.roles ?? []);
+  const rolesUpper = roles.map(r => String(r).toUpperCase());
+  if (rolesUpper.some(r => r.includes('ADMIN'))) return true;
+  if (username.toLowerCase() === 'admin') return true;
+  return false;
 }
 
 const ITEMS_PER_PAGE = 8;

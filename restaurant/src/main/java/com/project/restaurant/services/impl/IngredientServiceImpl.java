@@ -5,15 +5,14 @@ import com.project.restaurant.exception.AppException;
 import com.project.restaurant.exception.ErrorCode;
 import com.project.restaurant.repositories.IngredientRepository;
 import com.project.restaurant.services.IngredientService;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 @Service
 public class IngredientServiceImpl implements IngredientService {
@@ -37,13 +36,9 @@ public class IngredientServiceImpl implements IngredientService {
 
     @Override
     public List<IngredientEntity> findAll() {
-        return ingredientRepository.findAll();
-    }
-
-    @Override
-    public Page<IngredientEntity> findAllPaged(int page, int size) {
-        return ingredientRepository.findAll(
-                PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "name")));
+        return StreamSupport.stream(ingredientRepository.findAll()
+                .spliterator(),
+                false).collect(Collectors.toList());
     }
 
     @Override

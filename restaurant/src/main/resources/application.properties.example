@@ -1,0 +1,32 @@
+spring.application.name=restaurant
+
+# Cấu hình Database lấy từ biến môi trường (Nếu không có sẽ tự lấy giá trị sau dấu hai chấm để chạy local)
+spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5432/restaurant_db}
+spring.datasource.username=${DB_USERNAME:your_postgres_user}
+spring.datasource.password=${DB_PASSWORD:your_postgres_password}
+spring.datasource.driver-class-name=org.postgresql.Driver
+
+# Các cấu hình hệ thống giữ nguyên vì deploy hay chạy local đều cần
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+spring.jpa.properties.hibernate.format_sql=true
+
+# JWT Key
+jwt.signerKey=${JWT_SIGNER_KEY:your_secret_signer_key_here_must_be_at_least_32_bytes}
+
+# ========================= MoMo Payment Gateway (Sandbox) =========================
+momo.partner-code=MOMO
+momo.access-key=${MOMO_ACCESS_KEY:your_momo_access_key}
+momo.secret-key=${MOMO_SECRET_KEY:your_momo_secret_key}
+momo.endpoint=https://test-payment.momo.vn/v2/gateway/api/create
+momo.redirect-url=${MOMO_REDIRECT_URL:http://localhost:8080/payment/momo/return}
+momo.ipn-url=${MOMO_IPN_URL:http://localhost:8080/payment/momo/ipn}
+momo.request-type=payWithMethod
+
+# ========================= Google OAuth2 =========================
+google.client-id=${GOOGLE_CLIENT_ID:your_google_client_id}
+
+# ========================= Cloudinary Credentials =========================
+cloudinary.cloud-name=your_cloud_name
+cloudinary.api-key=${CLOUDINARY_API_KEY:your_api_key}
+cloudinary.api-secret=${CLOUDINARY_API_SECRET:your_api_secret}

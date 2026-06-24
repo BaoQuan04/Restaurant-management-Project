@@ -23,8 +23,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -121,13 +125,20 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     public List<ReservationEntity> findAll() {
-        return reservationRepository.findAll();
+        return StreamSupport.stream(reservationRepository.findAll().spliterator(), false)
+                .collect(Collectors.toList());
     }
 
     @Override
     public Page<ReservationEntity> findAllPaged(int page, int size) {
-        return reservationRepository.findAll(
-                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "startTime")));
+        List<ReservationEntity> all = StreamSupport
+                .stream(reservationRepository.findAll().spliterator(), false)
+                .sorted(Comparator.comparing(ReservationEntity::getStartTime, Comparator.reverseOrder()))
+                .collect(Collectors.toList());
+        int start = page * size;
+        int end = Math.min(start + size, all.size());
+        List<ReservationEntity> content = start >= all.size() ? new ArrayList<>() : all.subList(start, end);
+        return new PageImpl<>(content, PageRequest.of(page, size), all.size());
     }
 
     @Override

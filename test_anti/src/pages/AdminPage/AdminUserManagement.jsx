@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import api from '../../services/apiService';
+import api from '../../services/adminApiService';
 import AdminIcon from './AdminIcon';
 import './AdminManagement.css';
 
-const ROLE_FILTERS = ['Tất cả', 'Admin', 'Customer'];
+const ROLE_FILTERS = ['Tất cả', 'Quản trị viên', 'Khách hàng'];
 const ITEMS_PER_PAGE = 10;
 
 function formatRole(role) {
   const normalized = String(role || 'CUSTOMER').toUpperCase();
-  if (normalized === 'ADMIN') return 'Admin';
-  return 'Customer';
+  if (normalized === 'ADMIN') return 'Quản trị viên';
+  return 'Khách hàng';
 }
 
 function getUserId(user) {
@@ -17,7 +17,7 @@ function getUserId(user) {
 }
 
 function getInitials(name) {
-  return String(name || 'User')
+  return String(name || 'Người dùng')
     .trim()
     .split(/\s+/)
     .slice(-2)
@@ -38,7 +38,7 @@ function normalizeUser(user) {
     originalPassword: user.password || '',
     role: formatRole(user.role),
     backendRole: String(user.role || 'CUSTOMER').toUpperCase(),
-    status: user.validToOrder === false ? 'Inactive' : 'Active',
+    status: user.validToOrder === false ? 'Ngưng hoạt động' : 'Hoạt động',
     initials: getInitials(name),
     avatarUrl: user.avatarUrl || user.imageUrl || '',
   };
@@ -79,6 +79,7 @@ function UserEditModal({ user, saving, onClose, onSave }) {
     avatarUrl: user?.avatarUrl || '',
   }));
   const [showPassword, setShowPassword] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [fileError, setFileError] = useState('');
 
   useEffect(() => {
@@ -101,7 +102,7 @@ function UserEditModal({ user, saving, onClose, onSave }) {
     onSave({ ...form, user });
   };
 
-  const handleAvatarFile = (event) => {
+  const handleAvatarFile = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -110,17 +111,21 @@ function UserEditModal({ user, saving, onClose, onSave }) {
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      setFileError('Ảnh vượt quá 5MB.');
+    if (file.size > 2 * 1024 * 1024) {
+      setFileError('Ảnh vượt quá 2MB.');
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setFileError('');
-      updateField('avatarUrl', String(reader.result || ''));
-    };
-    reader.readAsDataURL(file);
+    setFileError('');
+    setUploading(true);
+    try {
+      const url = await api.uploads.uploadImage(file);
+      updateField('avatarUrl', url);
+    } catch (err) {
+      setFileError(err.message || 'Tải ảnh đại diện thất bại.');
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -138,14 +143,22 @@ function UserEditModal({ user, saving, onClose, onSave }) {
 
         <section className="adm-user-avatar-section">
           <div className="adm-user-avatar-large">
-            {form.avatarUrl ? <img src={form.avatarUrl} alt={form.name} /> : <span>{getInitials(form.name)}</span>}
+            {uploading ? (
+              <span className="adm-user-avatar-loading">...</span>
+            ) : form.avatarUrl ? (
+              <img src={form.avatarUrl} alt={form.name} />
+            ) : (
+              <span>{getInitials(form.name)}</span>
+            )}
           </div>
           <div>
-            <p>Hỗ trợ JPG, PNG hoặc GIF. Tối đa 5MB.</p>
+            <p>Hỗ trợ JPG, PNG hoặc GIF. Tối đa 2MB.</p>
             <div className="adm-user-avatar-links">
-              <button type="button" onClick={() => fileInputRef.current?.click()}>Tải lên ảnh mới</button>
+              <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                {uploading ? 'Đang tải lên...' : 'Tải lên ảnh mới'}
+              </button>
               <span>|</span>
-              <button type="button" className="danger" onClick={() => updateField('avatarUrl', '')}>Gỡ bỏ</button>
+              <button type="button" className="danger" onClick={() => updateField('avatarUrl', '')} disabled={uploading}>Gỡ bỏ</button>
             </div>
             {fileError && <small className="adm-user-file-error">{fileError}</small>}
             <input
@@ -202,8 +215,8 @@ function UserEditModal({ user, saving, onClose, onSave }) {
 
         <footer className="adm-user-modal-footer">
           <button type="button" className="adm-user-cancel-btn" onClick={onClose}>Huỷ</button>
-          <button type="submit" className="adm-user-save-btn" disabled={saving}>
-            {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+          <button type="submit" className="adm-user-save-btn" disabled={saving || uploading}>
+            {saving ? 'Đang lưu...' : uploading ? 'Đang tải ảnh...' : 'Lưu thay đổi'}
           </button>
         </footer>
       </form>
@@ -228,8 +241,8 @@ export default function AdminUserManagement() {
     setLoading(true);
     setError('');
     try {
-      const response = await api.users.getAll(currentPage - 1, ITEMS_PER_PAGE);
-      const content = response?.content ?? [];
+      const response = await api.users.getAll();
+      const content = Array.isArray(response) ? response : (response?.content ?? []);
       setUsers(content.map(normalizeUser));
       setTotalPages(response?.totalPages ?? 1);
       setTotalElements(response?.totalElements ?? content.length);
@@ -247,7 +260,7 @@ export default function AdminUserManagement() {
 
   const stats = useMemo(() => ({
     total: totalElements,
-    admin: users.filter(user => user.role === 'Admin').length,
+    admin: users.filter(user => user.role === 'Quản trị viên').length,
   }), [users, totalElements]);
 
   // Client-side filter chỉ trên trang hiện tại (search/role filter)
@@ -313,7 +326,7 @@ export default function AdminUserManagement() {
 
       {/* <section className="adm-user-stats">
         <StatCard icon="🧑‍🤝‍🧑" label="Tổng người dùng" value={stats.total.toLocaleString('vi-VN')} />
-        <StatCard icon="🛡️" label="Admin" value={stats.admin.toLocaleString('vi-VN')} />
+        <StatCard icon="🛡️" label="Quản trị viên" value={stats.admin.toLocaleString('vi-VN')} />
       </section> */}
 
       {error && <div className="adm-alert">{error}</div>}
@@ -363,7 +376,11 @@ export default function AdminUserManagement() {
                 <tr key={user.id}>
                   <td>
                     <div className="adm-user-cell">
-                      <span className="adm-user-avatar">{user.initials}</span>
+                      {user.avatarUrl ? (
+                        <img src={user.avatarUrl} alt={user.name} className="adm-user-avatar-img" />
+                      ) : (
+                        <span className="adm-user-avatar">{user.initials}</span>
+                      )}
                       <div>
                         <strong>{user.name}</strong>
                         <span>{user.id}</span>

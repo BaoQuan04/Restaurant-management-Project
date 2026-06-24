@@ -4,7 +4,23 @@ import AdminIcon from './AdminIcon';
 import './AdminShell.css';
 
 function isAdminUser(user) {
-  return Array.isArray(user?.roles) && user.roles.map(role => String(role).toUpperCase()).includes('ADMIN');
+  if (!user) return false;
+  // user có thể là string (username) hoặc object { username, roles }
+  const username = typeof user === 'string' ? user : (user.username ?? '');
+  const roles = typeof user === 'string' ? [] : (user.roles ?? []);
+
+  // Kiểm tra theo roles (mọi dạng Spring Boot thường gặp)
+  const rolesUpper = roles.map(r => String(r).toUpperCase());
+  if (
+    rolesUpper.includes('ADMIN') ||
+    rolesUpper.includes('ROLE_ADMIN') ||
+    rolesUpper.some(r => r.includes('ADMIN'))
+  ) return true;
+
+  // Fallback: nếu username chính xác là 'admin'
+  if (username.toLowerCase() === 'admin') return true;
+
+  return false;
 }
 
 export default function AdminShell({ currentUser, onLogout, children }) {

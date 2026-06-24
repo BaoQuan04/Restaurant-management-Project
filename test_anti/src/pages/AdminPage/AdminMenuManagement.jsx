@@ -25,7 +25,13 @@ const makeIngredientRow = () => ({
 });
 
 function isAdminUser(user) {
-  return Array.isArray(user?.roles) && user.roles.map(role => String(role).toUpperCase()).includes('ADMIN');
+  if (!user) return false;
+  const username = typeof user === 'string' ? user : (user.username ?? '');
+  const roles = typeof user === 'string' ? [] : (user.roles ?? []);
+  const rolesUpper = roles.map(r => String(r).toUpperCase());
+  if (rolesUpper.some(r => r.includes('ADMIN'))) return true;
+  if (username.toLowerCase() === 'admin') return true;
+  return false;
 }
 
 function normalizeImage(url) {
@@ -223,6 +229,7 @@ function FoodCard({ product, onEdit, onDelete }) {
 function DishModal({ open, dish, categories, storageIngredients, onClose, onSave }) {
   const [form, setForm] = useState(emptyDish);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -269,6 +276,30 @@ function DishModal({ open, dish, categories, storageIngredients, onClose, onSave
     updateIngredient(rowId, 'ingredientId', ingredientId);
     if (found) updateIngredient(rowId, 'name', found.name);
   };
+
+  const handleFileChange = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('Vui lòng chọn file ảnh.');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Hình ảnh món ăn nên nhỏ hơn 2MB.');
+      return;
+    }
+    setError('');
+    setUploading(true);
+    try {
+      const url = await api.uploads.uploadImage(file);
+      updateForm('imageUrl', url);
+    } catch (err) {
+      setError(err.message || 'Tải ảnh lên thất bại.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
 
   const handleSave = async () => {
     if (!form.name.trim() || !form.categoryId || Number(form.price) <= 0) {
@@ -379,25 +410,28 @@ function DishModal({ open, dish, categories, storageIngredients, onClose, onSave
               <strong>Hình ảnh</strong>
               <span>JPG, PNG, link ảnh web</span>
             </div>
-            <div className="adm-image-preview" style={{ marginBottom: '12px' }}>
-              {form.imageUrl ? <img src={normalizeImage(form.imageUrl)} alt={form.name || 'Dish'} /> : <span>Chưa có hình</span>}
+            <div className="adm-image-preview">
+              {uploading ? (
+                <span className="adm-upload-loading">Đang tải ảnh...</span>
+              ) : form.imageUrl ? (
+                <img src={normalizeImage(form.imageUrl)} alt={form.name || 'Dish'} />
+              ) : (
+                <span>Chưa có hình</span>
+              )}
             </div>
-            <input 
-              style={{ width: '100%', padding: '8px', boxSizing: 'border-box' }}
-              value={form.imageUrl} 
-              onChange={event => updateForm('imageUrl', event.target.value)} 
-              placeholder="VD: https://lypham.vn/.../cach-lam-tra-dao-cam-sa.jpg" 
-            />
-            <p style={{ fontSize: '12px', color: '#666', marginTop: '8px', lineHeight: '1.4' }}>
-              * Vui lòng dán trực tiếp đường link ảnh (URL) vào ô trên. Ảnh sẽ được hiển thị vĩnh viễn.
-            </p>
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={handleFileChange} />
+            <button className="adm-btn primary" onClick={() => fileRef.current?.click()} disabled={uploading}>
+              <AdminIcon name="image" />
+              {uploading ? 'Đang tải lên...' : 'Thay hình ảnh'}
+            </button>
+            <input value={form.imageUrl} onChange={event => updateForm('imageUrl', event.target.value)} placeholder="/pho_tai.png hoặc https://..." />
           </aside>
         </div>
 
         <footer className="adm-modal-footer">
           {error && <span className="adm-modal-error">{error}</span>}
           <button className="adm-btn" onClick={onClose}>Hủy bỏ</button>
-          <button className="adm-btn primary" onClick={handleSave} disabled={saving}>
+          <button className="adm-btn primary" onClick={handleSave} disabled={saving || uploading}>
             {!saving && <AdminIcon name="save" />}
             {saving ? 'Đang lưu...' : 'Xác nhận'}
           </button>
@@ -586,12 +620,20 @@ export default function AdminMenuManagement({ currentUser }) {
 
   const saveProduct = async (form) => {
     const categoryId = form.categoryId;
+
+    // Chỉ chặn blob: URL (chỉ tồn tại trong tab hiện tại, không lưu được)
+    // data: URL (base64) thì hợp lệ — backend lưu như string bình thường
+    if (form.imageUrl.startsWith('blob:')) {
+      setError('⚠️ Ảnh tạm thời không lưu được. Vui lòng chọn lại ảnh hoặc dán link ảnh web.');
+      return;
+    }
+
     const payload = {
       name: form.name.trim(),
       price: Number(form.price),
       unitName: 'PORTION',
       status: 'AVAILABLE',
-      imageUrl: form.imageUrl.trim(),
+      imageUrl: form.imageUrl,
       description: form.description.trim(),
       productIngredients: form.productIngredients,
     };

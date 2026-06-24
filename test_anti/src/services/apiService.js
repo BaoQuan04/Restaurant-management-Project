@@ -222,6 +222,10 @@ const reviews = {
 //  INGREDIENTS
 // ─────────────────────────────────────────────────────
 const ingredients = {
+  /** Lấy tất cả nguyên liệu */
+
+  /**getAll: () => request('GET', '/ingredients'),*/
+
   /** [ADMIN] Lấy nguyên liệu có phân trang */
   getAll: (page = 0, size = 10) => request('GET', `/ingredients?page=${page}&size=${size}`),
 
@@ -251,6 +255,9 @@ const ingredients = {
 //  ORDERS
 // ─────────────────────────────────────────────────────
 const orders = {
+  /** Lấy tất cả orders */
+  /** getAll: () => request('GET', '/orders'),*/
+
   /** [ADMIN] Lấy tất cả orders có phân trang, hỗ trợ lọc */
   getAll: (page = 0, size = 10, status = '', keyword = '') => {
     let url = `/orders?page=${page}&size=${size}`;
@@ -258,6 +265,7 @@ const orders = {
     if (keyword) url += `&keyword=${encodeURIComponent(keyword)}`;
     return request('GET', url);
   },
+
 
   /** Lấy order theo ID */
   getById: (id) => request('GET', `/orders/${id}`),
@@ -293,11 +301,10 @@ const users = {
   /** Lấy thông tin cá nhân của user đang đăng nhập */
   getMyInfo: () => request('GET', '/users/myInfo'),
 
-  /** Cập nhật thông tin cá nhân: { displayName, email, phone } */
   update: (data) => request('PATCH', '/users', data),
 
-  /** Lấy danh sách tất cả user có phân trang (cần ADMIN) */
-  getAll: (page = 0, size = 10) => request('GET', `/users?page=${page}&size=${size}`),
+  /** Lấy danh sách tất cả user (cần ADMIN) */
+  getAll: () => request('GET', '/users'),
 };
 
 // ─────────────────────────────────────────────────────
@@ -313,6 +320,9 @@ const tables = {
 const reservations = {
   /** Lấy tất cả reservations của user hiện tại */
   getMyReservations: () => request('GET', '/reservations/my'),
+
+  /** Lấy tất cả reservations (ADMIN) */
+  /**getAll: () => request('GET', '/reservations'),*/
 
   /** [ADMIN] Lấy tất cả reservations có phân trang */
   getAll: (page = 0, size = 10) => request('GET', `/reservations?page=${page}&size=${size}`),
@@ -341,7 +351,7 @@ const reservations = {
 //  TRANSACTIONS
 // ─────────────────────────────────────────────────────
 const transactions = {
-  /** [ADMIN] Lấy tất cả giao dịch có phân trang */
+  /** [ADMIN] Toàn bộ giao dịch, có phân trang */
   getAll: (page = 0, size = 10) => request('GET', `/transactions?page=${page}&size=${size}`),
 
   /** Lịch sử giao dịch theo đơn hàng */
@@ -374,9 +384,29 @@ const payment = {
     initiate: (orderId) => request('POST', '/payment/momo/initiate', { orderId }),
   },
 };
+// ─────────────────────────────────────────────────────
+//  UPLOADS
+// ─────────────────────────────────────────────────────
+const uploads = {
+  async uploadImage(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    const token = getToken();
+    const res = await fetch(`${BASE}/upload/image`, {
+      method: 'POST',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: formData,
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.message || 'Upload ảnh thất bại');
+    return json.result ?? json;
+  }
+};
 
 // ─────────────────────────────────────────────────────
 //  EXPORT
 // ─────────────────────────────────────────────────────
-const api = { auth, categories, products, reviews, ingredients, orders, orderItems, users, reservations, tables, transactions, payment };
+const api = { auth, categories, products, reviews, ingredients, orders, orderItems, users, reservations, tables, transactions, payment, uploads };
 export default api;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import './ProfilePage.css';
 import api from '../services/apiService';
 
@@ -15,10 +15,17 @@ function formatTime(dateStr) {
 
 /* ─── Status badge config ─── */
 const STATUS_CONFIG = {
-  COMPLETED:  { label: 'ĐÃ HOÀN THÀNH', color: '#3a8b46', bg: '#e8f5e9' },
-  CONFIRMED:  { label: 'ĐÃ XÁC NHẬN',   color: '#0077cc', bg: '#e3f0fb' },
-  PENDING:    { label: 'CHỜ XÁC NHẬN',   color: '#e07a1c', bg: '#fff3e0' },
-  CANCELLED:  { label: 'ĐÃ HỦY',         color: '#9ca3af', bg: '#f3f4f6' },
+  // Reservation statuses
+  COMPLETED:         { label: 'ĐÃ HOÀN THÀNH',   color: '#3a8b46', bg: '#e8f5e9' },
+  CONFIRMED:         { label: 'ĐÃ XÁC NHẬN',     color: '#0077cc', bg: '#e3f0fb' },
+  ARRIVED:           { label: 'ĐÃ ĐẾN',           color: '#7c3aed', bg: '#f5f3ff' },
+  NO_SHOW:           { label: 'KHÔNG ĐẾN',         color: '#9ca3af', bg: '#f3f4f6' },
+  PENDING:           { label: 'CHỜ XÁC NHẬN',     color: '#e07a1c', bg: '#fff3e0' },
+  CANCELLED:         { label: 'ĐÃ HỦY',           color: '#9ca3af', bg: '#f3f4f6' },
+  // Order statuses
+  PREPARE:           { label: 'ĐANG CHUẨN BỊ',    color: '#0077cc', bg: '#e3f0fb' },
+  AWAITING_PAYMENT:  { label: 'CHỜ THANH TOÁN',   color: '#e07a1c', bg: '#fff3e0' },
+  PAID:              { label: 'ĐÃ THANH TOÁN',    color: '#3a8b46', bg: '#e8f5e9' },
 };
 
 function StatusBadge({ status }) {
@@ -68,21 +75,63 @@ function ReservationIcon({ status }) {
   );
 }
 
+function ProfileAvatar({ user, className = 'prof-avatar-big' }) {
+  const initials = (user?.displayName || user?.userName || '?').slice(0, 2).toUpperCase();
+
+  if (user?.avatarUrl) {
+    return (
+      <img
+        className={`${className} prof-avatar-img`}
+        src={user.avatarUrl}
+        alt={user.displayName || user.userName || 'Avatar'}
+      />
+    );
+  }
+
+  return <div className={className}>{initials}</div>;
+}
+
 /* ─── Edit Profile Modal ─── */
 function EditProfileModal({ user, onClose, onSaved }) {
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [email, setEmail] = useState(user?.email || '');
   const [phone, setPhone] = useState(user?.phone || '');
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || '');
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
+
+  const handleAvatarChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('Vui lòng chọn file ảnh.');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Ảnh đại diện nên nhỏ hơn 2MB.');
+      return;
+    }
+
+    setError('');
+    setUploading(true);
+    try {
+      const url = await api.uploads.uploadImage(file);
+      setAvatarUrl(url);
+    } catch (err) {
+      setError(err.message || 'Tải ảnh đại diện thất bại.');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
     setError('');
     try {
-      const updated = await api.users.update({ displayName, email, phone });
-      onSaved(updated);
+      const updated = await api.users.update({ displayName, email, phone, avatarUrl });
+      onSaved({ ...user, ...updated, displayName, email, phone, avatarUrl });
       onClose();
     } catch (err) {
       setError(err.message || 'Lưu thất bại');
@@ -99,6 +148,22 @@ function EditProfileModal({ user, onClose, onSaved }) {
           <button className="prof-modal-close" onClick={onClose}>✕</button>
         </div>
         <form className="prof-modal-body" onSubmit={handleSave}>
+          <div className="prof-avatar-editor">
+            {uploading ? (
+              <div className="prof-avatar-big" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>...</div>
+            ) : (
+              <ProfileAvatar user={{ ...user, displayName, avatarUrl }} />
+            )}
+            <label className={`prof-avatar-upload ${uploading ? 'disabled' : ''}`}>
+              {uploading ? 'Đang tải lên...' : 'Chọn ảnh đại diện'}
+              <input type="file" accept="image/*" onChange={handleAvatarChange} disabled={uploading} />
+            </label>
+            {avatarUrl && !uploading && (
+              <button type="button" className="prof-avatar-remove" onClick={() => setAvatarUrl('')}>
+                Xóa ảnh
+              </button>
+            )}
+          </div>
           <div className="prof-field">
             <label>Tên hiển thị</label>
             <input
@@ -129,8 +194,8 @@ function EditProfileModal({ user, onClose, onSaved }) {
           {error && <p className="prof-modal-error">{error}</p>}
           <div className="prof-modal-actions">
             <button type="button" className="prof-btn-cancel" onClick={onClose}>Hủy</button>
-            <button type="submit" className="prof-btn-save" disabled={saving}>
-              {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+            <button type="submit" className="prof-btn-save" disabled={saving || uploading}>
+              {saving ? 'Đang lưu...' : uploading ? 'Đang tải ảnh...' : 'Lưu thay đổi'}
             </button>
           </div>
         </form>
@@ -140,7 +205,7 @@ function EditProfileModal({ user, onClose, onSaved }) {
 }
 
 /* ─── Reservation Detail Modal ─── */
-function ReservationDetailModal({ res, onClose }) {
+function ReservationDetailModal({ res, orders = [], onClose }) {
   if (!res) return null;
 
   const table     = res.reservationTables?.[0]?.table;
@@ -149,7 +214,6 @@ function ReservationDetailModal({ res, onClose }) {
   const isVip     = tableStyle === 'VIP';
   const isSpecial = tableStyle === 'SPECIAL';
 
-  const orders = res.orders ?? [];
 
   return (
     <div className="prof-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -191,6 +255,27 @@ function ReservationDetailModal({ res, onClose }) {
             </div>
           </div>
 
+          <div className="prof-detail-extra-grid">
+            <div>
+              <span className="prof-detail-field-label">TRẠNG THÁI</span>
+              <StatusBadge status={res.reservationStatus} />
+            </div>
+            <div>
+              <span className="prof-detail-field-label">TIỀN CỌC</span>
+              <div className="prof-detail-meta-value">
+                {(res.depositAmount ?? 0).toLocaleString('vi-VN')} VND
+              </div>
+            </div>
+            <div>
+              <span className="prof-detail-field-label">GIỜ KẾT THÚC</span>
+              <div className="prof-detail-meta-value">{formatTime(res.endTime) || 'Chưa có'}</div>
+            </div>
+            <div>
+              <span className="prof-detail-field-label">GHI CHÚ</span>
+              <div className="prof-detail-note">{res.note || 'Không có ghi chú'}</div>
+            </div>
+          </div>
+
           {/* Orders section */}
           <div className="prof-detail-orders-section">
             <div className="prof-detail-accent" />
@@ -198,29 +283,56 @@ function ReservationDetailModal({ res, onClose }) {
           </div>
 
           {orders.length === 0 ? (
-            <div className="prof-detail-empty">Không có món nào được đặt.</div>
+            <div className="prof-detail-empty">Không có đơn đặt món nào.</div>
           ) : (
-            <table className="prof-detail-table">
-              <thead>
-                <tr>
-                  <th>STT</th>
-                  <th>TÊN MÓN</th>
-                  <th>SL</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.map((item, idx) => (
-                  <tr key={idx}>
-                    <td>{String(idx + 1).padStart(2, '0')}</td>
-                    <td>
-                      <div className="prof-detail-dish-name">{item.productName ?? item.name}</div>
-                      {item.description && <div className="prof-detail-dish-sub">{item.description}</div>}
-                    </td>
-                    <td className="prof-detail-qty">{String(item.quantity ?? 1).padStart(2, '0')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            orders.map((order) => {
+              const items = order.items ?? order.orderItems ?? [];
+              const orderCfg = STATUS_CONFIG[order.orderStatus] || STATUS_CONFIG.PENDING;
+              return (
+                <div key={order.orderId} className="prof-detail-order-block">
+                  <div className="prof-detail-order-meta">
+                    <span className="prof-detail-order-id">
+                      #{order.orderId?.slice(0, 8).toUpperCase()}
+                    </span>
+                    <span
+                      className="prof-res-badge"
+                      style={{ color: orderCfg.color, background: orderCfg.bg }}
+                    >
+                      {orderCfg.label}
+                    </span>
+                    <span className="prof-detail-order-total">
+                      {(order.totalPrice ?? 0).toLocaleString('vi-VN')} VND
+                    </span>
+                  </div>
+                  {items.length === 0 ? (
+                    <div className="prof-detail-empty" style={{ paddingTop: 6 }}>Chưa có món.</div>
+                  ) : (
+                    <table className="prof-detail-table">
+                      <thead>
+                        <tr>
+                          <th>STT</th>
+                          <th>TÊN MÓN</th>
+                          <th>SL</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {items.map((item, idx) => (
+                          <tr key={idx}>
+                            <td>{String(idx + 1).padStart(2, '0')}</td>
+                            <td>
+                              <div className="prof-detail-dish-name">
+                                {item.product?.name ?? item.productName ?? item.name ?? '—'}
+                              </div>
+                            </td>
+                            <td className="prof-detail-qty">{String(item.quantity ?? 1).padStart(2, '0')}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              );
+            })
           )}
         </div>
 
@@ -235,73 +347,91 @@ function ReservationDetailModal({ res, onClose }) {
 
 /* ─── Review Tab ─── */
 function ReviewTab() {
-  // review: object từ BE (có reviewId) | null = chưa có
-  const [review, setReview] = useState(null);
-  const [editing, setEditing] = useState(false);
+  const [review, setReview] = useState(null);         // DB review object hoặc null
+  const [editing, setEditing] = useState(false);      // Show form edit
   const [form, setForm] = useState({ title: '', comment: '', rating: 5 });
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // Load review của user khi mount
+  /* ── Load user's general review from DB on mount ── */
   useEffect(() => {
-    api.reviews.getMy()
-      .then(list => {
-        // Mỗi user chỉ có 1 review về quán; lấy phần tử đầu nếu có
-        if (list && list.length > 0) setReview(list[0]);
+    setLoading(true);
+    api.reviews.getMyReviews()
+      .then(data => {
+        // Find general review (product_id === null)
+        const list = Array.isArray(data) ? data : [];
+        const generalReview = list.find(r => !r.product || r.product.productId === null);
+        if (generalReview) {
+          setReview(generalReview);
+        }
       })
-      .catch(() => {}) // 401 (chưa đăng nhập) → bỏ qua
+      .catch(err => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.title.trim() || !form.comment.trim()) return;
+    
     setSubmitting(true);
     setError('');
     try {
-      if (editing) {
-        // Cập nhật review đã có
-        const updated = await api.reviews.patch(review.reviewId, {
+      if (editing && review?.reviewId) {
+        // Update existing review
+        await api.reviews.patch(review.reviewId, {
           title: form.title,
           comment: form.comment,
           rating: form.rating,
         });
-        setReview(updated);
-        setEditing(false);
+        setReview({
+          ...review,
+          title: form.title,
+          comment: form.comment,
+          rating: form.rating,
+        });
       } else {
-        // Tạo review mới
-        const created = await api.reviews.create({
+        // Create new general review (no productId)
+        const newReview = await api.reviews.create(null, {
           title: form.title,
           comment: form.comment,
           rating: form.rating,
         });
-        setReview(created);
+        setReview(newReview);
       }
+      setEditing(false);
     } catch (err) {
-      setError(err.message || 'Có lỗi xảy ra, vui lòng thử lại.');
+      setError(err.message || 'Lỗi khi lưu đánh giá');
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleEdit = () => {
-    setForm({ title: review.title, comment: review.comment, rating: review.rating ?? 5 });
-    setEditing(true);
-    setError('');
+    if (review) {
+      setForm({
+        title: review.title,
+        comment: review.comment,
+        rating: review.rating,
+      });
+      setEditing(true);
+      setError('');
+    }
   };
 
   const handleDelete = async () => {
+    if (!review?.reviewId) return;
+    
     setSubmitting(true);
+    setError('');
     try {
       await api.reviews.delete(review.reviewId);
       setReview(null);
       setForm({ title: '', comment: '', rating: 5 });
       setDeleteConfirm(false);
     } catch (err) {
-      setError(err.message || 'Xóa thất bại, vui lòng thử lại.');
-      setDeleteConfirm(false);
+      setError(err.message || 'Lỗi khi xóa đánh giá');
     } finally {
       setSubmitting(false);
     }
@@ -315,13 +445,20 @@ function ReviewTab() {
           type="button"
           className={`rev-star ${n <= rating ? 'filled' : ''}`}
           onClick={() => onChange && onChange(n)}
+          disabled={submitting}
         >★</button>
       ))}
     </div>
   );
 
   if (loading) {
-    return <div className="rev-card" style={{ color: '#6b7280', padding: 24 }}>Đang tải...</div>;
+    return (
+      <div className="rev-card">
+        <div style={{ padding: '20px', textAlign: 'center', color: '#999' }}>
+          Đang tải...
+        </div>
+      </div>
+    );
   }
 
   if (!review || editing) {
@@ -331,10 +468,15 @@ function ReviewTab() {
           <div className="prof-detail-accent" />
           <h3 className="rev-card-title">{editing ? 'Chỉnh sửa đánh giá' : 'Viết đánh giá'}</h3>
         </div>
+        {error && (
+          <div style={{ padding: '12px 16px', background: '#fee', color: '#c33', borderRadius: 6, margin: '0 0 16px 0', fontSize: 13 }}>
+            {error}
+          </div>
+        )}
         <form className="rev-form" onSubmit={handleSubmit}>
           <div className="prof-field">
             <label>Xếp hạng</label>
-            {stars(form.rating, (n) => setForm(f => ({ ...f, rating: n })))}
+            {stars(form.rating, (n) => !submitting && setForm(f => ({ ...f, rating: n })))}
           </div>
           <div className="prof-field">
             <label>Tiêu đề</label>
@@ -344,6 +486,7 @@ function ReviewTab() {
               onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
               placeholder="Nhà hàng rất tuyệt..."
               maxLength={100}
+              disabled={submitting}
             />
           </div>
           <div className="prof-field">
@@ -355,20 +498,22 @@ function ReviewTab() {
               placeholder="Chia sẻ trải nghiệm của bạn về nhà hàng..."
               rows={4}
               maxLength={500}
+              disabled={submitting}
             />
             <span className="rev-char-count">{form.comment.length}/500</span>
           </div>
-          {error && <p style={{ color: '#dc2626', fontSize: 13, margin: '4px 0' }}>{error}</p>}
           <div className="prof-modal-actions" style={{ marginTop: 0 }}>
             {editing && (
-              <button type="button" className="prof-btn-cancel" onClick={() => { setEditing(false); setError(''); }}>Hủy</button>
+              <button type="button" className="prof-btn-cancel" onClick={() => setEditing(false)} disabled={submitting}>
+                Hủy
+              </button>
             )}
             <button
               type="submit"
               className="prof-btn-save"
-              disabled={submitting || !form.title.trim() || !form.comment.trim()}
+              disabled={!form.title.trim() || !form.comment.trim() || submitting}
             >
-              {submitting ? 'Đang gửi...' : editing ? 'Lưu thay đổi' : 'Gửi đánh giá'}
+              {submitting ? 'Đang lưu...' : (editing ? 'Lưu thay đổi' : 'Gửi đánh giá')}
             </button>
           </div>
         </form>
@@ -400,12 +545,16 @@ function ReviewTab() {
             </button>
           </div>
         </div>
+        {error && (
+          <div style={{ padding: '12px 16px', background: '#fee', color: '#c33', borderRadius: 6, margin: '16px 0 0 0', fontSize: 13 }}>
+            {error}
+          </div>
+        )}
         <div className="rev-display">
-          {stars(review.rating ?? 5)}
+          {stars(review.rating)}
           <h4 className="rev-display-title">{review.title}</h4>
           <p className="rev-display-comment">{review.comment}</p>
         </div>
-        {error && <p style={{ color: '#dc2626', fontSize: 13, padding: '0 16px 12px' }}>{error}</p>}
       </div>
 
       {deleteConfirm && (
@@ -419,8 +568,15 @@ function ReviewTab() {
                 Bạn có chắc muốn xóa đánh giá này không?<br />Hành động này không thể hoàn tác.
               </p>
               <div className="prof-modal-actions">
-                <button className="prof-btn-cancel" onClick={() => setDeleteConfirm(false)} disabled={submitting}>Không</button>
-                <button className="prof-btn-save" style={{ background: '#dc2626' }} onClick={handleDelete} disabled={submitting}>
+                <button className="prof-btn-cancel" onClick={() => setDeleteConfirm(false)} disabled={submitting}>
+                  Không
+                </button>
+                <button 
+                  className="prof-btn-save" 
+                  style={{ background: '#dc2626' }} 
+                  onClick={handleDelete}
+                  disabled={submitting}
+                >
                   {submitting ? 'Đang xóa...' : 'Xóa'}
                 </button>
               </div>
@@ -433,15 +589,17 @@ function ReviewTab() {
 }
 
 /* ─── Main ProfilePage ─── */
-export default function ProfilePage() {
+export default function ProfilePage({ onUserUpdate }) {
   const [activeTab, setActiveTab] = useState('info'); // 'info' | 'history' | 'reviews'
   const [user, setUser] = useState(null);
   const [reservations, setReservations] = useState([]);
   const [loadingUser, setLoadingUser] = useState(true);
   const [loadingRes, setLoadingRes] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const [cancelConfirm, setCancelConfirm] = useState(null); // reservation id
-  const [detailRes, setDetailRes] = useState(null);         // reservation being viewed
+  const [cancelConfirm, setCancelConfirm] = useState(null);
+  const [detailRes, setDetailRes] = useState(null);
+  const [detailOrders, setDetailOrders] = useState([]);
+  const [orders, setOrders] = useState([]);
 
   /* ── Fetch user info ── */
   useEffect(() => {
@@ -452,14 +610,17 @@ export default function ProfilePage() {
       .finally(() => setLoadingUser(false));
   }, []);
 
-  /* ── Fetch reservations when tab switches ── */
+  /* ── Fetch reservations + orders when tab switches ── */
   useEffect(() => {
     if (activeTab !== 'history') return;
     setLoadingRes(true);
-    api.reservations.getMyReservations()
-      .then((data) => setReservations(Array.isArray(data) ? data : []))
-      .catch(() => setReservations([]))
-      .finally(() => setLoadingRes(false));
+    Promise.all([
+      api.reservations.getMyReservations().catch(() => []),
+      api.orders.getMy().catch(() => []),
+    ]).then(([resData, orderData]) => {
+      setReservations(Array.isArray(resData) ? resData : []);
+      setOrders(Array.isArray(orderData) ? orderData : []);
+    }).finally(() => setLoadingRes(false));
   }, [activeTab]);
 
   /* ── Cancel reservation ── */
@@ -475,6 +636,19 @@ export default function ProfilePage() {
       setCancelConfirm(null);
     }
   };
+
+  // Map tableId → list of orders (for linking to reservations)
+  const orderMap = useMemo(() => {
+    const map = {};
+    for (const order of orders) {
+      const tableId = order.orderTables?.[0]?.table?.tableId;
+      if (tableId) {
+        if (!map[tableId]) map[tableId] = [];
+        map[tableId].push(order);
+      }
+    }
+    return map;
+  }, [orders]);
 
   if (loadingUser) {
     return (
@@ -538,9 +712,7 @@ export default function ProfilePage() {
           <div className="prof-card">
             <div className="prof-card-header">
               <div className="prof-avatar-area">
-                <div className="prof-avatar-big">
-                  {(user.displayName || user.userName || '?').slice(0, 2).toUpperCase()}
-                </div>
+                <ProfileAvatar user={user} />
                 <div>
                   <h2 className="prof-display-name">{user.displayName || user.userName}</h2>
                   <span className="prof-role-badge">{user.role === 'ADMIN' ? 'Admin' : 'Khách hàng'}</span>
@@ -624,9 +796,11 @@ export default function ProfilePage() {
           ) : (
             <div className="prof-res-list">
               {reservations.map((res) => {
+                const tableId   = res.reservationTables?.[0]?.table?.tableId;
                 const tableName = res.reservationTables?.[0]?.table?.tableName ?? '—';
                 const status = res.reservationStatus;
                 const canCancel = status === 'PENDING' || status === 'CONFIRMED';
+                const linkedOrders = tableId ? (orderMap[tableId] ?? []) : [];
                 return (
                 <div key={res.reservationId} className="prof-res-card">
                   <ReservationIcon status={status} />
@@ -648,11 +822,12 @@ export default function ProfilePage() {
                         Hủy bàn
                       </button>
                     )}
-                    <button className="prof-res-btn prof-res-btn-detail" onClick={() => setDetailRes(res)}>Chi tiết</button>
+                    <button className="prof-res-btn prof-res-btn-detail" onClick={() => { setDetailRes(res); setDetailOrders(linkedOrders); }}>Chi tiết</button>
                     {(status === 'COMPLETED' || status === 'CANCELLED') && (
                       <button className="prof-res-btn prof-res-btn-rebook">Đặt lại</button>
                     )}
                   </div>
+
                 </div>
                 );
               })}
@@ -672,13 +847,20 @@ export default function ProfilePage() {
         <EditProfileModal
           user={user}
           onClose={() => setEditOpen(false)}
-          onSaved={(updated) => setUser(updated)}
+          onSaved={(updated) => {
+            setUser(updated);
+            onUserUpdate?.(updated);
+          }}
         />
       )}
 
       {/* ── Reservation Detail ── */}
       {detailRes && (
-        <ReservationDetailModal res={detailRes} onClose={() => setDetailRes(null)} />
+        <ReservationDetailModal
+          res={detailRes}
+          orders={detailOrders}
+          onClose={() => { setDetailRes(null); setDetailOrders([]); }}
+        />
       )}
 
       {/* ── Cancel Confirm ── */}
@@ -715,6 +897,7 @@ export default function ProfilePage() {
 function RecentReservationsPreview({ onViewAll }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [detailRes, setDetailRes] = useState(null);
 
   useEffect(() => {
     api.reservations.getMyReservations()
@@ -754,7 +937,7 @@ function RecentReservationsPreview({ onViewAll }) {
                 </span>
               </div>
               <div className="prof-res-actions">
-                <button className="prof-res-btn prof-res-btn-detail">Chi tiết</button>
+                <button className="prof-res-btn prof-res-btn-detail" onClick={() => setDetailRes(res)}>Chi tiết</button>
               </div>
             </div>
             );
@@ -766,6 +949,10 @@ function RecentReservationsPreview({ onViewAll }) {
         <button className="prof-view-all" onClick={onViewAll}>
           Xem tất cả lịch sử →
         </button>
+      )}
+
+      {detailRes && (
+        <ReservationDetailModal res={detailRes} onClose={() => setDetailRes(null)} />
       )}
     </div>
   );

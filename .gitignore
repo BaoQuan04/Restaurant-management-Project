@@ -1,23 +1,30 @@
-restaurant/*
-!restaurant/src/
-!restaurant/src/**
+# IDE & Editor files
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+.DS_Store
 
-restaurant/src/**/*.properties
-restaurant/src/**/*.yml
-restaurant/src/**/*.yaml
+# Java/Maven Build Output
+restaurant/target/
+restaurant/.mvn/
+restaurant/*.log
 
-test_anti/*
-!test_anti/src/
-!test_anti/src/**
-!test_anti/public/
-!test_anti/public/**
-*.md
-!CHANGELOG.md
-!FLOW.md
-!PROJECT_CONTEXT.md
-*.py
+# Frontend Build & Packages
+test_anti/node_modules/
+test_anti/dist/
+test_anti/dist-ssr/
+test_anti/.vite/
+test_anti/*.log
 
-*.docx
-*.bat
-*.txt
-*.puml
+# Sensitive config files (Mật khẩu & Khóa bí mật)
+restaurant/src/main/resources/application.properties
+test_anti/.env
+
+# Temporary backups and archives
+*.rar
+*.zip
+*.tar.gz
+*.7z
+start.bat.bak

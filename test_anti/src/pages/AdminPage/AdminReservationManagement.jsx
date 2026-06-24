@@ -60,7 +60,13 @@ function formatDuration(startStr, endStr) {
 const TERMINAL_STATUSES = new Set(['COMPLETED', 'CANCELLED', 'NO_SHOW', 'EXPIRED']);
 
 function isAdminUser(user) {
-  return Array.isArray(user?.roles) && user.roles.map(role => String(role).toUpperCase()).includes('ADMIN');
+  if (!user) return false;
+  const username = typeof user === 'string' ? user : (user.username ?? '');
+  const roles = typeof user === 'string' ? [] : (user.roles ?? []);
+  const rolesUpper = roles.map(r => String(r).toUpperCase());
+  if (rolesUpper.some(r => r.includes('ADMIN'))) return true;
+  if (username.toLowerCase() === 'admin') return true;
+  return false;
 }
 
 function getReservationTables(reservation) {
@@ -75,11 +81,7 @@ function isActiveReservation(reservation) {
   return !['COMPLETED', 'CANCELLED', 'NO_SHOW', 'EXPIRED'].includes(reservation?.reservationStatus);
 }
 
-function getTableKind(table) {
-  const typeName = table?.tableType?.name || table?.tableType?.typeName || table?.tableType?.tableTypeName || '';
-  const raw = `${typeName} ${table?.tableName || ''}`.toLowerCase();
-  return raw.includes('vip') || raw.includes('room') || raw.includes('phòng') ? 'vip' : 'normal';
-}
+
 
 
 
@@ -107,15 +109,7 @@ function parseTableName(tableName = '') {
   };
 }
 
-function compareTablesByName(a, b) {
-  const left = parseTableName(a?.tableName);
-  const right = parseTableName(b?.tableName);
 
-  return left.groupOrder - right.groupOrder
-    || left.number - right.number
-    || left.group.localeCompare(right.group)
-    || left.name.localeCompare(right.name, 'vi', { numeric: true });
-}
 
 function ReservationMiniIcon({ name }) {
   const paths = {
@@ -474,11 +468,7 @@ export default function AdminReservationManagement({ currentUser }) {
     return new Set(getReservationTables(selectedReservation).map(table => table.tableId));
   }, [selectedReservation]);
 
-  const selectedTable = useMemo(() => {
-    return tables.find(table => table.tableId === selectedTableId)
-      || getReservationTables(selectedReservation)[0]
-      || null;
-  }, [selectedReservation, selectedTableId, tables]);
+
 
   const searchedReservations = useMemo(() => {
     const keyword = searchTerm.trim().toLowerCase();

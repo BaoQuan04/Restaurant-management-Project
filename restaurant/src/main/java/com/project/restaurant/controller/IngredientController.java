@@ -11,7 +11,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 
 import java.util.List;
 import java.util.UUID;
@@ -46,20 +45,18 @@ public class IngredientController {
     }
 
     //===================READ=============================
-    @PreAuthorize("hasAnyRole('ADMIN')")
+//    @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
     @GetMapping(path = "/ingredients")
-    public ResponseEntity<ApiResponse<Page<IngredientDto>>> listIngredients(
-            @RequestParam(defaultValue = "0")  int page,
-            @RequestParam(defaultValue = "10") int size
+    public ResponseEntity<ApiResponse<List<IngredientDto>>> listIngredients(
     ){
-        Page<IngredientDto> dtoPage = ingredientService.findAllPaged(page, size)
-                .map(ingredientMapper::mapTo);
+        List<IngredientEntity> ingredients = ingredientService.findAll();
 
-        return new ResponseEntity<>(ApiResponse.<Page<IngredientDto>>builder()
-                        .code(ErrorCode.SUCCESS.getCode())
-                        .message(ErrorCode.SUCCESS.getMessage())
-                        .result(dtoPage)
-                        .build()
+        return new ResponseEntity<>(ApiResponse.<List<IngredientDto>>
+                        builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(ingredients.stream().map(ingredientMapper::mapTo).toList())
+                .build()
                 ,HttpStatus.OK);
 
     }

@@ -55,7 +55,6 @@ public class ProductController {
     }
 
     //=====================READ==============================
-
     /**
      * GET /products?page=0&size=12
      *
@@ -92,18 +91,6 @@ public class ProductController {
                 ,HttpStatus.OK
         );
     }
-
-    // [Cũ — trả List thẳng, không phân trang]
-//    @GetMapping(path = "/products")
-//    public ResponseEntity<ApiResponse<List<ProductDto>>> listProducts(){
-//        List<ProductEntity> products = productService.findAll();
-//        return new ResponseEntity<>(ApiResponse.<List<ProductDto>>builder()
-//                .code(ErrorCode.SUCCESS.getCode())
-//                .message(ErrorCode.SUCCESS.getMessage())
-//                .result(products.stream().map(productMapper::mapTo).toList())
-//                .build(), HttpStatus.OK);
-//    }
-
 //    @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
     @GetMapping(path = "/products/{productId}")
     public ResponseEntity<ApiResponse<ProductDto>> getProduct(
@@ -122,27 +109,27 @@ public class ProductController {
     }
 
     //===============UPDATE======================
-//
-//    @PutMapping(path = "/products/{productId}")
-//    public ResponseEntity<ApiResponse<ProductDto>> fullUpdate(
-//            @RequestBody @Valid ProductDto productDto,
-//            @PathVariable UUID productId
-//    ){
-//
-//     productDto.setProductId(productId);
-//
-//     ProductEntity productEntity = productMapper.mapFrom(productDto);
-//     ProductEntity savedProduct = productService.fullUpdate(productEntity);
-//
-//        return new ResponseEntity<>(ApiResponse.<ProductDto>
-//                        builder()
-//                .code(ErrorCode.SUCCESS.getCode())
-//                .message(ErrorCode.SUCCESS.getMessage())
-//                .result(productMapper.mapTo(savedProduct))
-//                .build()
-//                ,HttpStatus.OK
-//        );
-//    }
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    @PutMapping(path = "/products/{productId}")
+    public ResponseEntity<ApiResponse<ProductDto>> fullUpdate(
+            @RequestBody @Valid ProductDto productDto,
+            @PathVariable UUID productId
+    ){
+
+     productDto.setProductId(productId);
+
+     ProductEntity productEntity = productMapper.mapFrom(productDto);
+     ProductEntity savedProduct = productService.fullUpdate(productEntity);
+
+        return new ResponseEntity<>(ApiResponse.<ProductDto>
+                        builder()
+                .code(ErrorCode.SUCCESS.getCode())
+                .message(ErrorCode.SUCCESS.getMessage())
+                .result(productMapper.mapTo(savedProduct))
+                .build()
+                ,HttpStatus.OK
+        );
+    }
 
     @PreAuthorize("hasAnyRole('ADMIN')")
     @PatchMapping(path = "/products/{productId}")
@@ -182,7 +169,6 @@ public class ProductController {
     }
 
     //=======================UTIL====================
-
     /**
      * GET /products/category/{categoryId}?page=0&size=12
      *
@@ -208,17 +194,4 @@ public class ProductController {
                 ,HttpStatus.OK
         );
     }
-
-    // [Cũ — trả thẳng List, không có ApiResponse wrapper, không phân trang]
-//    @PreAuthorize("hasAnyRole('ADMIN', 'CUSTOMER')")
-//    @GetMapping(path = "/products/category/{categoryId}")
-//    public List<ProductDto> getProductsByCategory(
-//        @PathVariable UUID categoryId
-//    ){
-//        List<ProductEntity> products = productService.findByCategory(categoryId);
-//        return products.stream()
-//                .map(productMapper::mapTo)
-//                .collect(Collectors.toList());
-//    }
-
 }

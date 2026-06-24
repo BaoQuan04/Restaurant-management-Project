@@ -93,8 +93,8 @@ export default function ReservationPage({ currentUser }) {
   const [selectedTable, setSelectedTable] = useState(null);
   const [modalOpen, setModalOpen]         = useState(false);
 
-  const loadTables = () => {
-    setLoading(true);
+  const loadTables = (showLoading = false) => {
+    if (showLoading) setLoading(true);
     api.tables.getAll()
       .then(data => {
         const m = {};
@@ -109,7 +109,7 @@ export default function ReservationPage({ currentUser }) {
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { loadTables(); }, []);
+  useEffect(() => { loadTables(false); }, []);
 
   const getTable = (name) =>
     tableMap[name] ?? { tableId: name, id: name, name, seats: '?', status: 'unavailable', style: 'STANDARD', type: 'Normal Room' };

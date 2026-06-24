@@ -56,7 +56,7 @@ export default function LoginPanel({ onLoginSuccess, currentUser, onLogout }) {
           const token = localStorage.getItem('jwt_token');
           let sub = 'Google User';
           if (token) {
-            try { sub = JSON.parse(atob(token.split('.')[1])).sub || sub; } catch (_) {}
+            try { sub = JSON.parse(atob(token.split('.')[1])).sub || sub; } catch { /* ignore */ }
           }
           onLoginSuccess?.(sub);
         } catch (err) {
@@ -73,7 +73,7 @@ export default function LoginPanel({ onLoginSuccess, currentUser, onLogout }) {
       text: 'signin_with',
       width: googleBtnRef.current.offsetWidth || 280,
     });
-  }, [currentUser, mode]);
+  }, [currentUser, mode, onLoginSuccess]);
 
   const resetForm = () => {
     setUsername('');
@@ -122,12 +122,15 @@ export default function LoginPanel({ onLoginSuccess, currentUser, onLogout }) {
   };
 
   // ── Hiển thị trạng thái đã đăng nhập ──
+  // currentUser có thể là string (cũ) hoặc object { username, roles } (mới)
+  const currentDisplayName = typeof currentUser === 'string' ? currentUser : currentUser?.username ?? '';
+
   if (currentUser) {
     return (
       <div className="lp-card lp-logged-in">
-        <div className="lp-avatar">{currentUser.slice(0, 2).toUpperCase()}</div>
+        <div className="lp-avatar">{currentDisplayName.slice(0, 2).toUpperCase()}</div>
         <p className="lp-greeting">Xin chào,</p>
-        <p className="lp-username">{currentUser}</p>
+        <p className="lp-username">{currentDisplayName}</p>
         <button className="lp-logout-btn" onClick={onLogout}>Đăng xuất</button>
       </div>
     );

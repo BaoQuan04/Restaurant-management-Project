@@ -7,6 +7,7 @@ import Cart from './components/Cart';
 import FoodDetail from './components/FoodDetail';
 import HomePage from './pages/HomePage';
 import AllReviews from './pages/AllReviews';
+import ReviewsPage from './pages/ReviewsPage';
 import ReservationPage from './pages/ReservationPage';
 import ProfilePage from './pages/ProfilePage';
 import TestTablePage from './pages/TestTablePage';
@@ -111,13 +112,27 @@ function SkeletonCard() {
  *  Pages (customer-facing) — currentUser prop = string | null
  * ─────────────────────────────────────────────────────────── */
 
+function CartFloating({ cart }) {
+  if (cart.totalCount === 0) return null;
+  return (
+    <button className="floating-cart-btn" onClick={() => cart.setCartOpen(true)}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
+        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+      </svg>
+      <span className="floating-cart-count">{cart.totalCount}</span>
+    </button>
+  );
+}
+
 function HomePageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
   const navigate = useNavigate();
   const homeLinks = [
     { label: 'Trang chủ', path: '/' },
     { label: 'Thực đơn', path: '/menu' },
     { label: 'Đặt bàn', path: '/reservation' },
-    { label: 'Profile', path: '/profile', authOnly: true },
+    { label: 'Đánh giá', path: '/reviews' },
+    { label: 'Hồ sơ', path: '/profile', authOnly: true },
   ];
 
   return (
@@ -134,33 +149,14 @@ function HomePageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
 
 function MenuPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
   const [categories, setCategories] = useState([]);
-  const [activeCategory, setActiveCategory] = useState(null);
+  const [activeCategory, setActiveCategory] = useState(null); // { id, name }
   const [products, setProducts] = useState([]);
   const [loadingCats, setLoadingCats] = useState(true);
   const [loadingProds, setLoadingProds] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  // Tổng số trang — nhận từ BE sau mỗi lần fetch, không tính ở FE nữa
-  const [totalPages, setTotalPages] = useState(1);
 
-  // ─── Pagination ───────────────────────────────────────────────────────────
-  // Khai báo TRƯỚC useEffect vì dependency array [page] được evaluate ngay khi
-  // useEffect() được gọi — nếu để sau sẽ gây ReferenceError (TDZ).
-  const ITEMS_PER_PAGE = 12; // phải khớp với size gửi lên BE
-
-  // Đọc số trang từ URL (?page=2), clamp trong khoảng [1, totalPages]
-  // totalPages giờ đến từ state (BE trả về), không còn tính ở FE nữa
-  const page = Math.min(Math.max(1, parseInt(searchParams.get('page') || '1', 10)), totalPages);
-  const setPage = (n) => setSearchParams(prev => { prev.set('page', n); return prev; });
-
-  // [Đã bỏ — client-side pagination cũ]
-  // Trước đây FE load hết sản phẩm rồi tự cắt mảng:
-  // const totalPages = Math.max(1, Math.ceil(filteredItems.length / ITEMS_PER_PAGE));
-  // const startIndex = (page - 1) * ITEMS_PER_PAGE;
-  // const pagedItems = filteredItems.slice(startIndex, startIndex + ITEMS_PER_PAGE);
-  // Giờ BE đã lo việc này qua SQL LIMIT/OFFSET, FE chỉ hiển thị data nhận được.
-
+  // Fetch categories khi mount
   useEffect(() => {
     api.categories.getAll()
       .then(data => {
@@ -176,24 +172,22 @@ function MenuPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
       .finally(() => setLoadingCats(false));
   }, []);
 
+  const activeCategoryId = activeCategory?.id;
   useEffect(() => {
-    if (!activeCategory) return;
-    setLoadingProds(true);
-    setProducts([]);
+    if (!activeCategoryId) return;
+    setTimeout(() => {
+      setLoadingProds(true);
+      setProducts([]);
+    }, 0);
 
-    // BE dùng 0-indexed: trang 1 trên UI → gửi page=0 lên BE
-    const bePageIndex = page - 1;
-
-    // Gọi method mới có phân trang thay vì getAll/getByCategory (load hết)
-    const fetchProds = activeCategory.id === 'ALL'
-      ? api.products.getAllPaged(bePageIndex, ITEMS_PER_PAGE)
-      : api.products.getByCategoryPaged(activeCategory.id, bePageIndex, ITEMS_PER_PAGE);
+    const fetchProds = activeCategoryId === 'ALL'
+      ? api.products.getAll()
+      : api.products.getByCategory(activeCategoryId);
 
     fetchProds
       .then(data => {
-        // data là Page object: { content: [...], totalPages: N, totalElements: M, ... }
-        const list = Array.isArray(data?.content) ? data.content : [];
-        setTotalPages(data?.totalPages ?? 1); // lưu tổng số trang từ BE
+        const list = Array.isArray(data) ? data : [];
+        // Map field từ backend → format FoodCard dùng
         setProducts(list.map(p => ({
           id: p.productId,
           name: p.name,
@@ -207,24 +201,15 @@ function MenuPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
           status: p.status,
         })));
       })
-      .catch(() => { setProducts([]); setTotalPages(1); })
+      .catch(() => setProducts([]))
       .finally(() => setLoadingProds(false));
-  }, [activeCategory?.id, page]); // thêm page vào dep: đổi trang → fetch lại từ BE
+  }, [activeCategoryId]);
 
   const filteredItems = searchQuery
     ? products.filter(i => i.name.toLowerCase().includes(searchQuery.toLowerCase()))
     : products;
 
-  const pageNumbers = useMemo(() => {
-    const maxButtons = 5;
-    const half = Math.floor(maxButtons / 2);
-    const start = Math.max(1, Math.min(page - half, totalPages - maxButtons + 1));
-    const end = Math.min(totalPages, start + maxButtons - 1);
-    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
-  }, [page, totalPages]);
-
-  useEffect(() => { setSearchParams(prev => { prev.set('page', 1); return prev; }); }, [activeCategory?.id, searchQuery]);
-
+  // Tạo danh sách tab từ categories BE, fallback về chuỗi tên
   const categoryNames = categories.map(c => c.name);
 
   return (
@@ -242,38 +227,21 @@ function MenuPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
           onSearch={setSearchQuery}
         />
       </div>
-
       <main className="main-content">
         <div className="menu-container">
           {loadingCats || loadingProds ? (
-            <div className="menu-grid">
-              {Array.from({ length: ITEMS_PER_PAGE }).map((_, i) => <SkeletonCard key={i} />)}
-            </div>
+            <div className="no-results"><span>⏳</span><p>Đang tải dữ liệu...</p></div>
           ) : filteredItems.length > 0 ? (
-            <>
-              <div className="menu-grid">
-                {/* filteredItems = search filter trên data của trang hiện tại từ BE */}
-                {filteredItems.map(item => (
-                  <FoodCard
-                    key={item.id}
-                    item={item}
-                    onAddToCart={cart.addToCart}
-                    onViewDetail={() => navigate(`/menu/${item.id}`)}
-                  />
-                ))}
-              </div>
-
-              {/* Chỉ hiển thị pagination khi BE báo có nhiều hơn 1 trang */}
-              {totalPages > 1 && (
-                <div className="menu-pagination">
-                  <button className="pg-arrow" onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1}>‹</button>
-                  {pageNumbers.map(n => (
-                    <button key={n} className={page === n ? 'active' : ''} onClick={() => setPage(n)}>{n}</button>
-                  ))}
-                  <button className="pg-arrow" onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={page === totalPages}>›</button>
-                </div>
-              )}
-            </>
+            <div className="menu-grid">
+              {filteredItems.map(item => (
+                <FoodCard
+                  key={item.id}
+                  item={item}
+                  onAddToCart={cart.addToCart}
+                  onViewDetail={() => navigate(`/menu/${item.id}`)}
+                />
+              ))}
+            </div>
           ) : (
             <div className="no-results">
               <span>🔍</span>
@@ -283,7 +251,7 @@ function MenuPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
         </div>
       </main>
       <CartFloating cart={cart} />
-      {cart.cartOpen && <Cart items={cart.cartItems} onClose={() => cart.setCartOpen(false)} onRemove={cart.removeFromCart} onClear={cart.clearCart} onOrder={cart.placeOrder} onQtyChange={cart.changeQty} tables={cart.allTables} selectedTableId={cart.selectedTableId} onTableChange={cart.setSelectedTableId} />}
+      {cart.cartOpen && <Cart items={cart.cartItems} onClose={() => cart.setCartOpen(false)} onRemove={cart.removeFromCart} onClear={cart.clearCart} onOrder={cart.placeOrder} />}
     </>
   );
 }
@@ -292,11 +260,23 @@ function DetailPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
   const { itemId } = useParams();
   const navigate = useNavigate();
   const [item, setItem] = useState(null);
-  const [reviews, setReviews] = useState([]);
+  const [suggestedItems, setSuggestedItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
+    setSuggestedItems([]);
+
+    const mapProduct = p => ({
+      id: p.productId,
+      name: p.name,
+      price: p.price,
+      image: p.imageUrl,
+      description: p.description,
+      status: p.status,
+    });
+
+    let categoryId = null;
     api.products.getById(itemId)
       .then(p => {
         setItem({
@@ -309,9 +289,31 @@ function DetailPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
           unit: p.unit,
           status: p.status,
         });
-        return api.reviews.getByProduct(itemId);
+        categoryId = p.category?.categoryId;
+        return Promise.all([
+          categoryId ? api.products.getByCategory(categoryId) : Promise.resolve([]),
+          api.products.getAll(),
+        ]);
       })
-      .then(data => setReviews(Array.isArray(data) ? data : []))
+      .then(([catItems, allItems]) => {
+        const seen = new Set([itemId]);
+        const result = [];
+        for (const p of (Array.isArray(catItems) ? catItems : [])) {
+          if (!seen.has(p.productId) && result.length < 4) {
+            seen.add(p.productId);
+            result.push(mapProduct(p));
+          }
+        }
+        if (result.length < 4) {
+          for (const p of (Array.isArray(allItems) ? allItems : [])) {
+            if (!seen.has(p.productId) && result.length < 4) {
+              seen.add(p.productId);
+              result.push(mapProduct(p));
+            }
+          }
+        }
+        setSuggestedItems(result);
+      })
       .catch(() => { })
       .finally(() => setLoading(false));
   }, [itemId]);
@@ -344,15 +346,15 @@ function DetailPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
       <Navbar currentPage="menu" currentUser={currentUser} onLoginSuccess={onLoginSuccess} onLogout={onLogout} />
       <FoodDetail
         item={item}
-        reviews={reviews}
+        suggestedItems={suggestedItems}
         onBack={() => navigate('/menu')}
         onAddToCart={cart.addToCart}
         cartCount={cart.totalCount}
         onCartClick={() => cart.setCartOpen(true)}
-        onViewAllReviews={() => navigate(`/menu/${itemId}/reviews`)}
+        onSuggestedClick={(id) => navigate(`/menu/${id}`)}
       />
       <CartFloating cart={cart} />
-      {cart.cartOpen && <Cart items={cart.cartItems} onClose={() => cart.setCartOpen(false)} onRemove={cart.removeFromCart} onClear={cart.clearCart} onOrder={cart.placeOrder} onQtyChange={cart.changeQty} tables={cart.allTables} selectedTableId={cart.selectedTableId} onTableChange={cart.setSelectedTableId} />}
+      {cart.cartOpen && <Cart items={cart.cartItems} onClose={() => cart.setCartOpen(false)} onRemove={cart.removeFromCart} onClear={cart.clearCart} onOrder={cart.placeOrder} />}
     </>
   );
 }
@@ -405,7 +407,7 @@ function ReviewsPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
         onBackToDetail={() => navigate(`/menu/${itemId}`)}
       />
       <CartFloating cart={cart} />
-      {cart.cartOpen && <Cart items={cart.cartItems} onClose={() => cart.setCartOpen(false)} onRemove={cart.removeFromCart} onClear={cart.clearCart} onOrder={cart.placeOrder} onQtyChange={cart.changeQty} tables={cart.allTables} selectedTableId={cart.selectedTableId} onTableChange={cart.setSelectedTableId} />}
+      {cart.cartOpen && <Cart items={cart.cartItems} onClose={() => cart.setCartOpen(false)} onRemove={cart.removeFromCart} onClear={cart.clearCart} onOrder={cart.placeOrder} />}
     </>
   );
 }
@@ -414,83 +416,135 @@ function ReservationPageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
   return (
     <>
       <Navbar currentPage="reservation" currentUser={currentUser} onLoginSuccess={onLoginSuccess} onLogout={onLogout} />
-      <ReservationPage currentUser={currentUser} />
+      <ReservationPage />
       <CartFloating cart={cart} />
-      {cart.cartOpen && <Cart items={cart.cartItems} onClose={() => cart.setCartOpen(false)} onRemove={cart.removeFromCart} onClear={cart.clearCart} onOrder={cart.placeOrder} onQtyChange={cart.changeQty} tables={cart.allTables} selectedTableId={cart.selectedTableId} onTableChange={cart.setSelectedTableId} />}
+      {cart.cartOpen && <Cart items={cart.cartItems} onClose={() => cart.setCartOpen(false)} onRemove={cart.removeFromCart} onClear={cart.clearCart} onOrder={cart.placeOrder} />}
     </>
   );
 }
 
-function ProfilePageRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
+function ReviewsPageStandaloneRoute({ cart, currentUser, onLoginSuccess, onLogout }) {
+  return (
+    <>
+      <Navbar currentPage="reviews" currentUser={currentUser} onLoginSuccess={onLoginSuccess} onLogout={onLogout} />
+      <ReviewsPage />
+      <CartFloating cart={cart} />
+      {cart.cartOpen && <Cart items={cart.cartItems} onClose={() => cart.setCartOpen(false)} onRemove={cart.removeFromCart} onClear={cart.clearCart} onOrder={cart.placeOrder} />}
+    </>
+  );
+}
+
+function ProfilePageRoute({ cart, currentUser, onLoginSuccess, onLogout, onUserUpdate }) {
   return (
     <>
       <Navbar currentPage="profile" currentUser={currentUser} onLoginSuccess={onLoginSuccess} onLogout={onLogout} />
-      <ProfilePage />
+      <ProfilePage onUserUpdate={onUserUpdate} />
       <CartFloating cart={cart} />
-      {cart.cartOpen && <Cart items={cart.cartItems} onClose={() => cart.setCartOpen(false)} onRemove={cart.removeFromCart} onClear={cart.clearCart} onOrder={cart.placeOrder} onQtyChange={cart.changeQty} tables={cart.allTables} selectedTableId={cart.selectedTableId} onTableChange={cart.setSelectedTableId} />}
+      {cart.cartOpen && <Cart items={cart.cartItems} onClose={() => cart.setCartOpen(false)} onRemove={cart.removeFromCart} onClear={cart.clearCart} onOrder={cart.placeOrder} />}
     </>
   );
 }
 
-/* ─────────────────────────────────────────────────────────── *
- *  Shared: floating cart button
- * ─────────────────────────────────────────────────────────── */
-function CartFloating({ cart }) {
-  if (cart.totalCount === 0) return null;
-  return (
-    <button className="floating-cart-btn" onClick={() => cart.setCartOpen(true)}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
-        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-      </svg>
-      <span className="floating-cart-count">{cart.totalCount}</span>
-    </button>
-  );
-}
 
 /* ─────────────────────────────────────────────────────────── *
  *  Root App — only defines routes
  * ─────────────────────────────────────────────────────────── */
 export default function App() {
   const cart = useCart();
-  const navigate = useNavigate();
-  const [authReady, setAuthReady] = useState(false);
-  const [currentUser, setCurrentUser] = useState(null); // { username, roles } | null
-  const [loginToast, setLoginToast] = useState(null);   // { username }
+  const [currentUser, setCurrentUser] = useState(() => {
+    const token = localStorage.getItem('jwt_token');
+    if (token) {
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        const username = payload.sub || payload.username || null;
+        const roles = Array.isArray(payload.roles)
+          ? payload.roles
+          : typeof payload.scope === 'string'
+            ? payload.scope.split(' ')
+            : [];
+        return username ? { username, roles } : null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
+  const [loginToast, setLoginToast] = useState(null); // { username }
 
-  // Decode JWT payload → { username, roles }
-  const decodeJwtUser = (token) => {
+  useEffect(() => {
+    const token = localStorage.getItem('jwt_token');
+    if (token) {
+      console.log('[App] Token exists, fetching getMyInfo...');
+      api.users.getMyInfo()
+        .then(userObj => {
+          console.log('[App] getMyInfo success:', userObj);
+          if (userObj) {
+            setCurrentUser(prev => {
+              const updated = {
+                ...prev,
+                username: userObj.displayName || userObj.userName || prev?.username,
+                avatarUrl: userObj.avatarUrl || '',
+                roles: userObj.role ? [userObj.role] : prev?.roles || []
+              };
+              console.log('[App] Updating currentUser state:', updated);
+              return updated;
+            });
+          }
+        })
+        .catch(err => {
+          console.error('Lỗi khi tải thông tin người dùng lúc khởi chạy:', err);
+        });
+    }
+  }, []);
+
+  /** Giải mã roles từ JWT vừa được lưu vào localStorage sau khi đăng nhập */
+  function buildUserFromToken(username) {
+    const token = localStorage.getItem('jwt_token');
+    if (!token) return { username, roles: [] };
     try {
       const payload = JSON.parse(atob(token.split('.')[1]));
-      const username = payload.sub || payload.username || null;
-      const roleClaims = [
-        ...(String(payload.scope || '').split(' ')),
-        ...(Array.isArray(payload.roles) ? payload.roles : []),
-        ...(Array.isArray(payload.authorities) ? payload.authorities : []),
-        ...(payload.role ? [payload.role] : []),
-      ];
-      const roles = roleClaims
-        .filter(Boolean)
-        .map(r => String(r).replace(/^ROLE_/, '').toUpperCase());
-      return username ? { username, roles } : null;
+      const roles = Array.isArray(payload.roles)
+        ? payload.roles
+        : typeof payload.scope === 'string'
+          ? payload.scope.split(' ')
+          : [];
+      return { username, roles };
     } catch {
-      return null;
+      return { username, roles: [] };
     }
-  };
+  }
 
-  const showToast = (user) => {
-    setCurrentUser(user);
-    setLoginToast({ username: user.username });
+  const showToast = (userObj) => {
+    setCurrentUser(userObj);
+    const username = typeof userObj === 'string' ? userObj : userObj?.username;
+    setLoginToast({ username });
     setTimeout(() => setLoginToast(null), 3000);
   };
 
   const handleLoginSuccess = (username) => {
-    const token = localStorage.getItem('jwt_token');
-    const user = (token ? decodeJwtUser(token) : null) || { username, roles: [] };
-    showToast(user);
-    if (user.roles.includes('ADMIN')) {
-      navigate('/admin/reservations');
-    }
+    const initialUser = buildUserFromToken(username);
+    console.log('[App] handleLoginSuccess, initialUser:', initialUser);
+    showToast(initialUser);
+    
+    api.users.getMyInfo()
+      .then(userObj => {
+        console.log('[App] handleLoginSuccess getMyInfo success:', userObj);
+        if (userObj) {
+          setCurrentUser(prev => {
+            const updated = {
+              ...prev,
+              username: userObj.displayName || userObj.userName || prev?.username,
+              avatarUrl: userObj.avatarUrl || '',
+              roles: userObj.role ? [userObj.role] : prev?.roles || []
+            };
+            console.log('[App] handleLoginSuccess updating currentUser state:', updated);
+            return updated;
+          });
+        }
+      })
+      .catch(err => {
+        console.error('Lỗi khi tải thông tin chi tiết người dùng sau đăng nhập:', err);
+      });
   };
 
   const handleLogout = () => {
@@ -498,38 +552,35 @@ export default function App() {
     setCurrentUser(null);
   };
 
-  // Khôi phục auth từ localStorage khi mount
-  useEffect(() => {
-    const token = localStorage.getItem('jwt_token');
-    if (token) {
-      const user = decodeJwtUser(token);
-      if (user) setCurrentUser(user);
-    }
-    setAuthReady(true);
-  }, []);
-
-  if (!authReady) {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', flexDirection: 'column', gap: 12 }}>
-        <div style={{ width: 40, height: 40, border: '3px solid #e8f5e9', borderTop: '3px solid #4caf50', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-        <style>{'@keyframes spin { to { transform: rotate(360deg); } }'}</style>
-        <p style={{ color: '#4caf50', fontWeight: 500 }}>Đang kết nối...</p>
-      </div>
-    );
-  }
 
   return (
     <div className="app">
       <Routes>
-        {/* Customer routes */}
         <Route path="/" element={<HomePageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
         <Route path="/menu" element={<MenuPageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
         <Route path="/menu/:itemId" element={<DetailPageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
         <Route path="/menu/:itemId/reviews" element={<ReviewsPageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
         <Route path="/reservation" element={<ReservationPageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
-        <Route path="/profile" element={<ProfilePageRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
+        <Route path="/reviews" element={<ReviewsPageStandaloneRoute cart={cart} currentUser={currentUser} onLoginSuccess={handleLoginSuccess} onLogout={handleLogout} />} />
+        <Route path="/profile" element={
+          <ProfilePageRoute 
+            cart={cart} 
+            currentUser={currentUser} 
+            onLoginSuccess={handleLoginSuccess} 
+            onLogout={handleLogout} 
+            onUserUpdate={(updatedUser) => {
+              setCurrentUser(prev => {
+                if (!prev) return null;
+                return {
+                  ...prev,
+                  username: updatedUser.displayName || updatedUser.userName || prev.username,
+                  avatarUrl: updatedUser.avatarUrl || '',
+                };
+              });
+            }}
+          />
+        } />
         <Route path="/table/:tableName" element={<TestTablePage />} />
-
         {/* Admin routes — AdminShell nhận currentUser object để kiểm tra role */}
         <Route path="/admin" element={<Navigate to="/admin/reservations" replace />} />
         <Route path="/admin/reservations" element={
@@ -549,7 +600,7 @@ export default function App() {
         } />
         <Route path="/admin/users" element={
           <AdminShell currentUser={currentUser} onLogout={handleLogout}>
-            <AdminUserManagement />
+            <AdminUserManagement currentUser={currentUser} />
           </AdminShell>
         } />
         <Route path="/admin/transactions" element={
